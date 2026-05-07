@@ -73,94 +73,66 @@
                          BackgroundColor="#30363d"
                          Margin="32,8"/>
 
-                <!-- Support Section -->
-                <Border BackgroundColor="#161b22"
-                        Stroke="#30363d"
-                        StrokeThickness="1"
-                        StrokeShape="RoundRectangle 10"
-                        Padding="16">
-                    <VerticalStackLayout Spacing="12">
-                        <Label Text="Support"
-                               FontSize="18"
-                               FontAttributes="Bold"
-                               TextColor="#f0f6fc"/>
+                <!-- Sales -->
+                <Label Text="Sales"
+                       FontSize="16"
+                       FontAttributes="Bold"
+                       TextColor="#f0f6fc"
+                       HorizontalOptions="Center"/>
 
-                        <Grid ColumnDefinitions="Auto,*" RowDefinitions="Auto,Auto,Auto" RowSpacing="12" ColumnSpacing="12">
-                            <!-- Website -->
-                            <Label Grid.Row="0" Grid.Column="0"
-                                   Text="🌐"
-                                   FontSize="20"
-                                   VerticalOptions="Center"/>
-                            <Label Grid.Row="0" Grid.Column="1"
-                                   Text="www.riversentry.com"
-                                   FontSize="14"
-                                   TextColor="#58a6ff"
-                                   TextDecorations="Underline"
-                                   VerticalOptions="Center">
-                                <Label.GestureRecognizers>
-                                    <TapGestureRecognizer Tapped="OnWebsiteTapped"/>
-                                </Label.GestureRecognizers>
-                            </Label>
+                <VerticalStackLayout Spacing="12" HorizontalOptions="Center">
+                    <Label Text="🌐  www.riversentry.com"
+                           FontSize="14"
+                           TextColor="#58a6ff"
+                           HorizontalOptions="Center">
+                        <Label.GestureRecognizers>
+                            <TapGestureRecognizer Tapped="OnWebsiteTapped"/>
+                        </Label.GestureRecognizers>
+                    </Label>
+                    <Label Text="📧  sales@riversentry.com"
+                           FontSize="14"
+                           TextColor="#58a6ff"
+                           HorizontalOptions="Center">
+                        <Label.GestureRecognizers>
+                            <TapGestureRecognizer Tapped="OnEmailTapped"/>
+                        </Label.GestureRecognizers>
+                    </Label>
+                    <Label Text="📞  (512) 934-4441"
+                           FontSize="14"
+                           TextColor="#58a6ff"
+                           HorizontalOptions="Center">
+                        <Label.GestureRecognizers>
+                            <TapGestureRecognizer Tapped="OnPhoneTapped"/>
+                        </Label.GestureRecognizers>
+                    </Label>
+                </VerticalStackLayout>
 
-                            <!-- Email -->
-                            <Label Grid.Row="1" Grid.Column="0"
-                                   Text="📧"
-                                   FontSize="20"
-                                   VerticalOptions="Center"/>
-                            <Label Grid.Row="1" Grid.Column="1"
-                                   Text="sales@riversentry.com"
-                                   FontSize="14"
-                                   TextColor="#58a6ff"
-                                   TextDecorations="Underline"
-                                   VerticalOptions="Center">
-                                <Label.GestureRecognizers>
-                                    <TapGestureRecognizer Tapped="OnEmailTapped"/>
-                                </Label.GestureRecognizers>
-                            </Label>
+                <!-- Divider -->
+                <BoxView HeightRequest="1"
+                         BackgroundColor="#30363d"
+                         Margin="32,8"/>
 
-                            <!-- Phone -->
-                            <Label Grid.Row="2" Grid.Column="0"
-                                   Text="📞"
-                                   FontSize="20"
-                                   VerticalOptions="Center"/>
-                            <Label Grid.Row="2" Grid.Column="1"
-                                   Text="(512) 934-4441"
-                                   FontSize="14"
-                                   TextColor="#58a6ff"
-                                   TextDecorations="Underline"
-                                   VerticalOptions="Center">
-                                <Label.GestureRecognizers>
-                                    <TapGestureRecognizer Tapped="OnPhoneTapped"/>
-                                </Label.GestureRecognizers>
-                            </Label>
-                        </Grid>
-                    </VerticalStackLayout>
-                </Border>
+                <!-- Support & Warranty -->
+                <Label Text="Support &amp; Warranty"
+                       FontSize="16"
+                       FontAttributes="Bold"
+                       TextColor="#f0f6fc"
+                       HorizontalOptions="Center"/>
 
-                <!-- Warranty Section -->
-                <Border BackgroundColor="#161b22"
-                        Stroke="#30363d"
-                        StrokeThickness="1"
-                        StrokeShape="RoundRectangle 10"
-                        Padding="16">
-                    <VerticalStackLayout Spacing="8">
-                        <Label Text="Warranty"
-                               FontSize="18"
-                               FontAttributes="Bold"
-                               TextColor="#f0f6fc"/>
-                        <Label Text="For warranty information and support resources, visit:"
-                               FontSize="14"
-                               TextColor="#8b949e"/>
-                        <Label Text="www.riversentry.com/support"
-                               FontSize="14"
-                               TextColor="#58a6ff"
-                               TextDecorations="Underline">
-                            <Label.GestureRecognizers>
-                                <TapGestureRecognizer Tapped="OnWarrantyTapped"/>
-                            </Label.GestureRecognizers>
-                        </Label>
-                    </VerticalStackLayout>
-                </Border>
+                <Label Text="For warranty information and support resources, visit:"
+                       FontSize="13"
+                       TextColor="#8b949e"
+                       HorizontalTextAlignment="Center"
+                       HorizontalOptions="Center"/>
+
+                <Label Text="www.riversentry.com/support"
+                       FontSize="14"
+                       TextColor="#58a6ff"
+                       HorizontalOptions="Center">
+                    <Label.GestureRecognizers>
+                        <TapGestureRecognizer Tapped="OnWarrantyTapped"/>
+                    </Label.GestureRecognizers>
+                </Label>
 
                 <!-- Divider -->
                 <BoxView HeightRequest="1"

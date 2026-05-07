@@ -34,7 +34,7 @@
         <ApplicationId>com.riversentry.mobile</ApplicationId>
 
         <!-- Versions -->
-        <ApplicationDisplayVersion>1.0</ApplicationDisplayVersion>
+        <ApplicationDisplayVersion>1.0.0</ApplicationDisplayVersion>
         <ApplicationVersion>1</ApplicationVersion>
 
         <!-- To develop, package, and publish an app to the Microsoft Store, see: https://aka.ms/MauiTemplateUnpackaged -->
@@ -49,8 +49,9 @@
     </PropertyGroup>
 
     <PropertyGroup Condition="'$(TargetFramework)'=='net10.0-ios'">
-      <CodesignKey>Apple Development: Created via API (8Y7K86SM67)</CodesignKey>
-      <CodesignProvision>VS: com.riversentry.mobile Development</CodesignProvision>
+      <CodesignKey>iPhone Distribution</CodesignKey>
+      <CodesignProvision>River Sentry App Store Connect</CodesignProvision>
+      <ProvisioningType>manual</ProvisioningType>
     </PropertyGroup>
 
     <!-- iOS App Icon: opaque, no rounded corners (iOS adds them) -->
@@ -85,7 +86,7 @@
         <PackageReference Include="Microsoft.Extensions.Http" Version="10.0.0" />
         <PackageReference Include="Plugin.LocalNotification" Version="11.1.4" />
         <!-- Pin transitive dependency to fix critical vulnerability (GHSA-rxg9-xrhp-64gj) -->
-        <PackageReference Include="System.Drawing.Common" Version="9.0.0" />
+        <PackageReference Include="System.Drawing.Common" Version="8.0.0" />
     </ItemGroup>
 
     <ItemGroup>

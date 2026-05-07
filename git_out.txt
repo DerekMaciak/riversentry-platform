@@ -1,3 +1,0 @@
-df2539e Fix iOS build, WebView navigation, alarm UI, and tab switching
-4fb084b Switch to Azure service principal for deployment
-a5c22cd  Fix CI: build projects individually to skip MAUI
