@@ -57,7 +57,12 @@
 
         await AudioService.StopAsync();
         _activeAlarm = alarmType;
-        await AudioService.PlayAlarmAsync(alarmType);
+
+        if (!_isMobileShell)
+        {
+            await AudioService.PlayAlarmAsync(alarmType);
+        }
+
         await SendNotification(alarmType);
     }
 

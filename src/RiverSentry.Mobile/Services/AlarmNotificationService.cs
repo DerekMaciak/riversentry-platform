@@ -5,11 +5,14 @@ namespace RiverSentry.Mobile.Services;
 
 /// <summary>
 /// Service to send test local notifications for flood alerts.
-/// The selected alert sound is played by the alert page itself; this service shows
-/// the native notification and vibration behavior without layering a second sound on top.
+/// In the mobile app, the notification itself provides the selected alert sound
+/// while this service manages notification display and vibration behavior.
 /// </summary>
 public partial class AlarmNotificationService
 {
+    private const string HighWaterAlertChannelId = "high_water_alerts";
+    private const string FloodDangerAlertChannelId = "flood_danger_alerts";
+    private const string TestAlertChannelId = "test_alerts";
     private int _notificationId = 100;
     private int? _activeNotificationId;
     private CancellationTokenSource? _alarmCts;
@@ -34,10 +37,11 @@ public partial class AlarmNotificationService
             NotificationId = notificationId,
             Title = title,
             Description = message,
+            Sound = GetNotificationSound(alarmType),
             CategoryType = NotificationCategoryType.Alarm,
             Android = new AndroidOptions
             {
-                ChannelId = "flood_alerts",
+                ChannelId = GetAlertChannelId(alarmType),
                 Priority = AndroidPriority.High,
                 VisibilityType = AndroidVisibilityType.Public,
                 Ongoing = isUrgent,
@@ -74,9 +78,6 @@ public partial class AlarmNotificationService
             ? TimeSpan.FromMilliseconds(800)
             : TimeSpan.FromMilliseconds(500);
 
-        // Native notification keeps vibrating while the alert page plays the selected sound.
-        StartAlarmAudio();
-
         try
         {
             for (var i = 0; i < 15 && !ct.IsCancellationRequested; i++)
@@ -89,7 +90,6 @@ public partial class AlarmNotificationService
         catch (FeatureNotSupportedException) { }
         finally
         {
-            StopAlarmAudio();
             _isAlarming = false;
         }
     }
@@ -111,7 +111,6 @@ public partial class AlarmNotificationService
         _alarmCts?.Dispose();
         _alarmCts = null;
         _isAlarming = false;
-        StopAlarmAudio();
 
         try { Vibration.Default.Cancel(); } catch { }
 
@@ -133,14 +132,10 @@ public partial class AlarmNotificationService
         _activeNotificationId = null;
     }
 
-    // Platform-specific audio hooks — currently no-op so the alert page sound remains the only audio source.
-    partial void StartAlarmAudio();
-    partial void StopAlarmAudio();
-
     public async Task SendWaterAlarmAsync(string deviceName)
     {
         await SendAlarmNotificationAsync(
-            "⚠️ Test High Water Alert",
+            "⚠️ High Water Alert Test",
             $"{deviceName} triggered a test High Water Alert. Tap the active alert button again to stop.",
             "water");
     }
@@ -148,7 +143,7 @@ public partial class AlarmNotificationService
     public async Task SendUpstreamAlarmAsync(string deviceName)
     {
         await SendAlarmNotificationAsync(
-            "🚨 Test Flood Danger Alert",
+            "🚨 Flood Danger Alert Test",
             $"{deviceName} triggered a test Flood Danger Alert. Tap the active alert button again to stop.",
             "upstream");
     }
@@ -156,7 +151,7 @@ public partial class AlarmNotificationService
     public async Task SendTestAlarmAsync()
     {
         await SendAlarmNotificationAsync(
-            "🔔 Test Alert",
+            "🔔 Alert Test",
             "This is a test alert notification from River Sentry.",
             "test");
     }
@@ -169,5 +164,41 @@ public partial class AlarmNotificationService
             "upstream" => [0, 800, 200, 800, 200, 800, 200, 800, 200, 800],
             _ => [0, 500, 250, 500]
         };
+    }
+
+    private static string GetAlertChannelId(string alarmType)
+    {
+        return alarmType switch
+        {
+            "water" => HighWaterAlertChannelId,
+            "upstream" => FloodDangerAlertChannelId,
+            _ => TestAlertChannelId
+        };
+    }
+
+    private static string? GetNotificationSound(string alarmType)
+    {
+        var soundName = alarmType switch
+        {
+            "water" => "high_water_alarm",
+            "upstream" => "flood_warning",
+            _ => null
+        };
+
+        if (soundName is null)
+        {
+            return null;
+        }
+
+#if ANDROID
+        // Android notification sound is owned by the channel created in MainActivity.
+        // Do not also set NotificationRequest.Sound here, or the plugin/device can play
+        // the same MP3 through a second notification sound path.
+        return null;
+#elif IOS
+        return $"{soundName}.mp3";
+#else
+        return null;
+#endif
     }
 }

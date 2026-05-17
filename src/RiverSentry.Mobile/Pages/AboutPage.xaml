@@ -43,7 +43,7 @@
                        Margin="0,24,0,0"/>
 
                 <!-- Description -->
-                <Label Text="River Sentry is a flood warning system that monitors water levels and provides early alerts to protect lives and property."
+                <Label Text="River Sentry is a flood warning system that detects high water levels and provides early alerts to protect lives."
                        FontSize="14"
                        TextColor="#8b949e"
                        HorizontalTextAlignment="Center"
