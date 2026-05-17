@@ -157,6 +157,24 @@
     font-weight: 500;
 }
 
+.detail-value.with-subtext {
+    display: flex;
+    flex-direction: column;
+    align-items: flex-end;
+    gap: 0.2rem;
+    text-align: right;
+}
+
+.detail-subvalue {
+    color: var(--text-muted);
+    font-size: 0.72rem;
+    font-weight: 400;
+}
+
+.disabled-value {
+    color: var(--text-muted);
+}
+
 .detail-value.alarm { color: var(--danger); }
 .detail-value.ok { color: var(--success); }
 

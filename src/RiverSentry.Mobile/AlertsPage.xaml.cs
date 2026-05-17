@@ -5,6 +5,6 @@ public partial class AlertsPage : ContentPage
     public AlertsPage()
     {
         InitializeComponent();
-        appWebView.LoadUrl($"{AppConfig.WebBaseUrl}/alarms?shell=mobile");
+        appWebView.LoadUrl($"{AppConfig.WebBaseUrl}/alerts?shell=mobile");
     }
 }

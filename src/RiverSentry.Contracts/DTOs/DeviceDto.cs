@@ -15,11 +15,15 @@ public class DeviceDto
     public double Latitude { get; set; }
     public double Longitude { get; set; }
     public double? Altitude { get; set; }
+    public double? Elevation { get; set; }
+    public double? WaterElevation { get; set; }
+    public double? HeightAboveWater { get; set; }
     public string? LocationDescription { get; set; }
     public string? Notes { get; set; }
     public DeviceState State { get; set; }
     public bool IsOnline { get; set; }
     public DateTime? LastStatusAt { get; set; }
+    public DateTime? LastCommunicationCheckAt { get; set; }
     public DateTime? InstalledDate { get; set; }
     public string? FirmwareVersion { get; set; }
     public string? HardwareVersion { get; set; }
@@ -35,11 +39,6 @@ public class DeviceDto
 /// </summary>
 public class DeviceTechDto : DeviceDto
 {
-    // Calibration
-    public double? Elevation { get; set; }
-    public double? WaterElevation { get; set; }
-    public double? HeightAboveWater { get; set; }
-
     // Owner Information
     public string? OwnerName { get; set; }
     public string? OwnerPhone { get; set; }

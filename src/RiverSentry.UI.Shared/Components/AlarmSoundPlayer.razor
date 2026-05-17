@@ -4,53 +4,34 @@
 
 <div class="alarm-player">
     <div class="alarm-section">
-        <h2>🔊 Test Alarm Sounds</h2>
+        <h2>🔊 Test Alert Sounds</h2>
         <details class="alarm-details">
             <summary>What are these sounds?</summary>
             <p class="alarm-description">
-                These are the sounds your River Sentry device will play when it detects rising water.
-                The device has a built-in speaker that will sound these alarms to alert anyone nearby.
+                These are the alert sounds you may hear on your phone when a River Sentry device detects rising water.
             </p>
-        </details>
-
-        <div class="alarm-buttons">
-            <button class="alarm-btn alarm-btn-warning @(_activeAlarm == AlarmType.FloodWarning ? "active" : "")"
-                    @onclick="() => ToggleAlarm(AlarmType.FloodWarning)">
-                <span class="alarm-icon">@(_activeAlarm == AlarmType.FloodWarning ? "⏹" : "⚠️")</span>
-                <span class="alarm-label">@(_activeAlarm == AlarmType.FloodWarning ? "Stop Flood Warning" : "Flood Warning")</span>
-            </button>
-
-            <button class="alarm-btn alarm-btn-critical @(_activeAlarm == AlarmType.HighWaterAlarm ? "active" : "")"
-                    @onclick="() => ToggleAlarm(AlarmType.HighWaterAlarm)">
-                <span class="alarm-icon">@(_activeAlarm == AlarmType.HighWaterAlarm ? "⏹" : "🚨")</span>
-                <span class="alarm-label">@(_activeAlarm == AlarmType.HighWaterAlarm ? "Stop High Water Alarm" : "High Water Alarm")</span>
-            </button>
-        </div>
-    </div>
-
-    <div class="notification-section">
-        <h2>📱 Simulate Phone Notification</h2>
-        <details class="alarm-details">
-            <summary>How do notifications work?</summary>
             <p class="alarm-description">
-                When your River Sentry device detects rising water, you'll also receive a notification
-                on your phone. Tap a button below to simulate what that notification will look and sound like.
+                Tap an alert button below to simulate what that notification will look and sound like on your phone.
             </p>
             <ul class="notification-features">
                 <li>✓ Notification appears in your notification bar</li>
-                <li>✓ Phone plays alarm sound</li>
+                <li>✓ Phone plays alert sound</li>
                 <li>✓ Phone vibrates</li>
                 <li>✓ Works even when the app is in the background</li>
             </ul>
         </details>
+
         <div class="alarm-buttons">
-            <button class="alarm-btn alarm-btn-notification" @onclick="SendWaterNotification">
-                <span class="alarm-icon">🌊</span>
-                <span class="alarm-label">Simulate Water Alert</span>
+            <button class="alarm-btn alarm-btn-critical @(_activeAlarm == AlarmType.FloodWarning ? "active" : "")"
+                    @onclick="() => ToggleAlarm(AlarmType.FloodWarning)">
+                <span class="alarm-icon">@(_activeAlarm == AlarmType.FloodWarning ? "⏹" : "🚨")</span>
+                <span class="alarm-label">@(_activeAlarm == AlarmType.FloodWarning ? "Stop Flood Danger Alert" : "Flood Danger Alert")</span>
             </button>
-            <button class="alarm-btn alarm-btn-notification" @onclick="SendUpstreamNotification">
-                <span class="alarm-icon">⬆️</span>
-                <span class="alarm-label">Simulate Upstream Alert</span>
+
+            <button class="alarm-btn alarm-btn-warning @(_activeAlarm == AlarmType.HighWaterAlarm ? "active" : "")"
+                    @onclick="() => ToggleAlarm(AlarmType.HighWaterAlarm)">
+                <span class="alarm-icon">@(_activeAlarm == AlarmType.HighWaterAlarm ? "⏹" : "⚠️")</span>
+                <span class="alarm-label">@(_activeAlarm == AlarmType.HighWaterAlarm ? "Stop High Water Alert" : "High Water Alert")</span>
             </button>
         </div>
     </div>
@@ -77,6 +58,7 @@
         await AudioService.StopAsync();
         _activeAlarm = alarmType;
         await AudioService.PlayAlarmAsync(alarmType);
+        await SendNotification(alarmType);
     }
 
     private async Task StopAlarm()
@@ -85,27 +67,20 @@
         _activeAlarm = null;
     }
 
-    private async Task SendWaterNotification()
+    private async Task SendNotification(AlarmType alarmType)
     {
-        if (_isMobileShell)
+        if (!_isMobileShell)
         {
-            await JS.InvokeVoidAsync("sendNativeNotification", "water", "Test Device");
+            return;
         }
-        else
-        {
-            await JS.InvokeVoidAsync("alert", "Notifications only work in the mobile app. Install River Sentry on your phone to test.");
-        }
-    }
 
-    private async Task SendUpstreamNotification()
-    {
-        if (_isMobileShell)
+        var notificationType = alarmType switch
         {
-            await JS.InvokeVoidAsync("sendNativeNotification", "upstream", "Test Device");
-        }
-        else
-        {
-            await JS.InvokeVoidAsync("alert", "Notifications only work in the mobile app. Install River Sentry on your phone to test.");
-        }
+            AlarmType.FloodWarning => "upstream",
+            AlarmType.HighWaterAlarm => "water",
+            _ => "test"
+        };
+
+        await JS.InvokeVoidAsync("sendNativeNotification", notificationType, "Test Device");
     }
 }

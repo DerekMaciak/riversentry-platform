@@ -47,10 +47,6 @@
             <div class="detail-section">
                 <h3 class="section-title">Device Info</h3>
                 <div class="detail-card">
-                    <div class="detail-row">
-                        <span class="detail-label">Name</span>
-                        <span class="detail-value">@_device.Name</span>
-                    </div>
                     @if (!string.IsNullOrEmpty(_device.ProductTypeName))
                     {
                         <div class="detail-row">
@@ -72,13 +68,20 @@
                             <span class="detail-value">@FormatTime(_device.LastStatusAt.Value)</span>
                         </div>
                     }
-                    @if (!string.IsNullOrEmpty(_device.FirmwareVersion))
-                    {
-                        <div class="detail-row">
-                            <span class="detail-label">Firmware</span>
-                            <span class="detail-value">@_device.FirmwareVersion</span>
-                        </div>
-                    }
+                    <div class="detail-row">
+                        <span class="detail-label">Communication Check</span>
+                        @if (_device.LastCommunicationCheckAt.HasValue)
+                        {
+                            <span class="detail-value with-subtext">
+                                <span>@FormatUtcCheckTime(_device.LastCommunicationCheckAt.Value)</span>
+                                <span class="detail-subvalue">@FormatElapsed(_device.LastCommunicationCheckAt.Value)</span>
+                            </span>
+                        }
+                        else
+                        {
+                            <span class="detail-value disabled-value">Comming Soon</span>
+                        }
+                    </div>
                 </div>
             </div>
 
@@ -101,11 +104,25 @@
                         <span class="detail-label">Longitude</span>
                         <span class="detail-value">@_device.Longitude.ToString("F6")</span>
                     </div>
-                    @if (_device.Altitude.HasValue)
+                    @if (GetAltitudeFeet().HasValue)
                     {
                         <div class="detail-row">
                             <span class="detail-label">Altitude</span>
-                            <span class="detail-value">@_device.Altitude.Value.ToString("F0")m</span>
+                            <span class="detail-value">@FormatFeetMsl(GetAltitudeFeet()!.Value)</span>
+                        </div>
+                    }
+                    @if (_device.WaterElevation.HasValue)
+                    {
+                        <div class="detail-row">
+                            <span class="detail-label">Measured Water Level</span>
+                            <span class="detail-value">@FormatFeet(_device.WaterElevation.Value)</span>
+                        </div>
+                    }
+                    @if (GetWaterHeightDifferentialFeet().HasValue)
+                    {
+                        <div class="detail-row">
+                            <span class="detail-label">Water Height Differential</span>
+                            <span class="detail-value">@FormatFeet(GetWaterHeightDifferentialFeet()!.Value)</span>
                         </div>
                     }
                 </div>
@@ -271,5 +288,33 @@
         if (diff.TotalHours < 24) return $"{(int)diff.TotalHours}h ago";
         if (diff.TotalDays < 7) return $"{(int)diff.TotalDays}d ago";
         return dt.ToString("MMM d, yyyy h:mm tt");
+    }
+
+    private double? GetAltitudeFeet() => _device?.Elevation ?? _device?.Altitude * 3.280839895;
+
+    private double? GetWaterHeightDifferentialFeet()
+    {
+        if (_device?.HeightAboveWater.HasValue == true) return _device.HeightAboveWater.Value;
+        if (_device?.Elevation.HasValue == true && _device.WaterElevation.HasValue)
+        {
+            return _device.Elevation.Value - _device.WaterElevation.Value;
+        }
+
+        return null;
+    }
+
+    private static string FormatFeet(double feet) => $"{feet:F0} feet";
+
+    private static string FormatFeetMsl(double feet) => $"{feet:F0} feet MSL";
+
+    private static string FormatUtcCheckTime(DateTime dt) => dt.ToUniversalTime().ToString("HHmm'Z'");
+
+    private static string FormatElapsed(DateTime dt)
+    {
+        var diff = DateTime.UtcNow - dt.ToUniversalTime();
+        if (diff.TotalMinutes < 1) return "Just now";
+        if (diff.TotalHours < 1) return $"{(int)diff.TotalMinutes} Min ago";
+
+        return $"{(int)diff.TotalHours}H {diff.Minutes} Min ago";
     }
 }

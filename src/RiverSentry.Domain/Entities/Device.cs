@@ -123,6 +123,9 @@ public class Device
     /// <summary>Last time we received a status update from this device</summary>
     public DateTime? LastStatusAt { get; set; }
 
+    /// <summary>Last time we received a communication check/call-home from this device</summary>
+    public DateTime? LastCommunicationCheckAt { get; set; }
+
     /// <summary>Record creation timestamp</summary>
     public DateTime CreatedAt { get; set; }
 

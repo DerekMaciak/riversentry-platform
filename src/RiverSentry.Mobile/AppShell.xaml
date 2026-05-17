@@ -13,8 +13,8 @@
        BackgroundColor="#0d1117">
 
     <TabBar>
-        <!-- Home Tab - Blazor WebView -->
-        <Tab Title="Home" Icon="tab_dashboard.png">
+        <!-- Home Tab - Blazor WebView (hidden for now, preserved for future use) -->
+        <Tab Title="Home" Icon="tab_dashboard.png" IsVisible="False">
             <ShellContent ContentTemplate="{DataTemplate local:MainPage}" />
         </Tab>
 
@@ -23,13 +23,13 @@
             <ShellContent x:Name="mapShellContent" />
         </Tab>
 
-        <!-- Devices Tab - Blazor WebView -->
-        <Tab Title="Devices" Icon="tab_devices.png">
+        <!-- Devices Tab - Blazor WebView (hidden for now, preserved for future use) -->
+        <Tab Title="Devices" Icon="tab_devices.png" IsVisible="False">
             <ShellContent ContentTemplate="{DataTemplate local:DevicesPage}" />
         </Tab>
 
-        <!-- Alarms Tab - Blazor WebView -->
-        <Tab Title="Alarms" Icon="tab_alerts.png">
+        <!-- Alerts Tab - Blazor WebView -->
+        <Tab Title="Alerts" Icon="tab_alerts.png">
             <ShellContent ContentTemplate="{DataTemplate local:AlertsPage}" />
         </Tab>
 

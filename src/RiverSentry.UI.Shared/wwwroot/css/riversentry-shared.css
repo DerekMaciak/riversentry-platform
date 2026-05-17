@@ -373,6 +373,18 @@ html {
 }
 
 /* Alarm Player */
+.alerts-page-banner {
+    margin-bottom: 1rem;
+    padding: 0.9rem 1.1rem;
+    border-radius: 12px;
+    background: rgba(63, 185, 80, 0.15);
+    border: 1px solid rgba(63, 185, 80, 0.35);
+    color: var(--rs-success);
+    font-size: 1rem;
+    font-weight: 700;
+    text-align: center;
+}
+
 .alarm-player {
     padding: 1rem;
     background: var(--rs-surface);
@@ -404,17 +416,34 @@ html {
     color: white;
 }
 
-.alarm-btn-warning { background: var(--rs-warning); color: var(--rs-text-dark); }
+.alarm-btn-warning { background: var(--rs-warning); color: white; }
 .alarm-btn-critical { background: var(--rs-danger); }
 .alarm-btn-stop { background: var(--rs-surface); border: 2px solid var(--rs-primary); }
-.alarm-btn-notification { background: var(--rs-primary); }
-
 .alarm-btn.active {
-    transform: scale(1.02);
-    box-shadow: 0 0 20px rgba(255,255,255,0.3);
+    outline: 3px solid rgba(255,255,255,0.85);
+    outline-offset: 2px;
+    animation: alarm-button-pulse 0.65s ease-in-out infinite alternate;
+}
+
+@keyframes alarm-button-pulse {
+    0% {
+        transform: scale(1);
+        filter: brightness(0.85) saturate(0.95);
+        box-shadow: 0 0 10px rgba(255,255,255,0.15);
+    }
+    100% {
+        transform: scale(1.05);
+        filter: brightness(1.55) saturate(1.2);
+        box-shadow: 0 0 28px rgba(255,255,255,0.7), 0 0 12px rgba(255,255,255,0.45);
+    }
 }
 
 .alarm-icon { font-size: 1.5rem; }
+.alarm-label {
+    color: white;
+    font-size: 1.25rem;
+    font-weight: 700;
+}
 .alarm-playing { margin-left: auto; font-size: 0.85rem; opacity: 0.8; }
 
 .alarm-details {
@@ -457,17 +486,10 @@ html {
     margin-bottom: 2rem;
 }
 
-.alarm-section h2,
-.notification-section h2 {
+.alarm-section h2 {
     margin: 0 0 0.75rem 0;
     font-size: 1.25rem;
     color: var(--rs-text);
-}
-
-.notification-section {
-    margin-top: 2rem;
-    padding-top: 1.5rem;
-    border-top: 1px solid var(--rs-primary-dark);
 }
 
 .notification-features {

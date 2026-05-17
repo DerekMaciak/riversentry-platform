@@ -133,6 +133,9 @@ namespace RiverSentry.Infrastructure.Migrations
                     b.Property<bool>("IsOnline")
                         .HasColumnType("bit");
 
+                    b.Property<DateTime?>("LastCommunicationCheckAt")
+                        .HasColumnType("datetime2");
+
                     b.Property<DateTime?>("LastServiceAt")
                         .HasColumnType("datetime2");
 

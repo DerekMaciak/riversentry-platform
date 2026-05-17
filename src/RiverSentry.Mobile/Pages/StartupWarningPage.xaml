@@ -1,0 +1,49 @@
+<?xml version="1.0" encoding="utf-8" ?>
+<ContentPage xmlns="http://schemas.microsoft.com/dotnet/2021/maui"
+             xmlns:x="http://schemas.microsoft.com/winfx/2009/xaml"
+             x:Class="RiverSentry.Mobile.Pages.StartupWarningPage"
+             BackgroundColor="#0d1117">
+
+    <Grid Padding="24"
+          BackgroundColor="#0d1117">
+        <Border HorizontalOptions="Center"
+                VerticalOptions="Center"
+                MaximumWidthRequest="420"
+                Padding="24"
+                BackgroundColor="#161b22"
+                Stroke="#ff4d4f"
+                StrokeThickness="2"
+                StrokeShape="RoundRectangle 18">
+            <VerticalStackLayout Spacing="18">
+                <Label Text="WARNING"
+                       FontSize="28"
+                       FontAttributes="Bold"
+                       HorizontalTextAlignment="Center"
+                       TextColor="#ff4d4f" />
+
+                <Label Text="This application version is for beta testing and evaluation. DO NOT USE OR RELY ON FOR FLOOD WARNING DATA"
+                       FontSize="20"
+                       FontAttributes="Bold"
+                       HorizontalTextAlignment="Center"
+                       LineBreakMode="WordWrap"
+                       TextColor="#ff6b6b" />
+
+                <Label Text="You must acknowledge this warning before continuing."
+                       FontSize="14"
+                       HorizontalTextAlignment="Center"
+                       TextColor="#f0f6fc" />
+
+                <Button x:Name="AcknowledgeButton"
+                        Text="Acknowledge"
+                        Clicked="OnAcknowledgeClicked"
+                        BackgroundColor="#ff4d4f"
+                        TextColor="White"
+                        FontAttributes="Bold"
+                        CornerRadius="12"
+                        HeightRequest="52"
+                        Margin="0,8,0,0" />
+            </VerticalStackLayout>
+        </Border>
+    </Grid>
+
+</ContentPage>

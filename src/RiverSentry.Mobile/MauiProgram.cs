@@ -60,6 +60,7 @@ public static class MauiProgram
 
         // Pages - Singleton to keep state when navigating away
         builder.Services.AddSingleton<MapPage>();
+        builder.Services.AddSingleton<StartupWarningPage>();
 
         // AppShell needs MapPage injected
         builder.Services.AddSingleton<AppShell>();
