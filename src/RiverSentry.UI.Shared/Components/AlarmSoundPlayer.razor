@@ -5,22 +5,6 @@
 <div class="alarm-player">
     <div class="alarm-section">
         <h2>🔊 Test Alert Sounds</h2>
-        <details class="alarm-details">
-            <summary>What are these sounds?</summary>
-            <p class="alarm-description">
-                These are the alert sounds you may hear on your phone when a River Sentry device detects rising water.
-            </p>
-            <p class="alarm-description">
-                Tap an alert button below to simulate what that notification will look and sound like on your phone.
-            </p>
-            <ul class="notification-features">
-                <li>✓ Notification appears in your notification bar</li>
-                <li>✓ Phone plays alert sound</li>
-                <li>✓ Phone vibrates</li>
-                <li>✓ Works even when the app is in the background</li>
-            </ul>
-        </details>
-
         <div class="alarm-buttons">
             <button class="alarm-btn alarm-btn-critical @(_activeAlarm == AlarmType.FloodWarning ? "active" : "")"
                     @onclick="() => ToggleAlarm(AlarmType.FloodWarning)">
@@ -34,6 +18,22 @@
                 <span class="alarm-label">@(_activeAlarm == AlarmType.HighWaterAlarm ? "Stop High Water Alert" : "High Water Alert")</span>
             </button>
         </div>
+
+        <details class="alarm-details">
+            <summary>What are these sounds?</summary>
+            <p class="alarm-description">
+                These are the alert sounds you may hear on your phone when a River Sentry device detects rising water.
+            </p>
+            <p class="alarm-description">
+                Tap an alert button below to simulate what that test notification will look and sound like on your phone. Tap the same button again to stop.
+            </p>
+            <ul class="notification-features">
+                <li>✓ Notification appears in your notification bar</li>
+                <li>✓ Phone plays the selected test alert sound</li>
+                <li>✓ Phone vibrates</li>
+                <li>✓ Works even when the app is in the background</li>
+            </ul>
+        </details>
     </div>
 </div>
 
@@ -64,6 +64,12 @@
     private async Task StopAlarm()
     {
         await AudioService.StopAsync();
+
+        if (_isMobileShell)
+        {
+            await JS.InvokeVoidAsync("stopNativeNotification");
+        }
+
         _activeAlarm = null;
     }
 

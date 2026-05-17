@@ -4,13 +4,14 @@ using Plugin.LocalNotification.AndroidOption;
 namespace RiverSentry.Mobile.Services;
 
 /// <summary>
-/// Service to send amber-alert-style local notifications for flood alarms.
-/// Plays alarm sound natively via AVAudioPlayer (iOS) or notification channel (Android),
-/// vibrates aggressively, and shows high-priority notification.
+/// Service to send test local notifications for flood alerts.
+/// The selected alert sound is played by the alert page itself; this service shows
+/// the native notification and vibration behavior without layering a second sound on top.
 /// </summary>
 public partial class AlarmNotificationService
 {
     private int _notificationId = 100;
+    private int? _activeNotificationId;
     private CancellationTokenSource? _alarmCts;
     private bool _isAlarming;
 
@@ -18,16 +19,19 @@ public partial class AlarmNotificationService
 
     public async Task SendAlarmNotificationAsync(string title, string message, string alarmType)
     {
+        StopAlarmCore(clearNotification: true);
+
         if (!await LocalNotificationCenter.Current.AreNotificationsEnabled())
         {
             await LocalNotificationCenter.Current.RequestNotificationPermission();
         }
 
         var isUrgent = alarmType is "water" or "upstream";
+        var notificationId = _notificationId++;
 
         var notification = new NotificationRequest
         {
-            NotificationId = _notificationId++,
+            NotificationId = notificationId,
             Title = title,
             Description = message,
             CategoryType = NotificationCategoryType.Alarm,
@@ -47,6 +51,7 @@ public partial class AlarmNotificationService
         };
 
         await LocalNotificationCenter.Current.Show(notification);
+        _activeNotificationId = notificationId;
 
         if (isUrgent)
         {
@@ -60,7 +65,7 @@ public partial class AlarmNotificationService
 
     private async Task RunAlarmAsync(string alarmType)
     {
-        StopAlarm();
+        StopAlarmCore(clearNotification: false);
         _alarmCts = new CancellationTokenSource();
         _isAlarming = true;
         var ct = _alarmCts.Token;
@@ -69,7 +74,7 @@ public partial class AlarmNotificationService
             ? TimeSpan.FromMilliseconds(800)
             : TimeSpan.FromMilliseconds(500);
 
-        // Start looping audio
+        // Native notification keeps vibrating while the alert page plays the selected sound.
         StartAlarmAudio();
 
         try
@@ -97,39 +102,62 @@ public partial class AlarmNotificationService
 
     public void StopAlarm()
     {
+        StopAlarmCore(clearNotification: true);
+    }
+
+    private void StopAlarmCore(bool clearNotification)
+    {
         _alarmCts?.Cancel();
         _alarmCts?.Dispose();
         _alarmCts = null;
         _isAlarming = false;
         StopAlarmAudio();
+
         try { Vibration.Default.Cancel(); } catch { }
+
+        if (!clearNotification || _activeNotificationId is not int notificationId)
+        {
+            return;
+        }
+
+        try
+        {
+            LocalNotificationCenter.Current.Cancel(notificationId);
+            LocalNotificationCenter.Current.Clear(notificationId);
+        }
+        catch
+        {
+            // Best effort only; stopping alarm state is more important than notification cleanup.
+        }
+
+        _activeNotificationId = null;
     }
 
-    // Platform-specific audio methods — implemented via partial methods
+    // Platform-specific audio hooks — currently no-op so the alert page sound remains the only audio source.
     partial void StartAlarmAudio();
     partial void StopAlarmAudio();
 
     public async Task SendWaterAlarmAsync(string deviceName)
     {
         await SendAlarmNotificationAsync(
-            "⚠️ WATER ALARM",
-            $"{deviceName} has detected rising water levels! Seek higher ground immediately.",
+            "⚠️ Test High Water Alert",
+            $"{deviceName} triggered a test High Water Alert. Tap the active alert button again to stop.",
             "water");
     }
 
     public async Task SendUpstreamAlarmAsync(string deviceName)
     {
         await SendAlarmNotificationAsync(
-            "⚠️ UPSTREAM ALARM",
-            $"{deviceName} received upstream flood warning! Take action now.",
+            "🚨 Test Flood Danger Alert",
+            $"{deviceName} triggered a test Flood Danger Alert. Tap the active alert button again to stop.",
             "upstream");
     }
 
     public async Task SendTestAlarmAsync()
     {
         await SendAlarmNotificationAsync(
-            "🔔 Test Alarm",
-            "This is a test notification from River Sentry.",
+            "🔔 Test Alert",
+            "This is a test alert notification from River Sentry.",
             "test");
     }
 

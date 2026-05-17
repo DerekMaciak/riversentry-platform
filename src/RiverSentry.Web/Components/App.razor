@@ -103,6 +103,10 @@
             window.location.href = 'app://notification/' + type + '?device=' + encodeURIComponent(deviceName);
         };
 
+        window.stopNativeNotification = function() {
+            window.location.href = 'app://notification/stop';
+        };
+
         // Bridge to native app for tab switching (optional params object)
         window.switchNativeTab = function(tabName, params) {
             var url = 'app://tab/' + tabName;

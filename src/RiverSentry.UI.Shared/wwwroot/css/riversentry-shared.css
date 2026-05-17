@@ -488,6 +488,7 @@ html {
 
 .alarm-section h2 {
     margin: 0 0 0.75rem 0;
+    padding-bottom: 0.5rem;
     font-size: 1.25rem;
     color: var(--rs-text);
 }
@@ -502,12 +503,6 @@ html {
 
 .notification-features li {
     padding: 0.25rem 0;
-}
-
-.alarm-sublabel {
-    margin-left: auto;
-    font-size: 0.8rem;
-    opacity: 0.7;
 }
 
 /* Navigation */

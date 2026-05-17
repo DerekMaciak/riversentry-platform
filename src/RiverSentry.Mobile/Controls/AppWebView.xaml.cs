@@ -193,6 +193,9 @@ public partial class AppWebView : ContentView
     {
         switch (type)
         {
+            case "stop":
+                _notificationService.StopAlarm();
+                break;
             case "water":
                 await _notificationService.SendWaterAlarmAsync(deviceName);
                 break;
