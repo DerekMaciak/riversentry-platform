@@ -1,0 +1,7 @@
+﻿
+IsPublic IsSerial Name                                     BaseType                                                                                     
+-------- -------- ----                                     --------                                                                                     
+True     False    MediaEncodingProfile                     System.Runtime.InteropServices.WindowsRuntime.RuntimeClass                                   
+
+
+

@@ -20,6 +20,9 @@ public partial class AlarmNotificationService
 
     public bool IsAlarming => _isAlarming;
 
+    partial void StartForegroundAlarmSound(string alarmType);
+    partial void StopForegroundAlarmSound();
+
     public async Task SendAlarmNotificationAsync(string title, string message, string alarmType)
     {
         StopAlarmCore(clearNotification: true);
@@ -31,13 +34,13 @@ public partial class AlarmNotificationService
 
         var isUrgent = alarmType is "water" or "upstream";
         var notificationId = _notificationId++;
+        var notificationSound = GetNotificationSound(alarmType);
 
         var notification = new NotificationRequest
         {
             NotificationId = notificationId,
             Title = title,
             Description = message,
-            Sound = GetNotificationSound(alarmType),
             CategoryType = NotificationCategoryType.Alarm,
             Android = new AndroidOptions
             {
@@ -50,15 +53,22 @@ public partial class AlarmNotificationService
             },
             iOS = new Plugin.LocalNotification.iOSOption.iOSOptions
             {
+                HideForegroundAlert = false,
                 PlayForegroundSound = true,
             }
         };
+
+        if (notificationSound is not null)
+        {
+            notification.Sound = notificationSound;
+        }
 
         await LocalNotificationCenter.Current.Show(notification);
         _activeNotificationId = notificationId;
 
         if (isUrgent)
         {
+            StartForegroundAlarmSound(alarmType);
             _ = RunAlarmAsync(alarmType);
         }
         else
@@ -69,7 +79,8 @@ public partial class AlarmNotificationService
 
     private async Task RunAlarmAsync(string alarmType)
     {
-        StopAlarmCore(clearNotification: false);
+        _alarmCts?.Cancel();
+        _alarmCts?.Dispose();
         _alarmCts = new CancellationTokenSource();
         _isAlarming = true;
         var ct = _alarmCts.Token;
@@ -113,6 +124,7 @@ public partial class AlarmNotificationService
         _isAlarming = false;
 
         try { Vibration.Default.Cancel(); } catch { }
+        StopForegroundAlarmSound();
 
         if (!clearNotification || _activeNotificationId is not int notificationId)
         {
@@ -178,7 +190,7 @@ public partial class AlarmNotificationService
 
     private static string? GetNotificationSound(string alarmType)
     {
-        var soundName = alarmType switch
+        string? soundName = alarmType switch
         {
             "water" => "high_water_alarm",
             "upstream" => "flood_warning",
@@ -196,7 +208,7 @@ public partial class AlarmNotificationService
         // the same MP3 through a second notification sound path.
         return null;
 #elif IOS
-        return $"{soundName}.mp3";
+        return $"{soundName}.wav";
 #else
         return null;
 #endif

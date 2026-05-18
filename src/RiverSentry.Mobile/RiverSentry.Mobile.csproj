@@ -35,7 +35,7 @@
 
         <!-- Versions -->
         <ApplicationDisplayVersion>1.0.0</ApplicationDisplayVersion>
-        <ApplicationVersion>2</ApplicationVersion>
+        <ApplicationVersion>5</ApplicationVersion>
 
         <!-- To develop, package, and publish an app to the Microsoft Store, see: https://aka.ms/MauiTemplateUnpackaged -->
         <WindowsPackageType>None</WindowsPackageType>
@@ -85,11 +85,17 @@
         <AndroidResource Include="Platforms\Android\Resources\raw\high_water_alarm.mp3" />
     </ItemGroup>
 
-    <ItemGroup Condition="$([MSBuild]::GetTargetPlatformIdentifier('$(TargetFramework)')) == 'ios'">
-        <None Remove="Platforms\iOS\Resources\flood_warning.mp3" />
-        <None Remove="Platforms\iOS\Resources\high_water_alarm.mp3" />
-        <BundleResource Include="Platforms\iOS\Resources\flood_warning.mp3" Link="Resources\flood_warning.mp3" />
-        <BundleResource Include="Platforms\iOS\Resources\high_water_alarm.mp3" Link="Resources\high_water_alarm.mp3" />
+    <ItemGroup Condition="'$(TargetFramework)' == 'net10.0-ios'">
+        <MauiAsset Remove="Resources\Raw\flood_warning.mp3" />
+        <MauiAsset Remove="Resources\Raw\high_water_alarm.mp3" />
+        <BundleResource Include="Platforms\iOS\Resources\flood_warning.wav">
+            <LogicalName>flood_warning.wav</LogicalName>
+            <TargetPath>flood_warning.wav</TargetPath>
+        </BundleResource>
+        <BundleResource Include="Platforms\iOS\Resources\high_water_alarm.wav">
+            <LogicalName>high_water_alarm.wav</LogicalName>
+            <TargetPath>high_water_alarm.wav</TargetPath>
+        </BundleResource>
     </ItemGroup>
 
     <ItemGroup>

@@ -9,6 +9,7 @@ public partial class App : Application
     private readonly AppShell _appShell;
     private readonly AlarmNotificationService _alarmService;
     private readonly StartupWarningPage _startupWarningPage;
+    private bool _notificationPermissionRequested;
 
     public App(
         AppShell appShell,
@@ -35,6 +36,30 @@ public partial class App : Application
         if (Windows.Count > 0)
         {
             Windows[0].Page = _appShell;
+        }
+
+        _ = RequestNotificationPermissionAsync();
+    }
+
+    private async Task RequestNotificationPermissionAsync()
+    {
+        if (_notificationPermissionRequested)
+        {
+            return;
+        }
+
+        _notificationPermissionRequested = true;
+
+        try
+        {
+            if (!await LocalNotificationCenter.Current.AreNotificationsEnabled())
+            {
+                await LocalNotificationCenter.Current.RequestNotificationPermission();
+            }
+        }
+        catch
+        {
+            // Best effort only. Sending an alert still checks/request permission again.
         }
     }
 
