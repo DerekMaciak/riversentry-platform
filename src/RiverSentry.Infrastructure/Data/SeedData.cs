@@ -27,6 +27,13 @@ public static class SeedData
         new() { Id = Guid.Parse("11111111-1111-1111-1111-111111111110"), Name = "Heart O' The Hills", Description = "Heart O' The Hills camp", IsActive = true, CreatedAt = FamilyCreatedDate },
         new() { Id = Guid.Parse("11111111-1111-1111-1111-111111111111"), Name = "Camp Stewart", Description = "Camp Stewart for Boys", IsActive = true, CreatedAt = FamilyCreatedDate },
         new() { Id = Guid.Parse("11111111-1111-1111-1111-111111111112"), Name = "Camp Honey Creek", Description = "Camp Honey Creek location", IsActive = true, CreatedAt = FamilyCreatedDate },
+        new() { Id = Guid.Parse("11111111-1111-1111-1111-111111111113"), Name = "River Inn", Description = "River Inn location", IsActive = true, CreatedAt = FamilyCreatedDate },
+        new() { Id = Guid.Parse("11111111-1111-1111-1111-111111111114"), Name = "Vista Camps", Description = "Vista Camps location", IsActive = true, CreatedAt = FamilyCreatedDate },
+        new() { Id = Guid.Parse("11111111-1111-1111-1111-111111111115"), Name = "Criders Rodeo and Dancehall", Description = "Criders Rodeo and Dancehall location", IsActive = true, CreatedAt = FamilyCreatedDate },
+        new() { Id = Guid.Parse("11111111-1111-1111-1111-111111111116"), Name = "Cypress Point", Description = "Cypress Point location", IsActive = true, CreatedAt = FamilyCreatedDate },
+        new() { Id = Guid.Parse("11111111-1111-1111-1111-111111111117"), Name = "Camp La Junta", Description = "Camp La Junta location", IsActive = true, CreatedAt = FamilyCreatedDate },
+        new() { Id = Guid.Parse("11111111-1111-1111-1111-111111111118"), Name = "Camp Mystic Connection", Description = "Camp Mystic Connection location", IsActive = true, CreatedAt = FamilyCreatedDate },
+        new() { Id = Guid.Parse("11111111-1111-1111-1111-111111111119"), Name = "Waltonia", Description = "Waltonia location", IsActive = true, CreatedAt = FamilyCreatedDate },
     ];
 
     // Note: Seed data is applied via DbContext.OnModelCreating HasData()
@@ -47,130 +54,193 @@ public static class SeedData
         var families = GetFamilies();
         return
         [
-            // Camp Mystic Guadalupe - 27 devices (some with recent installs)
-            CreateDevice("deadbeef-0000-0000-0001-000000000001", "TXGUACMGRS1A01A", "000101AABBCC", families[0].Id, -99.36950391, 30.00998282, 805.232, RecentInstall1, "Main Bridge Sensor"),
-            CreateDevice("deadbeef-0000-0000-0001-000000000002", "TXGUACMGRS1A02A", "000102AABBCC", families[0].Id, -99.36944025, 30.00899141, 817.758, RecentInstall2, "Dining Hall Creek"),
-            CreateDevice("deadbeef-0000-0000-0001-000000000003", "TXGUACMGRS1A03A", "000103AABBCC", families[0].Id, -99.3696139, 30.0088627, 818.292),
-            CreateDevice("deadbeef-0000-0000-0001-000000000004", "TXGUACMGRS1A04A", "000104AABBCC", families[0].Id, -99.36920505, 30.00913182, 817.085),
-            CreateDevice("deadbeef-0000-0000-0001-000000000005", "TXGUACMGRS1A05A", "000105AABBCC", families[0].Id, -99.36766592, 30.00991937, 805.358),
-            CreateDevice("deadbeef-0000-0000-0001-000000000006", "TXGUACMGRS1A06A", "000106AABBCC", families[0].Id, -99.37034405, 30.00968917, 807.596),
-            CreateDevice("deadbeef-0000-0000-0001-000000000007", "TXGUACMGRS1A07A", "000107AABBCC", families[0].Id, -99.37063273, 30.00960792, 806.325),
-            CreateDevice("deadbeef-0000-0000-0001-000000000008", "TXGUACMGRS1A08A", "000108AABBCC", families[0].Id, -99.37101099, 30.00944751, 808.124),
-            CreateDevice("deadbeef-0000-0000-0001-000000000009", "TXGUACMGRS1A09A", "000109AABBCC", families[0].Id, -99.37160044, 30.00912241, 811.231),
-            CreateDevice("deadbeef-0000-0000-0001-000000000010", "TXGUACMGRS1A10A", "00010AAABBCC", families[0].Id, -99.37197293, 30.00978870, 819.902),
-            CreateDevice("deadbeef-0000-0000-0001-000000000011", "TXGUACMGRS1A11A", "00010BAABBCC", families[0].Id, -99.37216845, 30.00985960, 825.298),
-            CreateDevice("deadbeef-0000-0000-0001-000000000012", "TXGUACMGRS1A12A", "00010CAABBCC", families[0].Id, -99.37238914, 30.00997181, 826.696),
-            CreateDevice("deadbeef-0000-0000-0001-000000000013", "TXGUACMGRS1A13A", "00010DAABBCC", families[0].Id, -99.37238909, 30.00997181, 826.691),
-            CreateDevice("deadbeef-0000-0000-0001-000000000014", "TXGUACMGRS1A14A", "00010EAABBCC", families[0].Id, -99.37242419, 30.00934914, 826.945),
-            CreateDevice("deadbeef-0000-0000-0001-000000000015", "TXGUACMGRS1A15A", "00010FAABBCC", families[0].Id, -99.37199326, 30.00958637, 825.074),
-            CreateDevice("deadbeef-0000-0000-0001-000000000016", "TXGUACMGRS1A16A", "000110AABBCC", families[0].Id, -99.37240688, 30.00863478, 816.201),
-            CreateDevice("deadbeef-0000-0000-0001-000000000017", "TXGUACMGRS1A17A", "000111AABBCC", families[0].Id, -99.37280102, 30.00830106, 817.741),
-            CreateDevice("deadbeef-0000-0000-0001-000000000018", "TXGUACMGRS1A18A", "000112AABBCC", families[0].Id, -99.37127382, 30.00809114, 815.109),
-            CreateDevice("deadbeef-0000-0000-0001-000000000019", "TXGUACMGRS1A19A", "000113AABBCC", families[0].Id, -99.37110596, 30.00778961, 817.479),
-            CreateDevice("deadbeef-0000-0000-0001-000000000020", "TXGUACMGRS1A20A", "000114AABBCC", families[0].Id, -99.37064880, 30.00758358, 823.065),
-            CreateDevice("deadbeef-0000-0000-0001-000000000021", "TXGUACMGRS1A21A", "000115AABBCC", families[0].Id, -99.37062795, 30.00758712, 824.851),
-            CreateDevice("deadbeef-0000-0000-0001-000000000022", "TXGUACMGRS1A22A", "000116AABBCC", families[0].Id, -99.37068589, 30.00759065, 785.946),
-            CreateDevice("deadbeef-0000-0000-0001-000000000023", "TXGUACMGRS1A23A", "000117AABBCC", families[0].Id, -99.36753384, 30.00736011, 788.788),
-            CreateDevice("deadbeef-0000-0000-0001-000000000024", "TXGUACMGRS1A24A", "000118AABBCC", families[0].Id, -99.37494980, 30.00654478, 770.608),
-            CreateDevice("deadbeef-0000-0000-0001-000000000025", "TXGUACMGRS1A25A", "000119AABBCC", families[0].Id, -99.36806335, 30.00703359, 787.874),
-            CreateDevice("deadbeef-0000-0000-0001-000000000026", "TXGUACMGRS1A26A", "00011AAABBCC", families[0].Id, -99.37417550, 30.01173905, 808.348),
-            CreateDevice("deadbeef-0000-0000-0001-000000000027", "TXGUACMGRS1A27A", "00011BAABBCC", families[0].Id, -99.36782822, 30.01103702, 806.834),
+            // Camp Mystic Guadalupe - 19 devices from updated spreadsheet
+            CreateDevice("deadbeef-0000-0000-0001-000000000001", "TXGUACMGRS1A01A", "000101AABBCC", families[0].Id, -99.3694744, 30.0099782, 805.232, RecentInstall1, "Main Bridge Sensor", waterElevation: 795.475, deriveWaterElevation: false),
+            CreateDevice("deadbeef-0000-0000-0001-000000000006", "TXGUACMGRS1A06A", "000106AABBCC", families[0].Id, -99.37034405, 30.00968917, 807.596, waterElevation: 795.475, deriveWaterElevation: false),
+            CreateDevice("deadbeef-0000-0000-0001-000000000007", "TXGUACMGRS1A07A", "000107AABBCC", families[0].Id, -99.37063273, 30.00960792, 806.325, waterElevation: 795.475, deriveWaterElevation: false),
+            CreateDevice("deadbeef-0000-0000-0001-000000000008", "TXGUACMGRS1A08A", "000108AABBCC", families[0].Id, -99.37101099, 30.00944751, 808.124, waterElevation: 795.475, deriveWaterElevation: false),
+            CreateDevice("deadbeef-0000-0000-0001-000000000009", "TXGUACMGRS1A09A", "000109AABBCC", families[0].Id, -99.37160044, 30.00912241, 811.231, waterElevation: 795.475, deriveWaterElevation: false),
+            CreateDevice("deadbeef-0000-0000-0001-000000000010", "TXGUACMGRS1A10A", "00010AAABBCC", families[0].Id, -99.37197293, 30.0097887, 819.902, waterElevation: 795.475, deriveWaterElevation: false),
+            CreateDevice("deadbeef-0000-0000-0001-000000000011", "TXGUACMGRS1A11A", "00010BAABBCC", families[0].Id, -99.37216845, 30.0098596, 825.298, waterElevation: 795.475, deriveWaterElevation: false),
+            CreateDevice("deadbeef-0000-0000-0001-000000000012", "TXGUACMGRS1A12A", "00010CAABBCC", families[0].Id, -99.37238914, 30.00997181, 826.696, waterElevation: 795.475, deriveWaterElevation: false),
+            CreateDevice("deadbeef-0000-0000-0001-000000000013", "TXGUACMGRS1A13A", "00010DAABBCC", families[0].Id, -99.37238909, 30.00997181, 826.691, waterElevation: 795.475, deriveWaterElevation: false),
+            CreateDevice("deadbeef-0000-0000-0001-000000000014", "TXGUACMGRS1A14A", "00010EAABBCC", families[0].Id, -99.37242419, 30.00934914, 826.945, waterElevation: 795.475, deriveWaterElevation: false),
+            CreateDevice("deadbeef-0000-0000-0001-000000000015", "TXGUACMGRS1A15A", "00010FAABBCC", families[0].Id, -99.37199326, 30.00958637, 825.074, waterElevation: 795.475, deriveWaterElevation: false),
+            CreateDevice("deadbeef-0000-0000-0001-000000000016", "TXGUACMGRS1A16A", "000110AABBCC", families[0].Id, -99.37240688, 30.00863478, 816.201, waterElevation: 795.475, deriveWaterElevation: false),
+            CreateDevice("deadbeef-0000-0000-0001-000000000017", "TXGUACMGRS1A17A", "000111AABBCC", families[0].Id, -99.37280102, 30.00830106, 817.741, waterElevation: 795.475, deriveWaterElevation: false),
+            CreateDevice("deadbeef-0000-0000-0001-000000000018", "TXGUACMGRS1A18A", "000112AABBCC", families[0].Id, -99.37127382, 30.00809114, 815.109, waterElevation: 795.475, deriveWaterElevation: false),
+            CreateDevice("deadbeef-0000-0000-0001-000000000019", "TXGUACMGRS1A19A", "000113AABBCC", families[0].Id, -99.37110596, 30.00778961, 817.479, waterElevation: 795.475, deriveWaterElevation: false),
+            CreateDevice("deadbeef-0000-0000-0001-000000000022", "TXGUACMGRS1A22A", "000116AABBCC", families[0].Id, -99.37068589, 30.00759065, 785.946, waterElevation: 795.475, deriveWaterElevation: false),
+            CreateDevice("deadbeef-0000-0000-0001-000000000023", "TXGUACMGRS1A23A", "000117AABBCC", families[0].Id, -99.36753384, 30.00736011, 788.788, waterElevation: 795.475, deriveWaterElevation: false),
+            CreateDevice("deadbeef-0000-0000-0001-000000000024", "TXGUACMGRS1A24A", "000118AABBCC", families[0].Id, -99.3749444, 30.006568, 770.608, waterElevation: 795.475, deriveWaterElevation: false),
+            CreateDevice("deadbeef-0000-0000-0001-000000000025", "TXGUACMGRS1A25A", "000119AABBCC", families[0].Id, -99.36806335, 30.00703359, 787.874, waterElevation: 795.475, deriveWaterElevation: false),
 
             // River Run - 2 devices
-            CreateDevice("deadbeef-0000-0000-0002-000000000001", "TXGUARRRS1A01A", "000201AABBCC", families[1].Id, -99.22289263, 30.06798887, 606.492),
-            CreateDevice("deadbeef-0000-0000-0002-000000000002", "TXGUARRRS1A02A", "000202AABBCC", families[1].Id, -99.22315917, 30.06812038, 608.269),
+            CreateDevice("deadbeef-0000-0000-0002-000000000001", "TXGUARRRS1A01A", "000201AABBCC", families[1].Id, -99.22289263, 30.06798887, 606.492, waterElevation: 595.404, deriveWaterElevation: false),
+            CreateDevice("deadbeef-0000-0000-0002-000000000002", "TXGUARRRS1A02A", "000202AABBCC", families[1].Id, -99.22315917, 30.06812038, 608.269, waterElevation: 595.404, deriveWaterElevation: false),
 
             // Howdy's Bar and Chill - 4 devices
-            CreateDevice("deadbeef-0000-0000-0003-000000000001", "TXGUAHBCRS1A01A", "000301AABBCC", families[2].Id, -99.22468281, 30.06877714, 606.305),
-            CreateDevice("deadbeef-0000-0000-0003-000000000002", "TXGUAHBCRS1A02A", "000302AABBCC", families[2].Id, -99.22431200, 30.06863946, 613.944),
-            CreateDevice("deadbeef-0000-0000-0003-000000000003", "TXGUAHBCRS1A03A", "000303AABBCC", families[2].Id, -99.22398428, 30.06863208, 617.401),
-            CreateDevice("deadbeef-0000-0000-0003-000000000004", "TXGUAHBCRS1A04A", "000304AABBCC", families[2].Id, -99.22379703, 30.06843206, 614.417),
+            CreateDevice("deadbeef-0000-0000-0003-000000000001", "TXGUAHBCRS1A01A", "000301AABBCC", families[2].Id, -99.22468281, 30.06877714, 606.305, waterElevation: 595.404, deriveWaterElevation: false),
+            CreateDevice("deadbeef-0000-0000-0003-000000000002", "TXGUAHBCRS1A02A", "000302AABBCC", families[2].Id, -99.224312, 30.06863946, 613.944, waterElevation: 595.404, deriveWaterElevation: false),
+            CreateDevice("deadbeef-0000-0000-0003-000000000003", "TXGUAHBCRS1A03A", "000303AABBCC", families[2].Id, -99.22398428, 30.06863208, 617.401, waterElevation: 595.404, deriveWaterElevation: false),
+            CreateDevice("deadbeef-0000-0000-0003-000000000004", "TXGUAHBCRS1A04A", "000304AABBCC", families[2].Id, -99.22379703, 30.06843206, 614.417, waterElevation: 595.404, deriveWaterElevation: false),
 
             // Camp Kickapoo - 3 devices
-            CreateDevice("deadbeef-0000-0000-0004-000000000001", "TXGUACKPRS1A01A", "000401AABBCC", families[3].Id, -99.22319233, 29.97296512, 670.102),
-            CreateDevice("deadbeef-0000-0000-0004-000000000002", "TXGUACKPRS1A02A", "000402AABBCC", families[3].Id, -99.22467612, 29.97454802, 679.047),
-            CreateDevice("deadbeef-0000-0000-0004-000000000003", "TXGUACKPRS1A03A", "000403AABBCC", families[3].Id, -99.22113529, 29.97221406, 663.961),
+            CreateDevice("deadbeef-0000-0000-0004-000000000001", "TXGUACKPRS1A01A", "000401AABBCC", families[3].Id, -99.22319233, 29.97296512, 670.102, waterElevation: null, deriveWaterElevation: false),
+            CreateDevice("deadbeef-0000-0000-0004-000000000002", "TXGUACKPRS1A02A", "000402AABBCC", families[3].Id, -99.22467612, 29.97454802, 679.047, waterElevation: null, deriveWaterElevation: false),
+            CreateDevice("deadbeef-0000-0000-0004-000000000003", "TXGUACKPRS1A03A", "000403AABBCC", families[3].Id, -99.22113529, 29.97221406, 663.961, waterElevation: null, deriveWaterElevation: false),
 
             // Camp Mystic Cypress Lake - 4 devices
-            CreateDevice("deadbeef-0000-0000-0005-000000000001", "TXGUACMCLRS1A01A", "000501AABBCC", families[4].Id, -99.37066709, 30.00400325, 507.7),
-            CreateDevice("deadbeef-0000-0000-0005-000000000002", "TXGUACMCLRS1A02A", "000502AABBCC", families[4].Id, -99.37138455, 30.00400639, 508.308),
-            CreateDevice("deadbeef-0000-0000-0005-000000000003", "TXGUACMCLRS1A03A", "000503AABBCC", families[4].Id, -99.37336522, 30.00410015, 507.713),
-            CreateDevice("deadbeef-0000-0000-0005-000000000004", "TXGUACMCLRS1A04A", "000504AABBCC", families[4].Id, -99.37494737, 30.00653606, 540.973),
+            CreateDevice("deadbeef-0000-0000-0005-000000000001", "TXGUACMCLRS1A01A", "000501AABBCC", families[4].Id, -99.3709434, 30.0041473, 507.7, waterElevation: null, deriveWaterElevation: false),
+            CreateDevice("deadbeef-0000-0000-0005-000000000002", "TXGUACMCLRS1A02A", "000502AABBCC", families[4].Id, -99.3715857, 30.0041458, 508.308, waterElevation: null, deriveWaterElevation: false),
+            CreateDevice("deadbeef-0000-0000-0005-000000000003", "TXGUACMCLRS1A03A", "000503AABBCC", families[4].Id, -99.3735959, 30.0042395, 507.713, waterElevation: null, deriveWaterElevation: false),
+            CreateDevice("deadbeef-0000-0000-0005-000000000004", "TXGUACMCLRS1A04A", "000504AABBCC", families[4].Id, -99.3721418, 30.0041158, 508.308, waterElevation: null, deriveWaterElevation: false),
 
             // Camp Chrysalis - 4 devices
-            CreateDevice("deadbeef-0000-0000-0006-000000000001", "TXGUACCRS1A01A", "000601AABBCC", families[5].Id, -99.22241676, 29.98097138, 518.611),
-            CreateDevice("deadbeef-0000-0000-0006-000000000002", "TXGUACCRS1A02A", "000602AABBCC", families[5].Id, -99.22275495, 29.98061086, 519.061),
-            CreateDevice("deadbeef-0000-0000-0006-000000000003", "TXGUACCRS1A03A", "000603AABBCC", families[5].Id, -99.22301886, 29.98038644, 519.196),
-            CreateDevice("deadbeef-0000-0000-0006-000000000004", "TXGUACCRS1A04A", "000604AABBCC", families[5].Id, -99.22373977, 29.97992953, 520.0),
+            CreateDevice("deadbeef-0000-0000-0006-000000000001", "TXGUACCRS1A01A", "000601AABBCC", families[5].Id, -99.22241676, 29.98097138, 518.611, waterElevation: null, deriveWaterElevation: false),
+            CreateDevice("deadbeef-0000-0000-0006-000000000002", "TXGUACCRS1A02A", "000602AABBCC", families[5].Id, -99.22275495, 29.98061086, 519.061, waterElevation: null, deriveWaterElevation: false),
+            CreateDevice("deadbeef-0000-0000-0006-000000000003", "TXGUACCRS1A03A", "000603AABBCC", families[5].Id, -99.22301886, 29.98038644, 519.196, waterElevation: null, deriveWaterElevation: false),
+            CreateDevice("deadbeef-0000-0000-0006-000000000004", "TXGUACCRS1A04A", "000604AABBCC", families[5].Id, -99.22373977, 29.97992953, 519.196, waterElevation: null, deriveWaterElevation: false),
 
             // Mo Ranch - 6 devices (1 recent)
-            CreateDevice("deadbeef-0000-0000-0007-000000000001", "TXGUAMRRS1A01A", "000701AABBCC", families[6].Id, -99.46961611, 30.06207745, 831.912, RecentInstall3, "River Crossing North"),
-            CreateDevice("deadbeef-0000-0000-0007-000000000002", "TXGUAMRRS1A02A", "000702AABBCC", families[6].Id, -99.46994964, 30.06178873, 833.121),
-            CreateDevice("deadbeef-0000-0000-0007-000000000003", "TXGUAMRRS1A03A", "000703AABBCC", families[6].Id, -99.47075460, 30.05989571, 840.439),
-            CreateDevice("deadbeef-0000-0000-0007-000000000004", "TXGUAMRRS1A04A", "000704AABBCC", families[6].Id, -99.47083537, 30.05967711, 841.147),
-            CreateDevice("deadbeef-0000-0000-0007-000000000005", "TXGUAMRRS1A05A", "000705AABBCC", families[6].Id, -99.47089839, 30.05952082, 842.536),
-            CreateDevice("deadbeef-0000-0000-0007-000000000006", "TXGUAMRRS1A06A", "000706AABBCC", families[6].Id, -99.47102268, 30.05926831, 843.584),
+            CreateDevice("deadbeef-0000-0000-0007-000000000001", "TXGUAMRRS1A01A", "000701AABBCC", families[6].Id, -99.46961611, 30.06207745, 831.912, RecentInstall3, "River Crossing North", waterElevation: 827.01, deriveWaterElevation: false),
+            CreateDevice("deadbeef-0000-0000-0007-000000000002", "TXGUAMRRS1A02A", "000702AABBCC", families[6].Id, -99.46994964, 30.06178873, 833.121, waterElevation: 827.01, deriveWaterElevation: false),
+            CreateDevice("deadbeef-0000-0000-0007-000000000003", "TXGUAMRRS1A03A", "000703AABBCC", families[6].Id, -99.4707546, 30.05989571, 840.439, waterElevation: 827.01, deriveWaterElevation: false),
+            CreateDevice("deadbeef-0000-0000-0007-000000000004", "TXGUAMRRS1A04A", "000704AABBCC", families[6].Id, -99.47083537, 30.05967711, 841.147, waterElevation: 827.01, deriveWaterElevation: false),
+            CreateDevice("deadbeef-0000-0000-0007-000000000005", "TXGUAMRRS1A05A", "000705AABBCC", families[6].Id, -99.47089839, 30.05952082, 842.536, waterElevation: 827.01, deriveWaterElevation: false),
+            CreateDevice("deadbeef-0000-0000-0007-000000000006", "TXGUAMRRS1A06A", "000706AABBCC", families[6].Id, -99.47102268, 30.05926831, 843.584, waterElevation: 827.01, deriveWaterElevation: false),
 
-            // Bear Creek Scout Ranch - 7 devices (2 recent)
-            CreateDevice("deadbeef-0000-0000-0008-000000000001", "TXGUABCSRRS1A01A", "000801AABBCC", families[7].Id, -99.42522693, 30.06640972, 813.977, RecentInstall4, "Lodge Creek Sensor"),
-            CreateDevice("deadbeef-0000-0000-0008-000000000002", "TXGUABCSRRS1A02A", "000802AABBCC", families[7].Id, -99.42549197, 30.06682625, 814.555, RecentInstall5, "Campsite Delta"),
-            CreateDevice("deadbeef-0000-0000-0008-000000000003", "TXGUABCSRRS1A03A", "000803AABBCC", families[7].Id, -99.42663694, 30.06875348, 822.175),
-            CreateDevice("deadbeef-0000-0000-0008-000000000004", "TXGUABCSRRS1A04A", "000804AABBCC", families[7].Id, -99.42777631, 30.07001801, 825.36),
-            CreateDevice("deadbeef-0000-0000-0008-000000000005", "TXGUABCSRRS1A05A", "000805AABBCC", families[7].Id, -99.42845193, 30.07095002, 818.353),
-            CreateDevice("deadbeef-0000-0000-0008-000000000006", "TXGUABCSRRS1A06A", "000806AABBCC", families[7].Id, -99.43195914, 30.07122278, 835.326),
-            CreateDevice("deadbeef-0000-0000-0008-000000000007", "TXGUABCSRRS1A07A", "000807AABBCC", families[7].Id, -99.43123548, 30.07103427, 836.601),
+            // Bear Creek Scout Ranch - 9 devices (2 recent)
+            CreateDevice("deadbeef-0000-0000-0008-000000000001", "TXGUABCSRRS1A01A", "000801AABBCC", families[7].Id, -99.42522693, 30.06640972, 813.977, RecentInstall4, "Lodge Creek Sensor", waterElevation: 810.814, deriveWaterElevation: false),
+            CreateDevice("deadbeef-0000-0000-0008-000000000002", "TXGUABCSRRS1A02A", "000802AABBCC", families[7].Id, -99.42549197, 30.06682625, 814.555, RecentInstall5, "Campsite Delta", waterElevation: 810.814, deriveWaterElevation: false),
+            CreateDevice("deadbeef-0000-0000-0008-000000000003", "TXGUABCSRRS1A03A", "000803AABBCC", families[7].Id, -99.42663694, 30.06875348, 822.175, waterElevation: 810.814, deriveWaterElevation: false),
+            CreateDevice("deadbeef-0000-0000-0008-000000000004", "TXGUABCSRRS1A04A", "000804AABBCC", families[7].Id, -99.42777631, 30.07001801, 825.36, waterElevation: 810.814, deriveWaterElevation: false),
+            CreateDevice("deadbeef-0000-0000-0008-000000000005", "TXGUABCSRRS1A05A", "000805AABBCC", families[7].Id, -99.42845193, 30.07095002, 818.353, waterElevation: 810.814, deriveWaterElevation: false),
+            CreateDevice("deadbeef-0000-0000-0008-000000000006", "TXGUABCSRRS1A06A", "000806AABBCC", families[7].Id, -99.43195914, 30.07122278, 835.326, waterElevation: 810.814, deriveWaterElevation: false),
+            CreateDevice("deadbeef-0000-0000-0008-000000000007", "TXGUABCSRRS1A07A", "000807AABBCC", families[7].Id, -99.43123548, 30.07103427, 836.601, waterElevation: 810.814, deriveWaterElevation: false),
+            CreateDevice("deadbeef-0000-0000-0008-000000000008", "TXGUABCSRRS1A08A", "000808AABBCC", families[7].Id, -99.4270942, 30.0695858, null, waterElevation: null, deriveWaterElevation: false),
+            CreateDevice("deadbeef-0000-0000-0008-000000000009", "TXGUABCSRRS1A09A", "000809AABBCC", families[7].Id, -99.4179103, 30.0621948, null, waterElevation: null, deriveWaterElevation: false),
 
             // Camp Waldemar - 2 devices
-            CreateDevice("deadbeef-0000-0000-0009-000000000001", "TXGUACWRS1A01A", "000901AABBCC", families[8].Id, -99.39774141, 30.06171351, 770.805),
-            CreateDevice("deadbeef-0000-0000-0009-000000000002", "TXGUACWRS1A02A", "000902AABBCC", families[8].Id, -99.39979167, 30.06199463, 778.13),
+            CreateDevice("deadbeef-0000-0000-0009-000000000001", "TXGUACWRS1A01A", "000901AABBCC", families[8].Id, -99.39774141, 30.06171351, 770.805, waterElevation: 761.876, deriveWaterElevation: false),
+            CreateDevice("deadbeef-0000-0000-0009-000000000002", "TXGUACWRS1A02A", "000902AABBCC", families[8].Id, -99.39979167, 30.06199463, 778.13, waterElevation: 761.876, deriveWaterElevation: false),
 
             // Heart O' The Hills - 2 devices
-            CreateDevice("deadbeef-0000-0000-000a-000000000001", "TXGUAHOHRS1A01A", "000A01AABBCC", families[9].Id, -99.37292199, 30.06480066, 756.54),
-            CreateDevice("deadbeef-0000-0000-000a-000000000002", "TXGUAHOHRS1A02A", "000A02AABBCC", families[9].Id, -99.37384396, 30.06546065, 756.651),
+            CreateDevice("deadbeef-0000-0000-000a-000000000001", "TXGUAHOHRS1A01A", "000A01AABBCC", families[9].Id, -99.37292199, 30.06480066, 756.54, waterElevation: 743.654, deriveWaterElevation: false),
+            CreateDevice("deadbeef-0000-0000-000a-000000000002", "TXGUAHOHRS1A02A", "000A02AABBCC", families[9].Id, -99.37384396, 30.06546065, 756.651, waterElevation: 743.654, deriveWaterElevation: false),
 
-            // Camp Stewart - 6 devices
-            CreateDevice("deadbeef-0000-0000-000b-000000000001", "TXGUACSRS1A01A", "000B01AABBCC", families[10].Id, -99.36545310, 30.06465842, 776.611),
-            CreateDevice("deadbeef-0000-0000-000b-000000000002", "TXGUACSRS1A02A", "000B02AABBCC", families[10].Id, -99.36583385, 30.06436170, 776.779),
-            CreateDevice("deadbeef-0000-0000-000b-000000000003", "TXGUACSRS1A03A", "000B03AABBCC", families[10].Id, -99.36625949, 30.06406551, 777.063),
-            CreateDevice("deadbeef-0000-0000-000b-000000000004", "TXGUACSRS1A04A", "000B04AABBCC", families[10].Id, -99.36680324, 30.06381940, 777.436),
-            CreateDevice("deadbeef-0000-0000-000b-000000000005", "TXGUACSRS1A05A", "000B05AABBCC", families[10].Id, -99.36736492, 30.06374380, 778.278),
-            CreateDevice("deadbeef-0000-0000-000b-000000000006", "TXGUACSRS1A06A", "000B06AABBCC", families[10].Id, -99.36643365, 30.06098017, 775.886),
+            // Camp Stewart - 7 devices
+            CreateDevice("deadbeef-0000-0000-000b-000000000001", "TXGUACSRS1A01A", "000B01AABBCC", families[10].Id, -99.3654531, 30.06465842, 776.611, waterElevation: null, deriveWaterElevation: false),
+            CreateDevice("deadbeef-0000-0000-000b-000000000002", "TXGUACSRS1A02A", "000B02AABBCC", families[10].Id, -99.36583385, 30.0643617, 776.779, waterElevation: null, deriveWaterElevation: false),
+            CreateDevice("deadbeef-0000-0000-000b-000000000003", "TXGUACSRS1A03A", "000B03AABBCC", families[10].Id, -99.36625949, 30.06406551, 777.063, waterElevation: null, deriveWaterElevation: false),
+            CreateDevice("deadbeef-0000-0000-000b-000000000004", "TXGUACSRS1A04A", "000B04AABBCC", families[10].Id, -99.36680324, 30.0638194, 777.436, waterElevation: null, deriveWaterElevation: false),
+            CreateDevice("deadbeef-0000-0000-000b-000000000005", "TXGUACSRS1A05A", "000B05AABBCC", families[10].Id, -99.36736492, 30.0637438, 778.278, waterElevation: null, deriveWaterElevation: false),
+            CreateDevice("deadbeef-0000-0000-000b-000000000006", "TXGUACSRS1A06A", "000B06AABBCC", families[10].Id, -99.36643365, 30.06098017, 775.886, waterElevation: null, deriveWaterElevation: false),
+            CreateDevice("deadbeef-0000-0000-000b-000000000007", "TXGUACSRS1A07A", "000B07AABBCC", families[10].Id, -99.3667649, 30.0610463, 775.886, waterElevation: null, deriveWaterElevation: false),
 
-            // Camp Honey Creek - 11 devices
-            CreateDevice("deadbeef-0000-0000-000c-000000000001", "TXGUACHCRS1A01A", "000C01AABBCC", families[11].Id, -99.35371802, 30.09269175, 783.04),
-            CreateDevice("deadbeef-0000-0000-000c-000000000002", "TXGUACHCRS1A02A", "000C02AABBCC", families[11].Id, -99.35365375, 30.09291723, 783.491),
-            CreateDevice("deadbeef-0000-0000-000c-000000000003", "TXGUACHCRS1A03A", "000C03AABBCC", families[11].Id, -99.35348924, 30.09322647, 782.967),
-            CreateDevice("deadbeef-0000-0000-000c-000000000004", "TXGUACHCRS1A04A", "000C04AABBCC", families[11].Id, -99.34966334, 30.09449588, 807.945),
-            CreateDevice("deadbeef-0000-0000-000c-000000000005", "TXGUACHCRS1A05A", "000C05AABBCC", families[11].Id, -99.34958643, 30.09438655, 804.801),
-            CreateDevice("deadbeef-0000-0000-000c-000000000006", "TXGUACHCRS1A06A", "000C06AABBCC", families[11].Id, -99.34954132, 30.09424209, 802.293),
-            CreateDevice("deadbeef-0000-0000-000c-000000000007", "TXGUACHCRS1A07A", "000C07AABBCC", families[11].Id, -99.35016923, 30.09496923, 816.025),
-            CreateDevice("deadbeef-0000-0000-000c-000000000008", "TXGUACHCRS1A08A", "000C08AABBCC", families[11].Id, -99.35041433, 30.09505477, 819.107),
-            CreateDevice("deadbeef-0000-0000-000c-000000000009", "TXGUACHCRS1A09A", "000C09AABBCC", families[11].Id, -99.35066329, 30.09511713, 819.38),
-            CreateDevice("deadbeef-0000-0000-000c-000000000010", "TXGUACHCRS1A10A", "000C0AAABBCC", families[11].Id, -99.35137778, 30.09494761, 807.749),
-            CreateDevice("deadbeef-0000-0000-000c-000000000011", "TXGUACHCRS1A11A", "000C0BAABBCC", families[11].Id, -99.35157246, 30.09497971, 809.67),
+            // Camp Honey Creek - 12 devices
+            CreateDevice("deadbeef-0000-0000-000c-000000000001", "TXGUACHCRS1A01A", "000C01AABBCC", families[11].Id, -99.35371802, 30.09269175, 783.04, waterElevation: null, deriveWaterElevation: false),
+            CreateDevice("deadbeef-0000-0000-000c-000000000002", "TXGUACHCRS1A02A", "000C02AABBCC", families[11].Id, -99.35365375, 30.09291723, 783.491, waterElevation: null, deriveWaterElevation: false),
+            CreateDevice("deadbeef-0000-0000-000c-000000000003", "TXGUACHCRS1A03A", "000C03AABBCC", families[11].Id, -99.35348924, 30.09322647, 782.967, waterElevation: null, deriveWaterElevation: false),
+            CreateDevice("deadbeef-0000-0000-000c-000000000004", "TXGUACHCRS1A04A", "000C04AABBCC", families[11].Id, -99.34966334, 30.09449588, 807.945, waterElevation: null, deriveWaterElevation: false),
+            CreateDevice("deadbeef-0000-0000-000c-000000000005", "TXGUACHCRS1A05A", "000C05AABBCC", families[11].Id, -99.34958643, 30.09438655, 804.801, waterElevation: null, deriveWaterElevation: false),
+            CreateDevice("deadbeef-0000-0000-000c-000000000006", "TXGUACHCRS1A06A", "000C06AABBCC", families[11].Id, -99.34954132, 30.09424209, 802.293, waterElevation: null, deriveWaterElevation: false),
+            CreateDevice("deadbeef-0000-0000-000c-000000000007", "TXGUACHCRS1A07A", "000C07AABBCC", families[11].Id, -99.35016923, 30.09496923, 816.025, waterElevation: null, deriveWaterElevation: false),
+            CreateDevice("deadbeef-0000-0000-000c-000000000008", "TXGUACHCRS1A08A", "000C08AABBCC", families[11].Id, -99.35041433, 30.09505477, 819.107, waterElevation: null, deriveWaterElevation: false),
+            CreateDevice("deadbeef-0000-0000-000c-000000000009", "TXGUACHCRS1A09A", "000C09AABBCC", families[11].Id, -99.35066329, 30.09511713, 819.38, waterElevation: null, deriveWaterElevation: false),
+            CreateDevice("deadbeef-0000-0000-000c-000000000010", "TXGUACHCRS1A10A", "000C0AAABBCC", families[11].Id, -99.35137778, 30.09494761, 807.749, waterElevation: null, deriveWaterElevation: false),
+            CreateDevice("deadbeef-0000-0000-000c-000000000011", "TXGUACHCRS1A11A", "000C0BAABBCC", families[11].Id, -99.35157246, 30.09497971, 809.67, waterElevation: null, deriveWaterElevation: false),
+            CreateDevice("deadbeef-0000-0000-000c-000000000012", "TXGUACHCRS1A12A", "000C0CAABBCC", families[11].Id, -99.3501777, 30.0946966, null, waterElevation: null, deriveWaterElevation: false),
+
+            // River Inn - 4 devices
+            CreateDevice("deadbeef-0000-0000-000d-000000000001", "TXGUARIRS1A01A", "000D01AABBCC", families[12].Id, -99.3875525, 30.0008382, null, waterElevation: null, deriveWaterElevation: false),
+            CreateDevice("deadbeef-0000-0000-000d-000000000002", "TXGUARIRS1A02A", "000D02AABBCC", families[12].Id, -99.3873084, 30.0006896, null, waterElevation: null, deriveWaterElevation: false),
+            CreateDevice("deadbeef-0000-0000-000d-000000000003", "TXGUARIRS1A03A", "000D03AABBCC", families[12].Id, -99.3866459, 30.0003318, null, waterElevation: null, deriveWaterElevation: false),
+            CreateDevice("deadbeef-0000-0000-000d-000000000004", "TXGUARIRS1A04A", "000D04AABBCC", families[12].Id, -99.3862892, 30.0001809, null, waterElevation: null, deriveWaterElevation: false),
+
+            // Vista Camps - 6 devices
+            CreateDevice("deadbeef-0000-0000-000e-000000000001", "TXGUAVCRS1A01A", "000E01AABBCC", families[13].Id, -99.2836692, 30.0678793, null, waterElevation: null, deriveWaterElevation: false),
+            CreateDevice("deadbeef-0000-0000-000e-000000000002", "TXGUAVCRS1A02A", "000E02AABBCC", families[13].Id, -99.2835016, 30.0679946, null, waterElevation: null, deriveWaterElevation: false),
+            CreateDevice("deadbeef-0000-0000-000e-000000000003", "TXGUAVCRS1A03A", "000E03AABBCC", families[13].Id, -99.2832682, 30.068173, null, waterElevation: null, deriveWaterElevation: false),
+            CreateDevice("deadbeef-0000-0000-000e-000000000004", "TXGUAVCRS1A04A", "000E04AABBCC", families[13].Id, -99.2813543, 30.0691667, null, waterElevation: null, deriveWaterElevation: false),
+            CreateDevice("deadbeef-0000-0000-000e-000000000005", "TXGUAVCRS1A05A", "000E05AABBCC", families[13].Id, -99.2765732, 30.0699779, null, waterElevation: null, deriveWaterElevation: false),
+            CreateDevice("deadbeef-0000-0000-000e-000000000006", "TXGUAVCRS1A06A", "000E06AABBCC", families[13].Id, -99.2761592, 30.0700799, null, waterElevation: null, deriveWaterElevation: false),
+
+            // Criders Rodeo and Dancehall - 1 device
+            CreateDevice("deadbeef-0000-0000-000f-000000000001", "TXGUACRDRS1A01A", "000F01AABBCC", families[14].Id, -99.3591559, 30.0320012, null, waterElevation: null, deriveWaterElevation: false),
+
+            // Cypress Point - 1 device
+            CreateDevice("deadbeef-0000-0000-0010-000000000001", "TXGUACPRS1A01A", "001001AABBCC", families[15].Id, -99.31954332, 30.06568189, 722.067, waterElevation: 693.215, deriveWaterElevation: false),
+
+            // Camp La Junta - 5 devices
+            CreateDevice("deadbeef-0000-0000-0011-000000000001", "TXGUACLJRS1A01A", "001101AABBCC", families[16].Id, -99.3380586, 30.0604425, null, waterElevation: null, deriveWaterElevation: false),
+            CreateDevice("deadbeef-0000-0000-0011-000000000002", "TXGUACLJRS1A02A", "001102AABBCC", families[16].Id, -99.3380211, 30.060879, null, waterElevation: null, deriveWaterElevation: false),
+            CreateDevice("deadbeef-0000-0000-0011-000000000003", "TXGUACLJRS1A03A", "001103AABBCC", families[16].Id, -99.337954, 30.0613224, null, waterElevation: null, deriveWaterElevation: false),
+            CreateDevice("deadbeef-0000-0000-0011-000000000004", "TXGUACLJRS1A04A", "001104AABBCC", families[16].Id, -99.3379084, 30.0617286, null, waterElevation: null, deriveWaterElevation: false),
+            CreateDevice("deadbeef-0000-0000-0011-000000000005", "TXGUACLJRS1A05A", "001105AABBCC", families[16].Id, -99.3375999, 30.0623322, null, waterElevation: null, deriveWaterElevation: false),
+
+            // Camp Mystic Connection - 1 device
+            CreateDevice("deadbeef-0000-0000-0012-000000000001", "TXGUACMCRS1A01A", "001201AABBCC", families[17].Id, -99.3779019, 30.0120615, null, waterElevation: null, deriveWaterElevation: false),
+
+            // Waltonia - 3 devices
+            CreateDevice("deadbeef-0000-0000-0013-000000000002", "TXGUAWRS1A02A", "001302AABBCC", families[18].Id, -99.295298, 30.0676462, null, waterElevation: null, deriveWaterElevation: false),
+            CreateDevice("deadbeef-0000-0000-0013-000000000003", "TXGUAWRS1A03A", "001303AABBCC", families[18].Id, -99.2948795, 30.0675812, null, waterElevation: null, deriveWaterElevation: false),
+            CreateDevice("deadbeef-0000-0000-0013-000000000001", "TXGUAWRS1A01A", "001301AABBCC", families[18].Id, -99.2953458, 30.0680175, null, waterElevation: null, deriveWaterElevation: false),
         ];
     }
 
-    private static Device CreateDevice(string id, string name, string mac, Guid familyId, double lon, double lat, double elevation, DateTime? installedAt = null, string? locationDesc = null) => new()
+    public static Guid[] GetRetiredDeviceIds() =>
+    [
+        // Camp Mystic Guadalupe devices omitted from the updated source spreadsheet.
+        Guid.Parse("deadbeef-0000-0000-0001-000000000002"),
+        Guid.Parse("deadbeef-0000-0000-0001-000000000003"),
+        Guid.Parse("deadbeef-0000-0000-0001-000000000004"),
+        Guid.Parse("deadbeef-0000-0000-0001-000000000005"),
+        Guid.Parse("deadbeef-0000-0000-0001-000000000020"),
+        Guid.Parse("deadbeef-0000-0000-0001-000000000021"),
+        Guid.Parse("deadbeef-0000-0000-0001-000000000026"),
+        Guid.Parse("deadbeef-0000-0000-0001-000000000027"),
+    ];
+
+    private static Device CreateDevice(
+        string id,
+        string name,
+        string mac,
+        Guid familyId,
+        double lon,
+        double lat,
+        double? elevation,
+        DateTime? installedAt = null,
+        string? locationDesc = null,
+        double? waterElevation = null,
+        bool deriveWaterElevation = true)
     {
-        Id = Guid.Parse(id),
-        Name = name,
-        MacAddress = mac,
-        ProductTypeId = 1, // RS-1A
-        FamilyId = familyId,
-        Longitude = lon,
-        Latitude = lat,
-        Altitude = elevation * 0.3048, // Convert feet to meters
-        Elevation = elevation,
-        WaterElevation = elevation - 15,
-        HeightAboveWater = 15,
-        LocationDescription = locationDesc,
-        State = DeviceState.Armed,
-        IsOnline = true,
-        FirmwareVersion = "1.0.0",
-        HardwareVersion = "1.0.0",
-        InstalledAt = installedAt ?? InstallDate,
-        LastServiceAt = installedAt ?? InstallDate,
-        CreatedAt = CreatedDate,
-    };
+        var resolvedWaterElevation = waterElevation
+            ?? (deriveWaterElevation && elevation.HasValue ? elevation.Value - 15 : null);
+
+        return new()
+        {
+            Id = Guid.Parse(id),
+            Name = name,
+            MacAddress = mac,
+            ProductTypeId = 1, // RS-1A
+            FamilyId = familyId,
+            Longitude = lon,
+            Latitude = lat,
+            Altitude = elevation * 0.3048, // Convert feet to meters
+            Elevation = elevation,
+            WaterElevation = resolvedWaterElevation,
+            HeightAboveWater = elevation.HasValue && resolvedWaterElevation.HasValue
+                ? elevation.Value - resolvedWaterElevation.Value
+                : null,
+            LocationDescription = locationDesc,
+            State = DeviceState.Armed,
+            IsOnline = true,
+            FirmwareVersion = "1.0.0",
+            HardwareVersion = "1.0.0",
+            InstalledAt = installedAt ?? InstallDate,
+            LastServiceAt = installedAt ?? InstallDate,
+            CreatedAt = CreatedDate,
+        };
+    }
 }

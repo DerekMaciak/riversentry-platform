@@ -448,6 +448,62 @@ namespace RiverSentry.Infrastructure.Migrations
                             Description = "Camp Honey Creek location",
                             IsActive = true,
                             Name = "Camp Honey Creek"
+                        },
+                        new
+                        {
+                            Id = new Guid("11111111-1111-1111-1111-111111111113"),
+                            CreatedAt = new DateTime(2024, 2, 1, 0, 0, 0, 0, DateTimeKind.Utc),
+                            Description = "River Inn location",
+                            IsActive = true,
+                            Name = "River Inn"
+                        },
+                        new
+                        {
+                            Id = new Guid("11111111-1111-1111-1111-111111111114"),
+                            CreatedAt = new DateTime(2024, 2, 1, 0, 0, 0, 0, DateTimeKind.Utc),
+                            Description = "Vista Camps location",
+                            IsActive = true,
+                            Name = "Vista Camps"
+                        },
+                        new
+                        {
+                            Id = new Guid("11111111-1111-1111-1111-111111111115"),
+                            CreatedAt = new DateTime(2024, 2, 1, 0, 0, 0, 0, DateTimeKind.Utc),
+                            Description = "Criders Rodeo and Dancehall location",
+                            IsActive = true,
+                            Name = "Criders Rodeo and Dancehall"
+                        },
+                        new
+                        {
+                            Id = new Guid("11111111-1111-1111-1111-111111111116"),
+                            CreatedAt = new DateTime(2024, 2, 1, 0, 0, 0, 0, DateTimeKind.Utc),
+                            Description = "Cypress Point location",
+                            IsActive = true,
+                            Name = "Cypress Point"
+                        },
+                        new
+                        {
+                            Id = new Guid("11111111-1111-1111-1111-111111111117"),
+                            CreatedAt = new DateTime(2024, 2, 1, 0, 0, 0, 0, DateTimeKind.Utc),
+                            Description = "Camp La Junta location",
+                            IsActive = true,
+                            Name = "Camp La Junta"
+                        },
+                        new
+                        {
+                            Id = new Guid("11111111-1111-1111-1111-111111111118"),
+                            CreatedAt = new DateTime(2024, 2, 1, 0, 0, 0, 0, DateTimeKind.Utc),
+                            Description = "Camp Mystic Connection location",
+                            IsActive = true,
+                            Name = "Camp Mystic Connection"
+                        },
+                        new
+                        {
+                            Id = new Guid("11111111-1111-1111-1111-111111111119"),
+                            CreatedAt = new DateTime(2024, 2, 1, 0, 0, 0, 0, DateTimeKind.Utc),
+                            Description = "Waltonia location",
+                            IsActive = true,
+                            Name = "Waltonia"
                         });
                 });
 

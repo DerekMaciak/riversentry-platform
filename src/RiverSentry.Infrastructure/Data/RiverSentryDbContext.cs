@@ -175,38 +175,48 @@ public class RiverSentryDbContext : DbContext
 
     /// <summary>
     /// Seeds devices after database is created (must be called after SaveChanges for ProductTypes/Families).
-    /// Also updates existing devices with seed data changes (like install dates).
+    /// Inserts missing seed devices, deletes retired seed devices, and refreshes stable seed-managed fields.
     /// </summary>
     public async Task SeedDevicesAsync()
     {
         var seedDevices = SeedData.GetDevices();
+        var retiredDeviceIds = SeedData.GetRetiredDeviceIds();
 
-        if (!await Devices.AnyAsync())
+        var retiredDevices = await Devices
+            .Where(d => retiredDeviceIds.Contains(d.Id))
+            .ToListAsync();
+
+        if (retiredDevices.Count > 0)
         {
-            // Fresh database - add all devices
-            Devices.AddRange(seedDevices);
-            await SaveChangesAsync();
+            Devices.RemoveRange(retiredDevices);
         }
-        else
+
+        var existingDevices = await Devices.ToDictionaryAsync(d => d.Id);
+
+        foreach (var seedDevice in seedDevices)
         {
-            // Existing database - update install dates and location descriptions from seed data
-            var existingDevices = await Devices.ToListAsync();
-            var seedLookup = seedDevices.ToDictionary(d => d.Id);
-
-            foreach (var device in existingDevices)
+            if (!existingDevices.TryGetValue(seedDevice.Id, out var device))
             {
-                if (seedLookup.TryGetValue(device.Id, out var seedDevice))
-                {
-                    // Update fields that may have changed in seed data
-                    if (device.InstalledAt != seedDevice.InstalledAt)
-                        device.InstalledAt = seedDevice.InstalledAt;
-
-                    if (device.LocationDescription != seedDevice.LocationDescription)
-                        device.LocationDescription = seedDevice.LocationDescription;
-                }
+                Devices.Add(seedDevice);
+                continue;
             }
 
-            await SaveChangesAsync();
+            // Refresh fields that are managed by seed data while preserving runtime state,
+            // subscriptions, status history, API keys, communication timestamps, etc.
+            device.Name = seedDevice.Name;
+            device.MacAddress = seedDevice.MacAddress;
+            device.ProductTypeId = seedDevice.ProductTypeId;
+            device.FamilyId = seedDevice.FamilyId;
+            device.Latitude = seedDevice.Latitude;
+            device.Longitude = seedDevice.Longitude;
+            device.Altitude = seedDevice.Altitude;
+            device.Elevation = seedDevice.Elevation;
+            device.WaterElevation = seedDevice.WaterElevation;
+            device.HeightAboveWater = seedDevice.HeightAboveWater;
+            device.LocationDescription = seedDevice.LocationDescription;
+            device.InstalledAt = seedDevice.InstalledAt;
         }
+
+        await SaveChangesAsync();
     }
 }
