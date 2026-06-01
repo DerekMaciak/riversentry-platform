@@ -35,6 +35,15 @@ public class DeviceDto
 }
 
 /// <summary>
+/// Device detail page payload containing the device and latest status in one response.
+/// </summary>
+public class DeviceDetailDto
+{
+    public DeviceDto Device { get; set; } = new();
+    public DeviceStatusDto? LatestStatus { get; set; }
+}
+
+/// <summary>
 /// Extended device information for the Tech page (admin view).
 /// </summary>
 public class DeviceTechDto : DeviceDto

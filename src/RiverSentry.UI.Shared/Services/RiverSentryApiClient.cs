@@ -18,6 +18,9 @@ public class RiverSentryApiClient : IRiverSentryApiClient
     public async Task<DeviceDto?> GetDeviceAsync(Guid id, CancellationToken ct = default)
         => await _http.GetFromJsonAsync<DeviceDto>($"api/devices/{id}", ct);
 
+    public async Task<DeviceDetailDto?> GetDeviceDetailAsync(Guid id, CancellationToken ct = default)
+        => await _http.GetFromJsonAsync<DeviceDetailDto>($"api/devices/{id}/detail", ct);
+
     public async Task<DeviceStatusDto?> GetDeviceStatusAsync(Guid deviceId, CancellationToken ct = default)
         => await _http.GetFromJsonAsync<DeviceStatusDto>($"api/devices/{deviceId}/status", ct);
 

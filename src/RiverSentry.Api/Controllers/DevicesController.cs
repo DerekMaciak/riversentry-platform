@@ -35,6 +35,16 @@ public class DevicesController : ControllerBase
     }
 
     /// <summary>
+    /// Get device details plus latest status in one request (anonymous access).
+    /// </summary>
+    [HttpGet("{id:guid}/detail")]
+    public async Task<IActionResult> GetDetail(Guid id, CancellationToken ct)
+    {
+        var detail = await _deviceService.GetDeviceDetailAsync(id, ct);
+        return detail is null ? NotFound() : Ok(detail);
+    }
+
+    /// <summary>
     /// Get latest status for a device (anonymous access).
     /// </summary>
     [HttpGet("{id:guid}/status")]

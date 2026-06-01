@@ -9,6 +9,7 @@ public interface IRiverSentryApiClient
 {
     Task<IReadOnlyList<DeviceDto>> GetDevicesAsync(CancellationToken ct = default);
     Task<DeviceDto?> GetDeviceAsync(Guid id, CancellationToken ct = default);
+    Task<DeviceDetailDto?> GetDeviceDetailAsync(Guid id, CancellationToken ct = default);
     Task<DeviceStatusDto?> GetDeviceStatusAsync(Guid deviceId, CancellationToken ct = default);
     Task<IReadOnlyList<MapMarkerDto>> GetMapMarkersAsync(CancellationToken ct = default);
     Task<IReadOnlyList<AlertEventDto>> GetRecentAlertsAsync(int count = 50, CancellationToken ct = default);

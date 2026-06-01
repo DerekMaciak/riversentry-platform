@@ -3,6 +3,7 @@ using Android.Content;
 using Android.Content.PM;
 using Android.Media;
 using Android.OS;
+using System.Runtime.Versioning;
 
 namespace RiverSentry.Mobile;
 
@@ -21,37 +22,43 @@ public class MainActivity : MauiAppCompatActivity
 
     private void CreateNotificationChannels()
     {
-        if (Build.VERSION.SdkInt >= BuildVersionCodes.O)
+        if (!OperatingSystem.IsAndroidVersionAtLeast(26))
         {
-#pragma warning disable CA1416 // Validate platform compatibility - guarded by API level check above
-            var notificationManager = GetSystemService(NotificationService) as NotificationManager;
-            notificationManager?.DeleteNotificationChannel("flood_alerts");
-            notificationManager?.DeleteNotificationChannel("flood_alerts_silent");
-            notificationManager?.DeleteNotificationChannel(HighWaterAlertChannelId);
-            notificationManager?.DeleteNotificationChannel(FloodDangerAlertChannelId);
-            notificationManager?.DeleteNotificationChannel(TestAlertChannelId);
-
-            notificationManager?.CreateNotificationChannel(CreateChannel(
-                HighWaterAlertChannelId,
-                "High Water Alerts",
-                "High water alert test notifications",
-                "high_water_alarm"));
-
-            notificationManager?.CreateNotificationChannel(CreateChannel(
-                FloodDangerAlertChannelId,
-                "Flood Danger Alerts",
-                "Flood danger alert test notifications",
-                "flood_warning"));
-
-            notificationManager?.CreateNotificationChannel(CreateChannel(
-                TestAlertChannelId,
-                "Test Alerts",
-                "General River Sentry test notifications",
-                soundName: null));
-#pragma warning restore CA1416
+            return;
         }
+
+        var notificationManager = GetSystemService(NotificationService) as NotificationManager;
+        if (notificationManager is null)
+        {
+            return;
+        }
+
+        notificationManager.DeleteNotificationChannel("flood_alerts");
+        notificationManager.DeleteNotificationChannel("flood_alerts_silent");
+        notificationManager.DeleteNotificationChannel(HighWaterAlertChannelId);
+        notificationManager.DeleteNotificationChannel(FloodDangerAlertChannelId);
+        notificationManager.DeleteNotificationChannel(TestAlertChannelId);
+
+        notificationManager.CreateNotificationChannel(CreateChannel(
+            HighWaterAlertChannelId,
+            "High Water Alerts",
+            "High water alert test notifications",
+            "high_water_alarm"));
+
+        notificationManager.CreateNotificationChannel(CreateChannel(
+            FloodDangerAlertChannelId,
+            "Flood Danger Alerts",
+            "Flood danger alert test notifications",
+            "flood_warning"));
+
+        notificationManager.CreateNotificationChannel(CreateChannel(
+            TestAlertChannelId,
+            "Test Alerts",
+            "General River Sentry test notifications",
+            soundName: null));
     }
 
+    [SupportedOSPlatform("android26.0")]
     private NotificationChannel CreateChannel(string channelId, string name, string description, string? soundName)
     {
         var channel = new NotificationChannel(
@@ -69,11 +76,15 @@ public class MainActivity : MauiAppCompatActivity
         }
         else
         {
-            var soundUri = Android.Net.Uri.Parse($"{ContentResolver.SchemeAndroidResource}://{PackageName}/raw/{soundName}");
+            var packageName = PackageName
+                ?? throw new InvalidOperationException("Android package name is unavailable.");
+            var soundUri = Android.Net.Uri.Parse($"android.resource://{packageName}/raw/{soundName}")
+                ?? throw new InvalidOperationException($"Failed to parse notification sound URI for '{soundName}'.");
             var audioAttributes = new AudioAttributes.Builder()
-                .SetUsage(AudioUsageKind.Notification)
-                .SetContentType(AudioContentType.Sonification)
-                .Build();
+                .SetUsage(AudioUsageKind.Notification)!
+                .SetContentType(AudioContentType.Sonification)!
+                .Build()
+                ?? throw new InvalidOperationException("Failed to build AudioAttributes.");
 
             channel.SetSound(soundUri, audioAttributes);
         }

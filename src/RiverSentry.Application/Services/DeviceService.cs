@@ -27,6 +27,19 @@ public class DeviceService
         return device is null ? null : MapToDto(device);
     }
 
+    public async Task<DeviceDetailDto?> GetDeviceDetailAsync(Guid id, CancellationToken ct = default)
+    {
+        var device = await _deviceRepo.GetByIdAsync(id, ct);
+        if (device is null) return null;
+
+        var status = await GetLatestStatusAsync(id, ct);
+        return new DeviceDetailDto
+        {
+            Device = MapToDto(device),
+            LatestStatus = status
+        };
+    }
+
     public async Task<IReadOnlyList<MapMarkerDto>> GetMapMarkersAsync(CancellationToken ct = default)
     {
         var devices = await _deviceRepo.GetAllAsync(ct);

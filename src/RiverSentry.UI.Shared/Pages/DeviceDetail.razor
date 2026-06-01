@@ -14,7 +14,7 @@
     </div>
 
     <div class="page-scroll-content">
-        @if (_loading && Device == null)
+        @if (_loading && _device == null)
         {
             <div class="loading-container">
                 <div class="spinner-large"></div>
@@ -79,7 +79,7 @@
                         }
                         else
                         {
-                            <span class="detail-value disabled-value">Comming Soon</span>
+                            <span class="detail-value disabled-value">Coming Soon</span>
                         }
                     </div>
                 </div>
@@ -231,12 +231,23 @@
         try
         {
             _loading = true;
-            _device = await ApiClient.GetDeviceAsync(_loadedDeviceId);
-            await LoadStatus();
+            var detail = await ApiClient.GetDeviceDetailAsync(_loadedDeviceId);
+            _device = detail?.Device;
+            _status = detail?.LatestStatus;
         }
         catch (Exception)
         {
-            _device = null;
+            try
+            {
+                // Fallback keeps the page working during rolling API/Web deployments.
+                _device = await ApiClient.GetDeviceAsync(_loadedDeviceId);
+                await LoadStatus();
+            }
+            catch
+            {
+                _device = null;
+                _status = null;
+            }
         }
         finally
         {

@@ -1,0 +1,4 @@
+Application.Tests=0
+Api.Tests=0
+Api.Build=0
+Web.Build=0
