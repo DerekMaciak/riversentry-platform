@@ -146,6 +146,19 @@
     border-bottom: none;
 }
 
+.status-loading-row {
+    display: flex;
+    align-items: center;
+    gap: 0.75rem;
+    padding: 0.85rem 1rem;
+    color: var(--text-secondary);
+}
+
+.status-loading-text {
+    font-size: 0.85rem;
+    color: var(--text-muted);
+}
+
 .detail-label {
     color: var(--text-secondary);
     font-size: 0.85rem;

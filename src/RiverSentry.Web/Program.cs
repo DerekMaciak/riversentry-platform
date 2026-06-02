@@ -30,6 +30,9 @@ builder.Services.AddHttpClient<IRiverSentryApiClient, RiverSentryApiClient>(clie
     client.BaseAddress = new Uri(apiBaseUrl);
 });
 
+// Per-session UI cache so device detail can render immediately from the list view.
+builder.Services.AddScoped<DeviceCacheState>();
+
 // Audio service (web uses JS interop)
 builder.Services.AddScoped<IAlarmAudioService, WebAlarmAudioService>();
 

@@ -1,5 +1,6 @@
 @page "/devices"
 @inject IRiverSentryApiClient ApiClient
+@inject DeviceCacheState DeviceStateCache
 @inject NavigationManager Nav
 @inject IJSRuntime JS
 
@@ -113,6 +114,8 @@
 
     private async Task SelectDevice(DeviceDto device)
     {
+        DeviceStateCache.UpsertDevice(device);
+
         if (OnDeviceSelected.HasDelegate)
         {
             await OnDeviceSelected.InvokeAsync(device);
@@ -140,6 +143,7 @@
             _loading = true;
             _error = null;
             _devices = (await ApiClient.GetDevicesAsync()).ToList();
+            DeviceStateCache.ReplaceDevices(_devices);
         }
         catch (Exception ex)
         {

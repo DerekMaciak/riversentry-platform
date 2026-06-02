@@ -1,5 +1,6 @@
 @page "/device/{DeviceId:guid}"
 @inject IRiverSentryApiClient ApiClient
+@inject DeviceCacheState DeviceStateCache
 @inject NavigationManager Nav
 @inject IJSRuntime JS
 
@@ -128,8 +129,19 @@
                 </div>
             </div>
 
-            <!-- Sensors (if status available) -->
-            @if (_status != null)
+            @if (_loadingLiveStatus)
+            {
+                <div class="detail-section">
+                    <h3 class="section-title">Live Status</h3>
+                    <div class="detail-card">
+                        <div class="status-loading-row">
+                            <span class="spinner"></span>
+                            <span class="status-loading-text">Loading latest status...</span>
+                        </div>
+                    </div>
+                </div>
+            }
+            else if (_status != null)
             {
                 <div class="detail-section">
                     <h3 class="section-title">Sensors</h3>
@@ -194,6 +206,7 @@
     private DeviceDto? _device;
     private DeviceStatusDto? _status;
     private bool _loading = true;
+    private bool _loadingLiveStatus;
     private Guid _loadedDeviceId;
     private bool _isMobileShell;
 
@@ -208,14 +221,28 @@
         if (Device != null && Device.Id != _loadedDeviceId)
         {
             _device = Device;
+            DeviceStateCache.UpsertDevice(Device);
+            _status = null;
+            _loadingLiveStatus = true;
             _loadedDeviceId = Device.Id;
             _loading = false;
+            await InvokeAsync(StateHasChanged);
             await LoadStatus();
         }
         // Otherwise load by DeviceId (web app)
         else if (DeviceId != Guid.Empty && DeviceId != _loadedDeviceId)
         {
             _loadedDeviceId = DeviceId;
+            _status = null;
+            _device = DeviceStateCache.GetDevice(DeviceId);
+            _loadingLiveStatus = _device != null;
+
+            if (_device != null)
+            {
+                _loading = false;
+                await InvokeAsync(StateHasChanged);
+            }
+
             await LoadData();
         }
     }
@@ -228,12 +255,21 @@
 
     public async Task LoadData()
     {
+        var cachedDevice = _device;
+
         try
         {
             _loading = true;
+            _loadingLiveStatus = cachedDevice != null;
             var detail = await ApiClient.GetDeviceDetailAsync(_loadedDeviceId);
             _device = detail?.Device;
             _status = detail?.LatestStatus;
+            _loadingLiveStatus = false;
+
+            if (_device != null)
+            {
+                DeviceStateCache.UpsertDevice(_device);
+            }
         }
         catch (Exception)
         {
@@ -241,12 +277,20 @@
             {
                 // Fallback keeps the page working during rolling API/Web deployments.
                 _device = await ApiClient.GetDeviceAsync(_loadedDeviceId);
+
+                if (_device != null)
+                {
+                    DeviceStateCache.UpsertDevice(_device);
+                    _loadingLiveStatus = true;
+                }
+
                 await LoadStatus();
             }
             catch
             {
-                _device = null;
+                _device = cachedDevice;
                 _status = null;
+                _loadingLiveStatus = false;
             }
         }
         finally
@@ -259,6 +303,8 @@
     {
         if (_device != null)
         {
+            _loadingLiveStatus = true;
+
             try
             {
                 _status = await ApiClient.GetDeviceStatusAsync(_device.Id);
@@ -266,6 +312,10 @@
             catch
             {
                 _status = null;
+            }
+            finally
+            {
+                _loadingLiveStatus = false;
             }
         }
     }

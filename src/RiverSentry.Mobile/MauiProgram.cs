@@ -30,14 +30,7 @@ public static class MauiProgram
 #endif
             });
 
-        // API client with HTTPS
-        // TODO: Uncomment localhost lines and comment production line to test locally
-        // #if ANDROID
-        //         var apiBaseUrl = "https://10.0.2.2:7010";
-        // #else
-        //         var apiBaseUrl = "https://localhost:7010";
-        // #endif
-        var apiBaseUrl = "https://riversentry-api.azurewebsites.net";
+        var apiBaseUrl = AppConfig.ApiBaseUrl;
         builder.Services.AddHttpClient<IRiverSentryApiClient, RiverSentryApiClient>(client =>
         {
             client.BaseAddress = new Uri(apiBaseUrl);
