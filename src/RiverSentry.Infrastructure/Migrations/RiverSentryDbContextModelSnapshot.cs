@@ -17,7 +17,7 @@ namespace RiverSentry.Infrastructure.Migrations
         {
 #pragma warning disable 612, 618
             modelBuilder
-                .HasAnnotation("ProductVersion", "9.0.4")
+                .HasAnnotation("ProductVersion", "10.0.0")
                 .HasAnnotation("Relational:MaxIdentifierLength", 128);
 
             SqlServerModelBuilderExtensions.UseIdentityColumns(modelBuilder);
@@ -493,9 +493,9 @@ namespace RiverSentry.Infrastructure.Migrations
                         {
                             Id = new Guid("11111111-1111-1111-1111-111111111118"),
                             CreatedAt = new DateTime(2024, 2, 1, 0, 0, 0, 0, DateTimeKind.Utc),
-                            Description = "Camp Mystic Connection location",
+                            Description = "Camp Mystic location",
                             IsActive = true,
-                            Name = "Camp Mystic Connection"
+                            Name = "Camp Mystic"
                         },
                         new
                         {
@@ -504,6 +504,62 @@ namespace RiverSentry.Infrastructure.Migrations
                             Description = "Waltonia location",
                             IsActive = true,
                             Name = "Waltonia"
+                        },
+                        new
+                        {
+                            Id = new Guid("11111111-1111-1111-1111-111111111120"),
+                            CreatedAt = new DateTime(2024, 2, 1, 0, 0, 0, 0, DateTimeKind.Utc),
+                            Description = "Johnston Residence location",
+                            IsActive = true,
+                            Name = "Johnston Residence"
+                        },
+                        new
+                        {
+                            Id = new Guid("11111111-1111-1111-1111-111111111121"),
+                            CreatedAt = new DateTime(2024, 2, 1, 0, 0, 0, 0, DateTimeKind.Utc),
+                            Description = "Casa Bonita location",
+                            IsActive = true,
+                            Name = "Casa Bonita"
+                        },
+                        new
+                        {
+                            Id = new Guid("11111111-1111-1111-1111-111111111122"),
+                            CreatedAt = new DateTime(2024, 2, 1, 0, 0, 0, 0, DateTimeKind.Utc),
+                            Description = "Pawnee Path Tower location",
+                            IsActive = true,
+                            Name = "Pawnee Path Tower"
+                        },
+                        new
+                        {
+                            Id = new Guid("11111111-1111-1111-1111-111111111123"),
+                            CreatedAt = new DateTime(2024, 2, 1, 0, 0, 0, 0, DateTimeKind.Utc),
+                            Description = "El Tambo Torre location",
+                            IsActive = true,
+                            Name = "El Tambo Torre"
+                        },
+                        new
+                        {
+                            Id = new Guid("11111111-1111-1111-1111-111111111124"),
+                            CreatedAt = new DateTime(2024, 2, 1, 0, 0, 0, 0, DateTimeKind.Utc),
+                            Description = "Sherman Mills Neighborhood location",
+                            IsActive = true,
+                            Name = "Sherman Mills Neighborhood"
+                        },
+                        new
+                        {
+                            Id = new Guid("11111111-1111-1111-1111-111111111125"),
+                            CreatedAt = new DateTime(2024, 2, 1, 0, 0, 0, 0, DateTimeKind.Utc),
+                            Description = "Texas Lions Camp location",
+                            IsActive = true,
+                            Name = "Texas Lions Camp"
+                        },
+                        new
+                        {
+                            Id = new Guid("11111111-1111-1111-1111-111111111126"),
+                            CreatedAt = new DateTime(2024, 2, 1, 0, 0, 0, 0, DateTimeKind.Utc),
+                            Description = "Hope House location",
+                            IsActive = true,
+                            Name = "Hope House"
                         });
                 });
 

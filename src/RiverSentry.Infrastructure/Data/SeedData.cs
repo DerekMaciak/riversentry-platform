@@ -32,8 +32,15 @@ public static class SeedData
         new() { Id = Guid.Parse("11111111-1111-1111-1111-111111111115"), Name = "Criders Rodeo and Dancehall", Description = "Criders Rodeo and Dancehall location", IsActive = true, CreatedAt = FamilyCreatedDate },
         new() { Id = Guid.Parse("11111111-1111-1111-1111-111111111116"), Name = "Cypress Point", Description = "Cypress Point location", IsActive = true, CreatedAt = FamilyCreatedDate },
         new() { Id = Guid.Parse("11111111-1111-1111-1111-111111111117"), Name = "Camp La Junta", Description = "Camp La Junta location", IsActive = true, CreatedAt = FamilyCreatedDate },
-        new() { Id = Guid.Parse("11111111-1111-1111-1111-111111111118"), Name = "Camp Mystic Connection", Description = "Camp Mystic Connection location", IsActive = true, CreatedAt = FamilyCreatedDate },
+        new() { Id = Guid.Parse("11111111-1111-1111-1111-111111111118"), Name = "Camp Mystic", Description = "Camp Mystic location", IsActive = true, CreatedAt = FamilyCreatedDate },
         new() { Id = Guid.Parse("11111111-1111-1111-1111-111111111119"), Name = "Waltonia", Description = "Waltonia location", IsActive = true, CreatedAt = FamilyCreatedDate },
+        new() { Id = Guid.Parse("11111111-1111-1111-1111-111111111120"), Name = "Johnston Residence", Description = "Johnston Residence location", IsActive = true, CreatedAt = FamilyCreatedDate },
+        new() { Id = Guid.Parse("11111111-1111-1111-1111-111111111121"), Name = "Casa Bonita", Description = "Casa Bonita location", IsActive = true, CreatedAt = FamilyCreatedDate },
+        new() { Id = Guid.Parse("11111111-1111-1111-1111-111111111122"), Name = "Pawnee Path Tower", Description = "Pawnee Path Tower location", IsActive = true, CreatedAt = FamilyCreatedDate },
+        new() { Id = Guid.Parse("11111111-1111-1111-1111-111111111123"), Name = "El Tambo Torre", Description = "El Tambo Torre location", IsActive = true, CreatedAt = FamilyCreatedDate },
+        new() { Id = Guid.Parse("11111111-1111-1111-1111-111111111124"), Name = "Sherman Mills Neighborhood", Description = "Sherman Mills Neighborhood location", IsActive = true, CreatedAt = FamilyCreatedDate },
+        new() { Id = Guid.Parse("11111111-1111-1111-1111-111111111125"), Name = "Texas Lions Camp", Description = "Texas Lions Camp location", IsActive = true, CreatedAt = FamilyCreatedDate },
+        new() { Id = Guid.Parse("11111111-1111-1111-1111-111111111126"), Name = "Hope House", Description = "Hope House location", IsActive = true, CreatedAt = FamilyCreatedDate },
     ];
 
     // Note: Seed data is applied via DbContext.OnModelCreating HasData()
@@ -52,7 +59,7 @@ public static class SeedData
     public static Device[] GetDevices()
     {
         var families = GetFamilies();
-        return
+        Device[] devices =
         [
             // Camp Mystic Guadalupe - 19 devices from updated spreadsheet
             CreateDevice("deadbeef-0000-0000-0001-000000000001", "TXGUACMGRS1A01A", "000101AABBCC", families[0].Id, -99.3694744, 30.0099782, 805.232, RecentInstall1, "Main Bridge Sensor", waterElevation: 795.475, deriveWaterElevation: false),
@@ -179,14 +186,179 @@ public static class SeedData
             CreateDevice("deadbeef-0000-0000-0011-000000000004", "TXGUACLJRS1A04A", "001104AABBCC", families[16].Id, -99.3379084, 30.0617286, null, waterElevation: null, deriveWaterElevation: false),
             CreateDevice("deadbeef-0000-0000-0011-000000000005", "TXGUACLJRS1A05A", "001105AABBCC", families[16].Id, -99.3375999, 30.0623322, null, waterElevation: null, deriveWaterElevation: false),
 
-            // Camp Mystic Connection - 1 device
+            // Camp Mystic - 1 device
             CreateDevice("deadbeef-0000-0000-0012-000000000001", "TXGUACMCRS1A01A", "001201AABBCC", families[17].Id, -99.3779019, 30.0120615, null, waterElevation: null, deriveWaterElevation: false),
 
             // Waltonia - 3 devices
             CreateDevice("deadbeef-0000-0000-0013-000000000002", "TXGUAWRS1A02A", "001302AABBCC", families[18].Id, -99.295298, 30.0676462, null, waterElevation: null, deriveWaterElevation: false),
             CreateDevice("deadbeef-0000-0000-0013-000000000003", "TXGUAWRS1A03A", "001303AABBCC", families[18].Id, -99.2948795, 30.0675812, null, waterElevation: null, deriveWaterElevation: false),
             CreateDevice("deadbeef-0000-0000-0013-000000000001", "TXGUAWRS1A01A", "001301AABBCC", families[18].Id, -99.2953458, 30.0680175, null, waterElevation: null, deriveWaterElevation: false),
+
+            // Johnston Residence - 1 device
+            CreateDevice("deadbeef-0000-0000-0014-000000000001", "Tower 1", "001401AABBCC", families[19].Id, -99.31954332, 30.06568189, 1722.067, waterElevation: 1693.215, deriveWaterElevation: false),
+
+            // Casa Bonita - 2 devices
+            CreateDevice("deadbeef-0000-0000-0015-000000000001", "Tower 1", "001501AABBCC", families[20].Id, -99.34851279, 30.04635886, 1717.743, waterElevation: 1704.728, deriveWaterElevation: false),
+            CreateDevice("deadbeef-0000-0000-0015-000000000002", "Tower 2", "001502AABBCC", families[20].Id, -99.34900289, 30.0461933, 1719.064, waterElevation: 1704.728, deriveWaterElevation: false),
+
+            // Pawnee Path Tower - 1 device
+            CreateDevice("deadbeef-0000-0000-0016-000000000001", "Pawnee Path Tower", "001601AABBCC", families[21].Id, -99.3535476, 30.045918, 1746.217, waterElevation: 1716.541, deriveWaterElevation: false),
+
+            // El Tambo Torre - 1 device
+            CreateDevice("deadbeef-0000-0000-0017-000000000001", "El Tambo Torre", "001701AABBCC", families[22].Id, -99.41719876, 30.05800623, 1784.946, waterElevation: 1772.529, deriveWaterElevation: false),
+
+            // Sherman Mills Neighborhood - 2 devices
+            CreateDevice("deadbeef-0000-0000-0018-000000000001", "Sherman", "001801AABBCC", families[23].Id, -99.2966475, 30.0685379, 1662.679, waterElevation: 1639.643, deriveWaterElevation: false),
+            CreateDevice("deadbeef-0000-0000-0018-000000000002", "Joan", "001802AABBCC", families[23].Id, -99.297699, 30.0688795, 1661.394, waterElevation: 1639.643, deriveWaterElevation: false),
+
+            // Texas Lions Camp - 2 devices
+            CreateDevice("deadbeef-0000-0000-0019-000000000001", "Tower 1", "001901AABBCC", families[24].Id, -99.0975755, 30.0153175, null, waterElevation: null, deriveWaterElevation: false),
+            CreateDevice("deadbeef-0000-0000-0019-000000000002", "Tower 2", "001902AABBCC", families[24].Id, -99.1033942, 30.0135963, null, waterElevation: null, deriveWaterElevation: false),
+
+            // Hope House - 1 device
+            CreateDevice("deadbeef-0000-0000-001a-000000000001", "Tower 1", "001A01AABBCC", families[25].Id, -97.9996809, 30.6403591, null, waterElevation: null, deriveWaterElevation: false),
         ];
+
+        // The spreadsheet's device names are human-facing tower labels. Keep the existing
+        // seed IDs and MAC addresses stable while applying those names to matched rows.
+        string[] spreadsheetNames =
+        [
+            "Tower 1", "Tower 7", "Tower 8", "Tower 9", "Tower 10", "Tower 11", "Tower 12", "Tower 13", "Tower 14", "Tower 15",
+            "Tower 16", "Tower 17", "Tower 18", "Tower 19", "Tower 20", "Tower 23", "Tower 24", "Tower 25", "Tower 26",
+            "Tower 1", "Tower 2",
+            "Tower 1", "Tower 2", "Tower 3", "Tower 4",
+            "Tower 1", "Tower 2", "Tower 3",
+            "Tower 1", "Tower 2", "Tower 3", "Tower 4",
+            "Tower 1", "Tower 2", "Tower 3", "Tower 4",
+            "Tower 1", "Tower 2", "Tower 3", "Tower 4", "Tower 5", "Tower 6",
+            "Tower 1", "Tower 2", "Tower 3", "Tower 4", "Tower 5", "Tower 6", "Tower 7", "Tower 8", "Tower 9",
+            "Tower 1", "Tower 2",
+            "Tower 1", "Tower 2",
+            "Tower 1", "Tower 2", "Tower 3", "Tower 4", "Tower 5", "Tower 6", "Tower 7",
+            "Tower 1", "Tower 2", "Tower 3", "Tower 4", "Tower 5", "Tower 6", "Tower 7", "Tower 8", "Tower 9", "Tower 10", "Tower 11", "Tower 12",
+            "Tower 1", "Tower 2", "Tower 3", "Tower 4",
+            "Tower 1", "Tower 2", "Tower 3", "Tower 4", "Tower 5", "Tower 6",
+            "Tower 1",
+            "Tower 1",
+            "Tower 1", "Tower 2", "Tower 3", "Tower 4", "Tower 5",
+            "Tower 1",
+            "Tower 2", "Tower 3", "Tower 1",
+        ];
+
+        (double Longitude, double Latitude, double? Elevation, double? WaterElevation)[] spreadsheetLocations =
+        [
+            (-99.3694744, 30.0099782, 1805.232, 1795.475),
+            (-99.37034405, 30.00968917, null, 1795.475),
+            (-99.37063273, 30.00960792, null, 1795.475),
+            (-99.37101099, 30.00944751, null, 1795.475),
+            (-99.37160044, 30.00912241, null, 1795.475),
+            (-99.37197293, 30.0097887, null, 1795.475),
+            (-99.37216845, 30.0098596, null, 1795.475),
+            (-99.37238914, 30.00997181, null, 1795.475),
+            (-99.37238909, 30.00997181, null, 1795.475),
+            (-99.37242419, 30.00934914, null, 1795.475),
+            (-99.37199326, 30.00958637, null, 1795.475),
+            (-99.37240688, 30.00863478, null, 1795.475),
+            (-99.37280102, 30.00830106, null, 1795.475),
+            (-99.37127382, 30.00809114, null, 1795.475),
+            (-99.37110596, 30.00778961, null, 1795.475),
+            (-99.37068589, 30.00759065, null, 1795.475),
+            (-99.36753384, 30.00736011, null, 1795.475),
+            (-99.3749444, 30.006568, 1789.35, 1795.475),
+            (-99.36806335, 30.00703359, null, 1795.475),
+            (-99.22289263, 30.06798887, 1606.492, 1595.404),
+            (-99.22315917, 30.06812038, 1608.269, 1595.404),
+            (-99.22468281, 30.06877714, 1616.305, null),
+            (-99.224312, 30.06863946, 1613.944, null),
+            (-99.22398428, 30.06863208, 1617.401, null),
+            (-99.22379703, 30.06843206, 1614.417, null),
+            (-99.22319233, 29.97296512, 1670.102, null),
+            (-99.22467612, 29.97454802, 1679.047, null),
+            (-99.22113529, 29.97221406, 1663.961, null),
+            (-99.3709434, 30.0041473, 1804.877, null),
+            (-99.3715857, 30.0041458, 1806.671, null),
+            (-99.3735959, 30.0042395, 1805.024, null),
+            (-99.3721418, 30.0041158, 1804.192, null),
+            (-99.22241676, 29.98097138, 1701.479, null),
+            (-99.22275495, 29.98061086, 1702.955, null),
+            (-99.22301886, 29.98038644, 1703.399, null),
+            (-99.22373977, 29.97992953, 1698.851, null),
+            (-99.46961611, 30.06207745, 1831.912, 1827.01),
+            (-99.46994964, 30.06178873, 1833.121, 1827.01),
+            (-99.4707546, 30.05989571, 1840.439, 1827.01),
+            (-99.47083537, 30.05967711, 1841.147, 1827.01),
+            (-99.47089839, 30.05952082, 1842.536, 1827.01),
+            (-99.47102268, 30.05926831, 1843.584, 1827.01),
+            (-99.42522693, 30.06640972, 1813.977, null),
+            (-99.42549197, 30.06682625, 1814.555, null),
+            (-99.42663694, 30.06875348, 1822.175, 1810.814),
+            (-99.42777631, 30.07001801, 1825.36, 1810.814),
+            (-99.42845193, 30.07095002, 1818.353, 1810.814),
+            (-99.43195914, 30.07122278, 1835.326, 1810.814),
+            (-99.43123548, 30.07103427, 1836.601, 1810.814),
+            (-99.4270942, 30.0695858, null, null),
+            (-99.4179103, 30.0621948, null, null),
+            (-99.39774141, 30.06171351, 1770.805, 1761.876),
+            (-99.39979167, 30.06199463, 1778.13, 1761.876),
+            (-99.372922, 30.0648007, 1756.54, 1743.654),
+            (-99.373844, 30.0654607, 1756.651, 1743.654),
+            (-99.3654531, 30.06465842, 1776.611, null),
+            (-99.36583385, 30.0643617, 1776.779, null),
+            (-99.36625949, 30.06406551, 1777.063, null),
+            (-99.36680324, 30.0638194, 1777.436, null),
+            (-99.36736492, 30.0637438, 1778.278, null),
+            (-99.36643365, 30.06098017, 1775.886, null),
+            (-99.3667649, 30.0610463, 1777.263, null),
+            (-99.35371802, 30.09269175, 1783.04, null),
+            (-99.35365375, 30.09291723, 1783.491, null),
+            (-99.35348924, 30.09322647, 1782.967, null),
+            (-99.34966334, 30.09449588, 1807.945, null),
+            (-99.34958643, 30.09438655, 1804.801, null),
+            (-99.34954132, 30.09424209, 1802.293, null),
+            (-99.35016923, 30.09496923, 1816.025, null),
+            (-99.35041433, 30.09505477, 1819.107, null),
+            (-99.35066329, 30.09511713, 1819.38, null),
+            (-99.35137778, 30.09494761, 1807.749, null),
+            (-99.35157246, 30.09497971, 1809.67, null),
+            (-99.3501777, 30.0946966, null, null),
+            (-99.3875525, 30.0008382, null, null),
+            (-99.3873084, 30.0006896, null, null),
+            (-99.3866459, 30.0003318, null, null),
+            (-99.3862892, 30.0001809, null, null),
+            (-99.2836692, 30.0678793, null, null),
+            (-99.2835016, 30.0679946, null, null),
+            (-99.2832682, 30.068173, null, null),
+            (-99.2813543, 30.0691667, null, null),
+            (-99.2765732, 30.0699779, null, null),
+            (-99.2761592, 30.0700799, null, null),
+            (-99.3591559, 30.0320012, null, null),
+            (-99.31954332, 30.06568189, null, null),
+            (-99.3380586, 30.0604425, null, null),
+            (-99.3380211, 30.060879, null, null),
+            (-99.337954, 30.0613224, null, null),
+            (-99.3379084, 30.0617286, null, null),
+            (-99.3375999, 30.0623322, null, null),
+            (-99.3779019, 30.0120615, null, null),
+            (-99.295298, 30.0676462, 1665.728, 1642.833),
+            (-99.2948795, 30.0675812, 1669.521, 1642.833),
+            (-99.2953458, 30.0680175, 1668.458, 1642.833),
+        ];
+
+        for (var i = 0; i < spreadsheetNames.Length; i++)
+        {
+            var source = spreadsheetLocations[i];
+            devices[i].Name = spreadsheetNames[i];
+            devices[i].Longitude = source.Longitude;
+            devices[i].Latitude = source.Latitude;
+            devices[i].Elevation = source.Elevation;
+            devices[i].Altitude = source.Elevation * 0.3048;
+            devices[i].WaterElevation = source.WaterElevation;
+            devices[i].HeightAboveWater = source.Elevation.HasValue && source.WaterElevation.HasValue
+                ? source.Elevation.Value - source.WaterElevation.Value
+                : null;
+        }
+
+        return devices;
     }
 
     public static Guid[] GetRetiredDeviceIds() =>
