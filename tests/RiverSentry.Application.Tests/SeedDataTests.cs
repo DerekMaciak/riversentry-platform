@@ -36,13 +36,14 @@ public class SeedDataTests
         Assert.Contains("Camp La Junta", familyNames);
         Assert.Contains("Camp Mystic", familyNames);
         Assert.Contains("Waltonia", familyNames);
-        Assert.Contains("Johnston Residence", familyNames);
+        Assert.Contains("Sandy Creek", familyNames);
         Assert.Contains("Casa Bonita", familyNames);
         Assert.Contains("Pawnee Path Tower", familyNames);
-        Assert.Contains("El Tambo Torre", familyNames);
+        Assert.Contains("El Tambo", familyNames);
         Assert.Contains("Sherman Mills Neighborhood", familyNames);
         Assert.Contains("Texas Lions Camp", familyNames);
         Assert.Contains("Hope House", familyNames);
+        Assert.DoesNotContain("Johnston Residence", familyNames);
         Assert.Equal(26, familyNames.Count);
     }
 
@@ -76,9 +77,22 @@ public class SeedDataTests
         Assert.Equal(["Pawnee Path Tower"], devices
             .Where(d => d.FamilyId == families["Pawnee Path Tower"])
             .Select(d => d.Name));
-        Assert.Equal(["El Tambo Torre"], devices
-            .Where(d => d.FamilyId == families["El Tambo Torre"])
+        Assert.Equal(["El Tambo"], devices
+            .Where(d => d.FamilyId == families["El Tambo"])
             .Select(d => d.Name));
+        Assert.Equal(["Asher Acres"], devices
+            .Where(d => d.FamilyId == families["Sandy Creek"])
+            .Select(d => d.Name));
+
+        var sandyCreek = devices.Single(d => d.FamilyId == families["Sandy Creek"]);
+        Assert.Equal(30.57968091, sandyCreek.Latitude);
+        Assert.Equal(-97.96548555, sandyCreek.Longitude);
+        Assert.Equal(875.01, sandyCreek.Elevation);
+        Assert.Equal(867.774, sandyCreek.WaterElevation);
+
+        var cypressPoint = devices.Single(d => d.FamilyId == families["Cypress Point"]);
+        Assert.Equal(1722.067, cypressPoint.Elevation);
+        Assert.Equal(1693.215, cypressPoint.WaterElevation);
     }
 
     [Fact]
@@ -86,7 +100,7 @@ public class SeedDataTests
     {
         var currentDeviceIds = SeedData.GetDevices().Select(d => d.Id).ToHashSet();
 
-        Assert.Equal(8, SeedData.GetRetiredDeviceIds().Length);
+        Assert.Equal(9, SeedData.GetRetiredDeviceIds().Length);
         Assert.All(SeedData.GetRetiredDeviceIds(), id => Assert.DoesNotContain(id, currentDeviceIds));
     }
 }

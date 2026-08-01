@@ -507,11 +507,11 @@ namespace RiverSentry.Infrastructure.Migrations
                         },
                         new
                         {
-                            Id = new Guid("11111111-1111-1111-1111-111111111120"),
+                            Id = new Guid("11111111-1111-1111-1111-111111111127"),
                             CreatedAt = new DateTime(2024, 2, 1, 0, 0, 0, 0, DateTimeKind.Utc),
-                            Description = "Johnston Residence location",
+                            Description = "Sandy Creek location",
                             IsActive = true,
-                            Name = "Johnston Residence"
+                            Name = "Sandy Creek"
                         },
                         new
                         {
@@ -533,9 +533,9 @@ namespace RiverSentry.Infrastructure.Migrations
                         {
                             Id = new Guid("11111111-1111-1111-1111-111111111123"),
                             CreatedAt = new DateTime(2024, 2, 1, 0, 0, 0, 0, DateTimeKind.Utc),
-                            Description = "El Tambo Torre location",
+                            Description = "El Tambo location",
                             IsActive = true,
-                            Name = "El Tambo Torre"
+                            Name = "El Tambo"
                         },
                         new
                         {

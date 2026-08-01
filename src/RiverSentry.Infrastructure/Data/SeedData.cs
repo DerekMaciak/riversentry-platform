@@ -34,10 +34,10 @@ public static class SeedData
         new() { Id = Guid.Parse("11111111-1111-1111-1111-111111111117"), Name = "Camp La Junta", Description = "Camp La Junta location", IsActive = true, CreatedAt = FamilyCreatedDate },
         new() { Id = Guid.Parse("11111111-1111-1111-1111-111111111118"), Name = "Camp Mystic", Description = "Camp Mystic location", IsActive = true, CreatedAt = FamilyCreatedDate },
         new() { Id = Guid.Parse("11111111-1111-1111-1111-111111111119"), Name = "Waltonia", Description = "Waltonia location", IsActive = true, CreatedAt = FamilyCreatedDate },
-        new() { Id = Guid.Parse("11111111-1111-1111-1111-111111111120"), Name = "Johnston Residence", Description = "Johnston Residence location", IsActive = true, CreatedAt = FamilyCreatedDate },
+        new() { Id = Guid.Parse("11111111-1111-1111-1111-111111111127"), Name = "Sandy Creek", Description = "Sandy Creek location", IsActive = true, CreatedAt = FamilyCreatedDate },
         new() { Id = Guid.Parse("11111111-1111-1111-1111-111111111121"), Name = "Casa Bonita", Description = "Casa Bonita location", IsActive = true, CreatedAt = FamilyCreatedDate },
         new() { Id = Guid.Parse("11111111-1111-1111-1111-111111111122"), Name = "Pawnee Path Tower", Description = "Pawnee Path Tower location", IsActive = true, CreatedAt = FamilyCreatedDate },
-        new() { Id = Guid.Parse("11111111-1111-1111-1111-111111111123"), Name = "El Tambo Torre", Description = "El Tambo Torre location", IsActive = true, CreatedAt = FamilyCreatedDate },
+        new() { Id = Guid.Parse("11111111-1111-1111-1111-111111111123"), Name = "El Tambo", Description = "El Tambo location", IsActive = true, CreatedAt = FamilyCreatedDate },
         new() { Id = Guid.Parse("11111111-1111-1111-1111-111111111124"), Name = "Sherman Mills Neighborhood", Description = "Sherman Mills Neighborhood location", IsActive = true, CreatedAt = FamilyCreatedDate },
         new() { Id = Guid.Parse("11111111-1111-1111-1111-111111111125"), Name = "Texas Lions Camp", Description = "Texas Lions Camp location", IsActive = true, CreatedAt = FamilyCreatedDate },
         new() { Id = Guid.Parse("11111111-1111-1111-1111-111111111126"), Name = "Hope House", Description = "Hope House location", IsActive = true, CreatedAt = FamilyCreatedDate },
@@ -194,18 +194,18 @@ public static class SeedData
             CreateDevice("deadbeef-0000-0000-0013-000000000003", "TXGUAWRS1A03A", "001303AABBCC", families[18].Id, -99.2948795, 30.0675812, null, waterElevation: null, deriveWaterElevation: false),
             CreateDevice("deadbeef-0000-0000-0013-000000000001", "TXGUAWRS1A01A", "001301AABBCC", families[18].Id, -99.2953458, 30.0680175, null, waterElevation: null, deriveWaterElevation: false),
 
-            // Johnston Residence - 1 device
-            CreateDevice("deadbeef-0000-0000-0014-000000000001", "Tower 1", "001401AABBCC", families[19].Id, -99.31954332, 30.06568189, 1722.067, waterElevation: 1693.215, deriveWaterElevation: false),
+            // Sandy Creek - 1 device
+            CreateDevice("deadbeef-0000-0000-001b-000000000001", "Asher Acres", "001B01AABBCC", families[19].Id, -97.96548555, 30.57968091, 875.01, waterElevation: 867.774, deriveWaterElevation: false),
 
             // Casa Bonita - 2 devices
             CreateDevice("deadbeef-0000-0000-0015-000000000001", "Tower 1", "001501AABBCC", families[20].Id, -99.34851279, 30.04635886, 1717.743, waterElevation: 1704.728, deriveWaterElevation: false),
             CreateDevice("deadbeef-0000-0000-0015-000000000002", "Tower 2", "001502AABBCC", families[20].Id, -99.34900289, 30.0461933, 1719.064, waterElevation: 1704.728, deriveWaterElevation: false),
 
             // Pawnee Path Tower - 1 device
-            CreateDevice("deadbeef-0000-0000-0016-000000000001", "Pawnee Path Tower", "001601AABBCC", families[21].Id, -99.3535476, 30.045918, 1746.217, waterElevation: 1716.541, deriveWaterElevation: false),
+            CreateDevice("deadbeef-0000-0000-0016-000000000001", "Pawnee Path Tower", "001601AABBCC", families[21].Id, -99.35354765, 30.04591797, 1746.217, waterElevation: 1716.541, deriveWaterElevation: false),
 
-            // El Tambo Torre - 1 device
-            CreateDevice("deadbeef-0000-0000-0017-000000000001", "El Tambo Torre", "001701AABBCC", families[22].Id, -99.41719876, 30.05800623, 1784.946, waterElevation: 1772.529, deriveWaterElevation: false),
+            // El Tambo - 1 device
+            CreateDevice("deadbeef-0000-0000-0017-000000000001", "El Tambo", "001701AABBCC", families[22].Id, -99.41719876, 30.05800623, 1784.946, waterElevation: 1772.529, deriveWaterElevation: false),
 
             // Sherman Mills Neighborhood - 2 devices
             CreateDevice("deadbeef-0000-0000-0018-000000000001", "Sherman", "001801AABBCC", families[23].Id, -99.2966475, 30.0685379, 1662.679, waterElevation: 1639.643, deriveWaterElevation: false),
@@ -266,8 +266,8 @@ public static class SeedData
             (-99.36753384, 30.00736011, null, 1795.475),
             (-99.3749444, 30.006568, 1789.35, 1795.475),
             (-99.36806335, 30.00703359, null, 1795.475),
-            (-99.22289263, 30.06798887, 1606.492, 1595.404),
-            (-99.22315917, 30.06812038, 1608.269, 1595.404),
+            (-99.22284098, 30.06800065, 1606.492, 1585.089),
+            (-99.22315519, 30.06812814, 1597.946, 1585.089),
             (-99.22468281, 30.06877714, 1616.305, null),
             (-99.224312, 30.06863946, 1613.944, null),
             (-99.22398428, 30.06863208, 1617.401, null),
@@ -300,8 +300,8 @@ public static class SeedData
             (-99.4179103, 30.0621948, null, null),
             (-99.39774141, 30.06171351, 1770.805, 1761.876),
             (-99.39979167, 30.06199463, 1778.13, 1761.876),
-            (-99.372922, 30.0648007, 1756.54, 1743.654),
-            (-99.373844, 30.0654607, 1756.651, 1743.654),
+            (-99.37292199, 30.06480066, 1756.54, 1743.654),
+            (-99.37384396, 30.06546065, 1756.651, 1743.654),
             (-99.3654531, 30.06465842, 1776.611, null),
             (-99.36583385, 30.0643617, 1776.779, null),
             (-99.36625949, 30.06406551, 1777.063, null),
@@ -332,7 +332,7 @@ public static class SeedData
             (-99.2765732, 30.0699779, null, null),
             (-99.2761592, 30.0700799, null, null),
             (-99.3591559, 30.0320012, null, null),
-            (-99.31954332, 30.06568189, null, null),
+            (-99.31954332, 30.06568189, 1722.067, 1693.215),
             (-99.3380586, 30.0604425, null, null),
             (-99.3380211, 30.060879, null, null),
             (-99.337954, 30.0613224, null, null),
@@ -372,6 +372,8 @@ public static class SeedData
         Guid.Parse("deadbeef-0000-0000-0001-000000000021"),
         Guid.Parse("deadbeef-0000-0000-0001-000000000026"),
         Guid.Parse("deadbeef-0000-0000-0001-000000000027"),
+        // Johnston Residence was removed from the latest source spreadsheet.
+        Guid.Parse("deadbeef-0000-0000-0014-000000000001"),
     ];
 
     private static Device CreateDevice(
