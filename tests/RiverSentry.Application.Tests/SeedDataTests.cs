@@ -9,7 +9,7 @@ public class SeedDataTests
     {
         var devices = SeedData.GetDevices();
 
-        Assert.Equal(105, devices.Length);
+        Assert.Equal(109, devices.Length);
         Assert.Equal(devices.Length, devices.Select(d => d.Id).Distinct().Count());
         Assert.Equal(devices.Length, devices.Select(d => d.MacAddress).Distinct(StringComparer.OrdinalIgnoreCase).Count());
     }
@@ -43,8 +43,9 @@ public class SeedDataTests
         Assert.Contains("Sherman Mills Neighborhood", familyNames);
         Assert.Contains("Texas Lions Camp", familyNames);
         Assert.Contains("Hope House", familyNames);
+        Assert.Contains("Big Springs Youth Ranch", familyNames);
         Assert.DoesNotContain("Johnston Residence", familyNames);
-        Assert.Equal(26, familyNames.Count);
+        Assert.Equal(27, familyNames.Count);
     }
 
     [Fact]
@@ -93,6 +94,27 @@ public class SeedDataTests
         var cypressPoint = devices.Single(d => d.FamilyId == families["Cypress Point"]);
         Assert.Equal(1722.067, cypressPoint.Elevation);
         Assert.Equal(1693.215, cypressPoint.WaterElevation);
+
+        var bigSprings = devices
+            .Where(d => d.FamilyId == families["Big Springs Youth Ranch"])
+            .ToArray();
+        var expectedBigSprings = new[]
+        {
+            new { Name = "Tower 1", Latitude = 29.8426466, Longitude = -99.66659492, Elevation = 1784.73 },
+            new { Name = "Tower 2", Latitude = 29.84253731, Longitude = -99.66618247, Elevation = 1782.693 },
+            new { Name = "Tower 3", Latitude = 29.83547662, Longitude = -99.66124847, Elevation = 1790.257 },
+            new { Name = "Tower 4", Latitude = 29.83306937, Longitude = -99.6612482, Elevation = 1787.377 },
+        };
+
+        Assert.Equal(expectedBigSprings.Length, bigSprings.Length);
+        for (var i = 0; i < expectedBigSprings.Length; i++)
+        {
+            Assert.Equal(expectedBigSprings[i].Name, bigSprings[i].Name);
+            Assert.Equal(expectedBigSprings[i].Latitude, bigSprings[i].Latitude);
+            Assert.Equal(expectedBigSprings[i].Longitude, bigSprings[i].Longitude);
+            Assert.Equal(expectedBigSprings[i].Elevation, bigSprings[i].Elevation);
+            Assert.Equal(1763.213, bigSprings[i].WaterElevation);
+        }
     }
 
     [Fact]

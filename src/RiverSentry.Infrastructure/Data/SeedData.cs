@@ -41,6 +41,7 @@ public static class SeedData
         new() { Id = Guid.Parse("11111111-1111-1111-1111-111111111124"), Name = "Sherman Mills Neighborhood", Description = "Sherman Mills Neighborhood location", IsActive = true, CreatedAt = FamilyCreatedDate },
         new() { Id = Guid.Parse("11111111-1111-1111-1111-111111111125"), Name = "Texas Lions Camp", Description = "Texas Lions Camp location", IsActive = true, CreatedAt = FamilyCreatedDate },
         new() { Id = Guid.Parse("11111111-1111-1111-1111-111111111126"), Name = "Hope House", Description = "Hope House location", IsActive = true, CreatedAt = FamilyCreatedDate },
+        new() { Id = Guid.Parse("11111111-1111-1111-1111-111111111128"), Name = "Big Springs Youth Ranch", Description = "Big Springs Youth Ranch location", IsActive = true, CreatedAt = FamilyCreatedDate },
     ];
 
     // Note: Seed data is applied via DbContext.OnModelCreating HasData()
@@ -217,6 +218,12 @@ public static class SeedData
 
             // Hope House - 1 device
             CreateDevice("deadbeef-0000-0000-001a-000000000001", "Tower 1", "001A01AABBCC", families[25].Id, -97.9996809, 30.6403591, null, waterElevation: null, deriveWaterElevation: false),
+
+            // Big Springs Youth Ranch - 4 devices
+            CreateDevice("deadbeef-0000-0000-001c-000000000001", "Tower 1", "001C01AABBCC", families[26].Id, -99.66659492, 29.8426466, 1784.73, waterElevation: 1763.213, deriveWaterElevation: false),
+            CreateDevice("deadbeef-0000-0000-001c-000000000002", "Tower 2", "001C02AABBCC", families[26].Id, -99.66618247, 29.84253731, 1782.693, waterElevation: 1763.213, deriveWaterElevation: false),
+            CreateDevice("deadbeef-0000-0000-001c-000000000003", "Tower 3", "001C03AABBCC", families[26].Id, -99.66124847, 29.83547662, 1790.257, waterElevation: 1763.213, deriveWaterElevation: false),
+            CreateDevice("deadbeef-0000-0000-001c-000000000004", "Tower 4", "001C04AABBCC", families[26].Id, -99.6612482, 29.83306937, 1787.377, waterElevation: 1763.213, deriveWaterElevation: false),
         ];
 
         // The spreadsheet's device names are human-facing tower labels. Keep the existing

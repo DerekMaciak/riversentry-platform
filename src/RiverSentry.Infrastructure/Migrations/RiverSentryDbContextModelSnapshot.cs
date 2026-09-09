@@ -560,6 +560,14 @@ namespace RiverSentry.Infrastructure.Migrations
                             Description = "Hope House location",
                             IsActive = true,
                             Name = "Hope House"
+                        },
+                        new
+                        {
+                            Id = new Guid("11111111-1111-1111-1111-111111111128"),
+                            CreatedAt = new DateTime(2024, 2, 1, 0, 0, 0, 0, DateTimeKind.Utc),
+                            Description = "Big Springs Youth Ranch location",
+                            IsActive = true,
+                            Name = "Big Springs Youth Ranch"
                         });
                 });
 
