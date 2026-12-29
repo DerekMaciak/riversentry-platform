@@ -18,7 +18,7 @@ in the firmware repo, `docs/alarm-event-mesh-design.md`.
 
 | # | Phase | Done when | Status |
 |---|---|---|---|
-| 0 | **Test foundation.** API integration tests on a real SQL Server (LocalDB here, a service container in GitHub). Playwright browser tests (.NET) at phone, tablet and desktop sizes. Tests that pin the store app contract as it behaves today. Dev workflow runs them. | contract and smoke tests pass | not started |
+| 0 | **Test foundation.** API integration tests on a real SQL Server (LocalDB here, a service container in GitHub). Playwright browser tests (.NET) at phone, tablet and desktop sizes. Tests that pin the store app contract as it behaves today. Dev workflow runs them. | contract and smoke tests pass | tests written and passing on LocalDB with Edge; GitHub run pending |
 | 1 | **Database foundation.** Stop startup seeding overwriting edits. Audit records (who, what, old, new, when), temporal tables, areas, area-family links, access grants, device types with capabilities, private residential devices. | migration applies to an existing database; audit tests pass | not started |
 | 2 | **Sign-in and permissions in the API.** Token validation from configuration (Entra). One authorization service. `/api/v1` for me, towers, areas, families, grants, device types, maintenance, audit. Refused attempts audited. First admin from configuration. Rate limits. Account deletion. | every role and scope combination tested; no anonymous write | not started |
 | 3 | **Website.** Sign-in and out, responsive layout, command center, tower health, areas, users and grants, device types, maintenance, audit log. All pages usable with `?shell=mobile`. | Playwright passes at all sizes, signed out and per role | not started |
