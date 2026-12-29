@@ -76,6 +76,12 @@ input[type="checkbox"] { min-height: 0; width: 24px; height: 24px; padding: 0; f
 .badge.fault { color: var(--fault); background: var(--fault-tint); }
 .badge.unknown { color: var(--unknown); background: var(--unknown-tint); border-style: dotted; }
 .badge.offline { color: var(--unknown); background: var(--unknown-tint); }
+.badge.disarmed { color: var(--fault); background: var(--fault-tint); border-style: dashed; }
+.count.disarmed { border: 2px dashed var(--fault); }
+.count.disarmed span { color: var(--fault); }
+.kv dd.fault { color: var(--fault); }
+.linklike { display: inline-flex; align-items: center; min-height: 48px; background: none; border: 0; padding: 0; font: inherit; font-weight: 700; color: var(--accent); text-decoration: underline; cursor: pointer; text-align: left; }
+.incident { padding: 12px 0; overflow-wrap: anywhere; }
 .badge.plain { color: var(--text2); border-color: var(--line); font-weight: 600; }
 
 .alert { display: flex; gap: 12px; align-items: flex-start; border-radius: 12px; padding: 14px 16px; }
@@ -92,7 +98,7 @@ input[type="checkbox"] { min-height: 0; width: 24px; height: 24px; padding: 0; f
 
 .statebox { text-align: center; padding: 40px 16px; display: flex; flex-direction: column; gap: 12px; align-items: center; }
 
-.counts { display: grid; grid-template-columns: repeat(5, minmax(0, 1fr)); gap: 8px; }
+.counts { display: grid; grid-template-columns: repeat(auto-fit, minmax(120px, 1fr)); gap: 8px; }
 .count { display: flex; flex-direction: column; align-items: flex-start; gap: 2px; padding: 10px 12px; min-height: 72px; border-radius: 10px; border: 1px solid var(--line); background: var(--surface); color: var(--text); text-decoration: none; }
 .count b { font-size: 1.75rem; line-height: 1; }
 .count span { display: flex; gap: 6px; align-items: center; font-size: .875rem; font-weight: 600; }
@@ -112,7 +118,7 @@ a.row, button.row { cursor: pointer; }
 a.row:hover, button.row:hover { background: var(--surface2); }
 .row .grow { flex: 1; min-width: 0; display: block; }
 .row b, .row .grow > span { display: block; }
-.row-end { display: flex; flex-wrap: wrap; justify-content: flex-end; gap: 6px; align-items: center; }
+.row-end { display: flex; flex-direction: column; justify-content: center; gap: 6px; align-items: flex-end; flex: none; }
 
 .kv { display: grid; grid-template-columns: minmax(0, 40%) minmax(0, 1fr); margin: 0; }
 .kv > div { display: contents; }

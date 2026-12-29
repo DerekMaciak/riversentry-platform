@@ -7,7 +7,7 @@
 
 <PageFrame Phase="Phase" Stale="Stale" LoadedAt="LoadedAt" OnRetry="ReloadAsync" LoadingTitle="Loading tower status…"
            FailedText="Could not load the network summary. This does not mean there are no alarms.">
-    <AlarmBanners Towers="_towers.All" Active="_active" />
+    <AlarmBanners Towers="_towers.All" Active="_active" Incidents="_towers.Incidents" />
 
     <div>
         <h1>Overview</h1>
@@ -43,7 +43,7 @@
             <div class="cardhead"><h2>Needs attention</h2><a class="btn" href="@Shell.Href("towers")">All towers</a></div>
             @if (Attention.Count == 0)
             {
-                <p class="muted">No tower here is in alarm, offline or without a recent report.</p>
+                <p class="muted">No tower here is in alarm, disarmed, reporting a fault, offline or without a recent report.</p>
             }
             else
             {
@@ -148,6 +148,7 @@
 
     protected override string Title => "Overview";
     protected override TimeSpan? RefreshEvery => TimeSpan.FromSeconds(30);
+    protected override bool Live => true;
 
     protected override async Task LoadAsync()
     {
@@ -169,7 +170,7 @@
     private IReadOnlyList<MapTower> MapTowers => Scoped.Select(t => t.ToMap()).ToList();
 
     private List<TowerView> Attention =>
-        Scoped.Where(t => t.State != DeviceState.Armed).OrderBy(t => t.Urgency).ThenBy(t => t.Name, TowerView.ByName).ToList();
+        Scoped.Where(t => t.State != DeviceState.Armed || t.Fault).OrderBy(t => t.Urgency).ThenBy(t => t.Name, TowerView.ByName).ToList();
 
     private List<TowerView> Installed => _towers.All
         .Where(t => t.InstalledAt >= DateTime.UtcNow.AddDays(-90))
@@ -186,7 +187,9 @@
             yield return new("drill", "Drill", "drill", towers.Count(t => t.State == DeviceState.AlarmDrill));
             yield return new("armed", "Armed", "ok", towers.Count(t => t.State == DeviceState.Armed));
             yield return new("offline", "Offline", "offline", towers.Count(t => t.State == DeviceState.Offline));
-            yield return new("unknown", "Unknown", "unknown", towers.Count(t => t.State == DeviceState.Unknown));
+            if (towers.Any(t => t.Disarmed && !t.IsAlarm))
+                yield return new("disarmed", "Disarmed", "offline", towers.Count(t => t.Disarmed && !t.IsAlarm));
+            yield return new("unknown", "Unknown", "unknown", towers.Count(t => t.State == DeviceState.Unknown && !t.Disarmed));
         }
     }
 
@@ -210,7 +213,11 @@
             var second = heard == total ? $" All {total} {towers} reported in the last 30 minutes."
                 : heard == 0 ? $" No tower has reported in the last 30 minutes ({total} {towers}), so their state is not known."
                 : $" {heard} of {total} {towers} reported in the last 30 minutes. The state of the others is not known.";
-            return first + second;
+            var disarmed = Scoped.Count(t => t.Disarmed && !t.IsAlarm);
+            var faults = Scoped.Count(t => t.Fault);
+            var third = (disarmed > 0 ? $" {disarmed} disarmed: not watching for water." : "")
+                + (faults > 0 ? $" {faults} reporting a fault." : "");
+            return first + second + third;
         }
     }
 

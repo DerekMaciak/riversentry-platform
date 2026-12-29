@@ -35,6 +35,13 @@ public class RiverSentryDbContext : DbContext
     public DbSet<AccessGrant> AccessGrants => Set<AccessGrant>();
     public DbSet<AuditEntry> AuditEntries => Set<AuditEntry>();
     public DbSet<SeedBaseline> SeedBaselines => Set<SeedBaseline>();
+    public DbSet<TowerKey> TowerKeys => Set<TowerKey>();
+    public DbSet<TowerEvent> TowerEvents => Set<TowerEvent>();
+    public DbSet<TowerLog> TowerLogs => Set<TowerLog>();
+    public DbSet<TowerReport> TowerReports => Set<TowerReport>();
+    public DbSet<Incident> Incidents => Set<Incident>();
+    public DbSet<IncidentTower> IncidentTowers => Set<IncidentTower>();
+    public DbSet<TowerPhone> TowerPhones => Set<TowerPhone>();
 
     protected override void OnModelCreating(ModelBuilder modelBuilder)
     {
@@ -255,6 +262,62 @@ public class RiverSentryDbContext : DbContext
             e.HasIndex(b => new { b.EntityType, b.EntityKey }).IsUnique();
             e.Property(b => b.EntityType).HasMaxLength(50).IsRequired();
             e.Property(b => b.EntityKey).HasMaxLength(100).IsRequired();
+        });
+
+        // Tower uploads. Cascade from the tower: only a simulated tower is ever deleted.
+        modelBuilder.Entity<TowerKey>(e =>
+        {
+            e.HasKey(k => k.Id);
+            e.HasIndex(k => k.DeviceId);
+            e.Property(k => k.SecretHash).HasMaxLength(64).IsRequired();
+            e.HasOne(k => k.Device).WithMany().HasForeignKey(k => k.DeviceId).OnDelete(DeleteBehavior.Cascade);
+        });
+        modelBuilder.Entity<TowerEvent>(e =>
+        {
+            e.HasKey(t => t.Id);
+            e.HasIndex(t => new { t.DeviceId, t.LogId, t.Sequence, t.Fingerprint }).IsUnique();
+            e.HasIndex(t => new { t.DeviceId, t.ReceivedAt });
+            e.Property(t => t.Fingerprint).HasMaxLength(64).IsRequired();
+            e.Property(t => t.Record).HasMaxLength(64).IsRequired();
+            e.HasOne(t => t.Device).WithMany().HasForeignKey(t => t.DeviceId).OnDelete(DeleteBehavior.Cascade);
+        });
+        modelBuilder.Entity<TowerLog>(e =>
+        {
+            e.HasKey(t => t.Id);
+            e.HasIndex(t => new { t.DeviceId, t.LogId }).IsUnique();
+            e.Property(t => t.Version).IsRowVersion();
+            e.HasOne(t => t.Device).WithMany().HasForeignKey(t => t.DeviceId).OnDelete(DeleteBehavior.Cascade);
+        });
+        modelBuilder.Entity<TowerReport>(e =>
+        {
+            e.HasKey(t => t.Id);
+            e.HasIndex(t => new { t.DeviceId, t.MeasuredAt });
+            e.HasOne(t => t.Device).WithMany().HasForeignKey(t => t.DeviceId).OnDelete(DeleteBehavior.Cascade);
+        });
+        modelBuilder.Entity<Incident>(e =>
+        {
+            e.HasKey(i => i.Id);
+            e.HasIndex(i => new { i.ScopeId, i.OriginNode, i.OriginSequence }).IsUnique();
+            e.HasIndex(i => i.StartedAt);
+        });
+        modelBuilder.Entity<IncidentTower>(e =>
+        {
+            e.HasKey(t => t.Id);
+            e.HasIndex(t => new { t.IncidentId, t.DeviceId }).IsUnique();
+            e.HasIndex(t => new { t.DeviceId, t.IsActive });
+            e.HasOne(t => t.Incident).WithMany(i => i.Towers).HasForeignKey(t => t.IncidentId)
+                .OnDelete(DeleteBehavior.Cascade);
+            e.HasOne(t => t.Device).WithMany().HasForeignKey(t => t.DeviceId).OnDelete(DeleteBehavior.Cascade);
+        });
+        modelBuilder.Entity<TowerPhone>(e =>
+        {
+            e.HasKey(t => t.Id);
+            e.HasIndex(t => new { t.DeviceId, t.LogId, t.Session }).IsUnique();
+            foreach (var name in new[] { nameof(TowerPhone.InstallId), nameof(TowerPhone.Manufacturer),
+                         nameof(TowerPhone.Model), nameof(TowerPhone.Os), nameof(TowerPhone.AppVersion),
+                         nameof(TowerPhone.Person) })
+                e.Property<string>(name).HasMaxLength(255);
+            e.HasOne(t => t.Device).WithMany().HasForeignKey(t => t.DeviceId).OnDelete(DeleteBehavior.Cascade);
         });
 
         // Reference and tower data is applied at startup by DatabaseSeeder, not by migrations:

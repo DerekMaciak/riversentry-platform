@@ -1,0 +1,52 @@
+@inject ClientClock Clock
+@inject ShellState Shell
+@inject IJSRuntime JS
+
+@* Each alarm as the towers told it: cause, the towers in it, and when the cloud heard. *@
+<ul class="rows incidents">
+    @foreach (var incident in Incidents)
+    {
+        <li @key="incident.Id" class="incident">
+            <div class="cardhead">
+                <b>@incident.Title · @Clock.When(incident.StartedAt)</b>
+                <span class="badge @(incident.Active ? (incident.Drill ? "drill" : "alarm") : "plain")">@(incident.Active ? "Active" : "Ended")</span>
+            </div>
+            <div>@incident.Cause</div>
+            <div class="small muted">@(incident.FamilyName is null ? "" : $"{incident.FamilyName} · ")Incident @incident.Number</div>
+            @if (incident.NotHeardFrom.Count > 0)
+            {
+                <div class="small">Nothing heard about it from @string.Join(", ", incident.NotHeardFrom). That does not mean they are not alarming.</div>
+            }
+            <details>
+                <summary>@(incident.Towers.Count == 1 ? "1 tower" : $"{incident.Towers.Count} towers")</summary>
+                <ul class="rows">
+                    @foreach (var tower in incident.Towers)
+                    {
+                        <li class="row">
+                            <span class="grow">
+                                <button type="button" class="linklike" @onclick="() => OpenAsync(tower.TowerId)">@tower.Name</button>
+                                <span class="small">@tower.Cause@(tower.Hops > 0 ? $" ({tower.Hops} {(tower.Hops == 1 ? "step" : "steps")} along the chain)" : "")</span>
+                                <span class="small muted">@(tower.StartedAt is { } started ? $"Started {Clock.When(started)}" : "Start time not known")@(tower.EndedAt is { } ended ? $" · ended {Clock.When(ended)}" : "")@(tower.EndedByReport ? " (from a later report)" : "") · received @Clock.When(tower.ReceivedAt)</span>
+                                @if (tower.Phone is { } phone)
+                                {
+                                    <span class="small">@phone.Role: @(phone.Person ?? "name not given"), @(string.Join(" ", new[] { phone.Manufacturer, phone.Model }.Where(x => x is not null))) @phone.Os · app @(phone.AppVersion ?? "not given")</span>
+                                    <span class="small muted">Install @(phone.InstallId ?? "not given")@(phone is { Latitude: { } lat, Longitude: { } lon } ? $" · at {lat:F5}, {lon:F5}" : "") · as reported by the phone</span>
+                                }
+                            </span>
+                        </li>
+                    }
+                </ul>
+            </details>
+        </li>
+    }
+</ul>
+
+@code {
+    [Parameter, EditorRequired] public IReadOnlyList<IncidentDto> Incidents { get; set; } = [];
+
+    private async Task OpenAsync(Guid id)
+    {
+        if (Shell.IsShell) await JS.InvokeVoidAsync("rsBridge", $"app://device/{id}");
+        else Shell.Go($"device/{id}");
+    }
+}

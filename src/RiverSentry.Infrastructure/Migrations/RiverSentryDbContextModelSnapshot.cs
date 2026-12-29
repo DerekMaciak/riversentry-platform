@@ -368,7 +368,13 @@ namespace RiverSentry.Infrastructure.Migrations
                     b.Property<bool>("IsOnline")
                         .HasColumnType("bit");
 
+                    b.Property<bool>("IsSimulated")
+                        .HasColumnType("bit");
+
                     b.Property<DateTime?>("LastCommunicationCheckAt")
+                        .HasColumnType("datetime2");
+
+                    b.Property<DateTime?>("LastIngestAt")
                         .HasColumnType("datetime2");
 
                     b.Property<DateTime?>("LastServiceAt")
@@ -642,6 +648,104 @@ namespace RiverSentry.Infrastructure.Migrations
                             }));
                 });
 
+            modelBuilder.Entity("RiverSentry.Domain.Entities.Incident", b =>
+                {
+                    b.Property<Guid>("Id")
+                        .ValueGeneratedOnAdd()
+                        .HasColumnType("uniqueidentifier");
+
+                    b.Property<long>("OriginNode")
+                        .HasColumnType("bigint");
+
+                    b.Property<long>("OriginSequence")
+                        .HasColumnType("bigint");
+
+                    b.Property<Guid>("ScopeId")
+                        .HasColumnType("uniqueidentifier");
+
+                    b.Property<DateTime>("StartedAt")
+                        .HasColumnType("datetime2");
+
+                    b.Property<DateTime>("UpdatedAt")
+                        .HasColumnType("datetime2");
+
+                    b.HasKey("Id");
+
+                    b.HasIndex("StartedAt");
+
+                    b.HasIndex("ScopeId", "OriginNode", "OriginSequence")
+                        .IsUnique();
+
+                    b.ToTable("Incidents");
+                });
+
+            modelBuilder.Entity("RiverSentry.Domain.Entities.IncidentTower", b =>
+                {
+                    b.Property<Guid>("Id")
+                        .ValueGeneratedOnAdd()
+                        .HasColumnType("uniqueidentifier");
+
+                    b.Property<byte>("AlarmKind")
+                        .HasColumnType("tinyint");
+
+                    b.Property<byte>("Cause")
+                        .HasColumnType("tinyint");
+
+                    b.Property<Guid>("DeviceId")
+                        .HasColumnType("uniqueidentifier");
+
+                    b.Property<DateTime?>("EndedByReportAt")
+                        .HasColumnType("datetime2");
+
+                    b.Property<int>("Hops")
+                        .HasColumnType("int");
+
+                    b.Property<Guid>("IncidentId")
+                        .HasColumnType("uniqueidentifier");
+
+                    b.Property<bool>("IsActive")
+                        .HasColumnType("bit");
+
+                    b.Property<long>("LogId")
+                        .HasColumnType("bigint");
+
+                    b.Property<DateTime?>("OffAt")
+                        .HasColumnType("datetime2");
+
+                    b.Property<DateTime?>("OffReceivedAt")
+                        .HasColumnType("datetime2");
+
+                    b.Property<long?>("OffSequence")
+                        .HasColumnType("bigint");
+
+                    b.Property<DateTime?>("OnAt")
+                        .HasColumnType("datetime2");
+
+                    b.Property<DateTime?>("OnReceivedAt")
+                        .HasColumnType("datetime2");
+
+                    b.Property<long?>("OnSequence")
+                        .HasColumnType("bigint");
+
+                    b.Property<int>("PhoneSession")
+                        .HasColumnType("int");
+
+                    b.Property<byte>("Reality")
+                        .HasColumnType("tinyint");
+
+                    b.Property<long>("ReceivedFromNode")
+                        .HasColumnType("bigint");
+
+                    b.HasKey("Id");
+
+                    b.HasIndex("DeviceId", "IsActive");
+
+                    b.HasIndex("IncidentId", "DeviceId")
+                        .IsUnique();
+
+                    b.ToTable("IncidentTowers");
+                });
+
             modelBuilder.Entity("RiverSentry.Domain.Entities.MaintenanceRecord", b =>
                 {
                     b.Property<Guid>("Id")
@@ -841,6 +945,298 @@ namespace RiverSentry.Infrastructure.Migrations
                     b.ToTable("Subscriptions");
                 });
 
+            modelBuilder.Entity("RiverSentry.Domain.Entities.TowerEvent", b =>
+                {
+                    b.Property<Guid>("Id")
+                        .ValueGeneratedOnAdd()
+                        .HasColumnType("uniqueidentifier");
+
+                    b.Property<byte>("AlarmKind")
+                        .HasColumnType("tinyint");
+
+                    b.Property<byte>("Cause")
+                        .HasColumnType("tinyint");
+
+                    b.Property<Guid>("DeviceId")
+                        .HasColumnType("uniqueidentifier");
+
+                    b.Property<string>("Fingerprint")
+                        .IsRequired()
+                        .HasMaxLength(64)
+                        .HasColumnType("nvarchar(64)");
+
+                    b.Property<Guid>("GatewayDeviceId")
+                        .HasColumnType("uniqueidentifier");
+
+                    b.Property<int>("Hops")
+                        .HasColumnType("int");
+
+                    b.Property<long>("IncidentNode")
+                        .HasColumnType("bigint");
+
+                    b.Property<long>("IncidentSequence")
+                        .HasColumnType("bigint");
+
+                    b.Property<long>("LogId")
+                        .HasColumnType("bigint");
+
+                    b.Property<DateTime?>("OccurredAt")
+                        .HasColumnType("datetime2");
+
+                    b.Property<int>("PhoneSession")
+                        .HasColumnType("int");
+
+                    b.Property<byte>("Reality")
+                        .HasColumnType("tinyint");
+
+                    b.Property<DateTime>("ReceivedAt")
+                        .HasColumnType("datetime2");
+
+                    b.Property<long>("ReceivedFromNode")
+                        .HasColumnType("bigint");
+
+                    b.Property<byte[]>("Record")
+                        .IsRequired()
+                        .HasMaxLength(64)
+                        .HasColumnType("varbinary(64)");
+
+                    b.Property<long>("Sequence")
+                        .HasColumnType("bigint");
+
+                    b.Property<byte>("Type")
+                        .HasColumnType("tinyint");
+
+                    b.HasKey("Id");
+
+                    b.HasIndex("DeviceId", "ReceivedAt");
+
+                    b.HasIndex("DeviceId", "LogId", "Sequence", "Fingerprint")
+                        .IsUnique();
+
+                    b.ToTable("TowerEvents");
+                });
+
+            modelBuilder.Entity("RiverSentry.Domain.Entities.TowerKey", b =>
+                {
+                    b.Property<Guid>("Id")
+                        .ValueGeneratedOnAdd()
+                        .HasColumnType("uniqueidentifier");
+
+                    b.Property<DateTime>("CreatedAt")
+                        .HasColumnType("datetime2");
+
+                    b.Property<Guid?>("CreatedByUserId")
+                        .HasColumnType("uniqueidentifier");
+
+                    b.Property<Guid>("DeviceId")
+                        .HasColumnType("uniqueidentifier");
+
+                    b.Property<DateTime?>("LastUsedAt")
+                        .HasColumnType("datetime2");
+
+                    b.Property<DateTime?>("RevokedAt")
+                        .HasColumnType("datetime2");
+
+                    b.Property<Guid?>("RevokedByUserId")
+                        .HasColumnType("uniqueidentifier");
+
+                    b.Property<string>("SecretHash")
+                        .IsRequired()
+                        .HasMaxLength(64)
+                        .HasColumnType("nvarchar(64)");
+
+                    b.HasKey("Id");
+
+                    b.HasIndex("DeviceId");
+
+                    b.ToTable("TowerKeys");
+                });
+
+            modelBuilder.Entity("RiverSentry.Domain.Entities.TowerLog", b =>
+                {
+                    b.Property<Guid>("Id")
+                        .ValueGeneratedOnAdd()
+                        .HasColumnType("uniqueidentifier");
+
+                    b.Property<Guid>("DeviceId")
+                        .HasColumnType("uniqueidentifier");
+
+                    b.Property<Guid>("GatewayDeviceId")
+                        .HasColumnType("uniqueidentifier");
+
+                    b.Property<long>("LogId")
+                        .HasColumnType("bigint");
+
+                    b.Property<long>("LostCount")
+                        .HasColumnType("bigint");
+
+                    b.Property<long>("Newest")
+                        .HasColumnType("bigint");
+
+                    b.Property<int>("ReusedCount")
+                        .HasColumnType("int");
+
+                    b.Property<long>("SavedUpTo")
+                        .HasColumnType("bigint");
+
+                    b.Property<DateTime>("UpdatedAt")
+                        .HasColumnType("datetime2");
+
+                    b.Property<byte[]>("Version")
+                        .IsConcurrencyToken()
+                        .IsRequired()
+                        .ValueGeneratedOnAddOrUpdate()
+                        .HasColumnType("rowversion");
+
+                    b.HasKey("Id");
+
+                    b.HasIndex("DeviceId", "LogId")
+                        .IsUnique();
+
+                    b.ToTable("TowerLogs");
+                });
+
+            modelBuilder.Entity("RiverSentry.Domain.Entities.TowerPhone", b =>
+                {
+                    b.Property<Guid>("Id")
+                        .ValueGeneratedOnAdd()
+                        .HasColumnType("uniqueidentifier");
+
+                    b.Property<string>("AppVersion")
+                        .IsRequired()
+                        .HasMaxLength(255)
+                        .HasColumnType("nvarchar(255)");
+
+                    b.Property<long>("BondId")
+                        .HasColumnType("bigint");
+
+                    b.Property<Guid>("DeviceId")
+                        .HasColumnType("uniqueidentifier");
+
+                    b.Property<string>("InstallId")
+                        .IsRequired()
+                        .HasMaxLength(255)
+                        .HasColumnType("nvarchar(255)");
+
+                    b.Property<double?>("Latitude")
+                        .HasColumnType("float");
+
+                    b.Property<long>("LogId")
+                        .HasColumnType("bigint");
+
+                    b.Property<double?>("Longitude")
+                        .HasColumnType("float");
+
+                    b.Property<string>("Manufacturer")
+                        .IsRequired()
+                        .HasMaxLength(255)
+                        .HasColumnType("nvarchar(255)");
+
+                    b.Property<string>("Model")
+                        .IsRequired()
+                        .HasMaxLength(255)
+                        .HasColumnType("nvarchar(255)");
+
+                    b.Property<string>("Os")
+                        .IsRequired()
+                        .HasMaxLength(255)
+                        .HasColumnType("nvarchar(255)");
+
+                    b.Property<string>("Person")
+                        .IsRequired()
+                        .HasMaxLength(255)
+                        .HasColumnType("nvarchar(255)");
+
+                    b.Property<DateTime?>("PhoneTime")
+                        .HasColumnType("datetime2");
+
+                    b.Property<DateTime>("ReceivedAt")
+                        .HasColumnType("datetime2");
+
+                    b.Property<byte>("Role")
+                        .HasColumnType("tinyint");
+
+                    b.Property<int>("Session")
+                        .HasColumnType("int");
+
+                    b.HasKey("Id");
+
+                    b.HasIndex("DeviceId", "LogId", "Session")
+                        .IsUnique();
+
+                    b.ToTable("TowerPhones");
+                });
+
+            modelBuilder.Entity("RiverSentry.Domain.Entities.TowerReport", b =>
+                {
+                    b.Property<Guid>("Id")
+                        .ValueGeneratedOnAdd()
+                        .HasColumnType("uniqueidentifier");
+
+                    b.Property<double?>("BatteryVolts")
+                        .HasColumnType("float");
+
+                    b.Property<long>("ConfigMask")
+                        .HasColumnType("bigint");
+
+                    b.Property<double?>("DcVolts")
+                        .HasColumnType("float");
+
+                    b.Property<Guid>("DeviceId")
+                        .HasColumnType("uniqueidentifier");
+
+                    b.Property<long>("FaultMask")
+                        .HasColumnType("bigint");
+
+                    b.Property<long>("FirmwareMask")
+                        .HasColumnType("bigint");
+
+                    b.Property<long>("FirmwareVersion")
+                        .HasColumnType("bigint");
+
+                    b.Property<int?>("FullTestAgeMinutes")
+                        .HasColumnType("int");
+
+                    b.Property<Guid>("GatewayDeviceId")
+                        .HasColumnType("uniqueidentifier");
+
+                    b.Property<byte>("HealthFormat")
+                        .HasColumnType("tinyint");
+
+                    b.Property<byte>("HealthOverall")
+                        .HasColumnType("tinyint");
+
+                    b.Property<long>("LogId")
+                        .HasColumnType("bigint");
+
+                    b.Property<DateTime>("MeasuredAt")
+                        .HasColumnType("datetime2");
+
+                    b.Property<long>("NewestSequence")
+                        .HasColumnType("bigint");
+
+                    b.Property<long>("PassMask")
+                        .HasColumnType("bigint");
+
+                    b.Property<DateTime>("ReceivedAt")
+                        .HasColumnType("datetime2");
+
+                    b.Property<byte>("State")
+                        .HasColumnType("tinyint");
+
+                    b.Property<long>("UnknownMask")
+                        .HasColumnType("bigint");
+
+                    b.Property<byte?>("WaterInputs")
+                        .HasColumnType("tinyint");
+
+                    b.HasKey("Id");
+
+                    b.HasIndex("DeviceId", "MeasuredAt");
+
+                    b.ToTable("TowerReports");
+                });
+
             modelBuilder.Entity("RiverSentry.Domain.Entities.AccessGrant", b =>
                 {
                     b.HasOne("RiverSentry.Domain.Entities.Area", "Area")
@@ -936,6 +1332,25 @@ namespace RiverSentry.Infrastructure.Migrations
                     b.Navigation("Device");
                 });
 
+            modelBuilder.Entity("RiverSentry.Domain.Entities.IncidentTower", b =>
+                {
+                    b.HasOne("RiverSentry.Domain.Entities.Device", "Device")
+                        .WithMany()
+                        .HasForeignKey("DeviceId")
+                        .OnDelete(DeleteBehavior.Cascade)
+                        .IsRequired();
+
+                    b.HasOne("RiverSentry.Domain.Entities.Incident", "Incident")
+                        .WithMany("Towers")
+                        .HasForeignKey("IncidentId")
+                        .OnDelete(DeleteBehavior.Cascade)
+                        .IsRequired();
+
+                    b.Navigation("Device");
+
+                    b.Navigation("Incident");
+                });
+
             modelBuilder.Entity("RiverSentry.Domain.Entities.MaintenanceRecord", b =>
                 {
                     b.HasOne("RiverSentry.Domain.Entities.Device", "Device")
@@ -966,6 +1381,61 @@ namespace RiverSentry.Infrastructure.Migrations
                     b.Navigation("User");
                 });
 
+            modelBuilder.Entity("RiverSentry.Domain.Entities.TowerEvent", b =>
+                {
+                    b.HasOne("RiverSentry.Domain.Entities.Device", "Device")
+                        .WithMany()
+                        .HasForeignKey("DeviceId")
+                        .OnDelete(DeleteBehavior.Cascade)
+                        .IsRequired();
+
+                    b.Navigation("Device");
+                });
+
+            modelBuilder.Entity("RiverSentry.Domain.Entities.TowerKey", b =>
+                {
+                    b.HasOne("RiverSentry.Domain.Entities.Device", "Device")
+                        .WithMany()
+                        .HasForeignKey("DeviceId")
+                        .OnDelete(DeleteBehavior.Cascade)
+                        .IsRequired();
+
+                    b.Navigation("Device");
+                });
+
+            modelBuilder.Entity("RiverSentry.Domain.Entities.TowerLog", b =>
+                {
+                    b.HasOne("RiverSentry.Domain.Entities.Device", "Device")
+                        .WithMany()
+                        .HasForeignKey("DeviceId")
+                        .OnDelete(DeleteBehavior.Cascade)
+                        .IsRequired();
+
+                    b.Navigation("Device");
+                });
+
+            modelBuilder.Entity("RiverSentry.Domain.Entities.TowerPhone", b =>
+                {
+                    b.HasOne("RiverSentry.Domain.Entities.Device", "Device")
+                        .WithMany()
+                        .HasForeignKey("DeviceId")
+                        .OnDelete(DeleteBehavior.Cascade)
+                        .IsRequired();
+
+                    b.Navigation("Device");
+                });
+
+            modelBuilder.Entity("RiverSentry.Domain.Entities.TowerReport", b =>
+                {
+                    b.HasOne("RiverSentry.Domain.Entities.Device", "Device")
+                        .WithMany()
+                        .HasForeignKey("DeviceId")
+                        .OnDelete(DeleteBehavior.Cascade)
+                        .IsRequired();
+
+                    b.Navigation("Device");
+                });
+
             modelBuilder.Entity("RiverSentry.Domain.Entities.AppUser", b =>
                 {
                     b.Navigation("DeviceRegistrations");
@@ -992,6 +1462,11 @@ namespace RiverSentry.Infrastructure.Migrations
             modelBuilder.Entity("RiverSentry.Domain.Entities.Family", b =>
                 {
                     b.Navigation("Devices");
+                });
+
+            modelBuilder.Entity("RiverSentry.Domain.Entities.Incident", b =>
+                {
+                    b.Navigation("Towers");
                 });
 
             modelBuilder.Entity("RiverSentry.Domain.Entities.ProductType", b =>

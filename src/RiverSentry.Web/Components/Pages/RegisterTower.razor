@@ -1,0 +1,70 @@
+@page "/towers/register"
+@inherits RsPage
+
+<PageTitle>Register a tower - River Sentry</PageTitle>
+
+<PageFrame Phase="Phase" Stale="Stale" LoadedAt="LoadedAt" OnRetry="ReloadAsync" BackPath="towers" BackText="Back to towers">
+    <h1>Register a tower</h1>
+    <form class="card stack" @onsubmit="SaveAsync">
+        <label class="field"><span>Name</span><input @bind="_request.Name" maxlength="200" required /></label>
+        <label class="field"><span>MAC address (12 characters, no colons)</span><input @bind="_request.MacAddress" maxlength="12" minlength="12" pattern="[0-9A-Fa-f]{12}" required /></label>
+        <label class="field">
+            <span>Device type</span>
+            <select @bind="_request.TypeCode" required>
+                <option value="">Choose a type</option>
+                @foreach (var type in _types)
+                {
+                    <option value="@type.Code">@type.Code · @type.Name</option>
+                }
+            </select>
+        </label>
+        <label class="field">
+            <span>Family (towers upload for each other only within one)</span>
+            <select @bind="_family">
+                <option value="">None</option>
+                @foreach (var family in _families)
+                {
+                    <option value="@family.Id">@family.Name</option>
+                }
+            </select>
+        </label>
+        <label class="field"><span>Latitude</span><input type="number" step="any" min="-90" max="90" @bind="_request.Latitude" required /></label>
+        <label class="field"><span>Longitude</span><input type="number" step="any" min="-180" max="180" @bind="_request.Longitude" required /></label>
+        <label class="check"><input type="checkbox" @bind="_request.IsPublic" disabled="@_request.IsSimulated" /><span>Show this tower and its location to the public</span></label>
+        <label class="check"><input type="checkbox" checked="@_request.IsSimulated" @onchange="SetSimulated" /><span>Simulated (test data, always private, can be deleted)</span></label>
+        <ActionNote Error="@ActionError" Done="@ActionDone" />
+        <div class="actions"><button type="submit" class="btn primary" disabled="@Saving">@(Saving ? "Saving…" : "Register")</button></div>
+    </form>
+</PageFrame>
+
+@code {
+    [Inject] private PublicData Public { get; set; } = default!;
+
+    private readonly RegisterTowerRequest _request = new();
+    private IReadOnlyList<FamilyDetailDto> _families = [];
+    private IReadOnlyList<DeviceTypeDto> _types = [];
+    private string _family = "";
+
+    protected override string Title => "Register a tower";
+    protected override bool RequiresSignIn => true;
+
+    protected override async Task LoadAsync()
+    {
+        if ((await Session.MeAsync())?.IsPlatformAdmin != true) throw Refused();
+        _families = await Api.GetAsync<List<FamilyDetailDto>>("api/v1/families");
+        _types = await Public.DeviceTypesAsync();
+    }
+
+    private void SetSimulated(ChangeEventArgs e)
+    {
+        _request.IsSimulated = e.Value is true;
+        if (_request.IsSimulated) _request.IsPublic = false;
+    }
+
+    private Task SaveAsync()
+    {
+        _request.FamilyId = Guid.TryParse(_family, out var family) ? family : null;
+        return ActAsync(() => Api.SendAsync(HttpMethod.Post, "api/v1/towers", _request),
+            "Registered. Open the tower from the list to issue its upload key.");
+    }
+}

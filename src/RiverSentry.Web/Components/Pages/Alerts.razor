@@ -3,15 +3,16 @@
 @inherits RsPage
 @inject TowerData Data
 @inject IRiverSentryApiClient Open
+@inject PublicData Public
 
 <PageTitle>River Sentry - Alerts</PageTitle>
 
 @* This is the store app's Alerts tab: the test sounds stay usable whatever else fails. *@
 <h1>Alarms</h1>
 
-<AlarmBanners Towers="_towers" Active="_active" />
+<AlarmBanners Towers="_towers" Active="_active" Incidents="_incidents" />
 
-@* Never "no alerts": the cloud receives no reports from towers yet, so it cannot know that. *@
+@* Never "no alerts": the cloud knows only what towers have managed to upload. *@
 <div class="alert warn alerts-page-banner" role="@(Phase == LoadPhase.Failed || Stale ? "alert" : "status")">
     <Icon Name="fault" />
     <div class="body">
@@ -24,14 +25,26 @@
             <text>Could not check for alarms. This does not mean there are none. Towers still warn on their own.</text>
             <br /><button type="button" class="btn" @onclick="ReloadAsync">Try again</button>
         }
-        else
+        else if (_reporting == 0)
         {
             <text>Live alarm status is not available here yet. Towers still warn on their own.</text>
+        }
+        else
+        {
+            <text>@Coverage Towers still warn on their own.</text>
         }
     </div>
 </div>
 
 <AlarmSoundPlayer />
+
+@if (_incidents.Count > 0)
+{
+    <section class="card">
+        <h2>Alarms reported by towers</h2>
+        <IncidentList Incidents="_incidents" />
+    </section>
+}
 
 @if (_recent.Count > 0)
 {
@@ -60,6 +73,22 @@
 
     protected override string Title => "Alarms";
     protected override TimeSpan? RefreshEvery => TimeSpan.FromSeconds(30);
+    protected override bool Live => true;
+
+    private IReadOnlyList<IncidentDto> _incidents = [];
+    private int _reporting;
+    private int _heard;
+
+    private string Coverage
+    {
+        get
+        {
+            var active = _incidents.Count(i => i.Active && !i.Drill);
+            var alarms = active == 0 ? "No active alarm has been reported." : active == 1 ? "1 alarm is active." : $"{active} alarms are active.";
+            var heard = $" {_heard} of {_towers.Count} towers reported in the last 30 minutes.";
+            return alarms + heard + (_heard < _towers.Count ? " The state of the others is not known." : "");
+        }
+    }
 
     protected override async Task LoadAsync()
     {
@@ -69,11 +98,15 @@
         _recent = await Open.GetRecentAlertsAsync(50);
         try
         {
-            _towers = (await Data.LoadAsync()).All;
+            var set = await Data.LoadAsync();
+            (_towers, _incidents, _reporting) = (set.All, set.Incidents, set.Reporting.Count);
         }
         catch (ApiProblem)
         {
-            _towers = (await Open.GetDevicesAsync()).Select(TowerView.From).ToList();
+            var open = await Public.LiveAsync();
+            (_towers, _incidents) = ((await Open.GetDevicesAsync()).Select(TowerView.From).ToList(), open.Incidents);
+            _reporting = TowerSet.Uploaders(open).Count;
         }
+        _heard = _towers.Count(t => TowerStatus.IsFresh(t.LastReportAt));
     }
 }

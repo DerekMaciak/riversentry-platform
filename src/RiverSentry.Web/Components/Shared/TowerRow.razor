@@ -19,7 +19,7 @@ else
 
     private RenderFragment Body => __builder =>
     {
-        var cause = TowerStatus.Cause(Tower.State);
+        var cause = Tower.Cause;
         <span class="grow">
             <b class="device-name">@Tower.Name</b>
             @if (ShowFamily && Tower.FamilyName is not null)
@@ -34,10 +34,18 @@ else
             {
                 <span class="small">@cause</span>
             }
-            <span class="small muted device-state-word">@TowerStatus.Word(Tower.State) · @TowerStatus.Age(Tower.LastReportAt)</span>
+            <span class="small muted device-state-word">@Tower.Word · @TowerStatus.Age(Tower.LastReportAt)</span>
         </span>
         <span class="row-end">
-            <StateBadge State="Tower.State" />
+            <span class="badge state-badge @Tower.Css"><Icon Name="@Tower.IconName" /><span>@Tower.Word</span></span>
+            @if (Tower.Fault)
+            {
+                <span class="badge fault"><Icon Name="fault" /><span>Fault</span></span>
+            }
+            @if (Tower.Simulated)
+            {
+                <span class="badge plain">SIMULATED</span>
+            }
         </span>
     };
 }

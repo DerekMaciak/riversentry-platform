@@ -103,6 +103,8 @@ needs the owner. Do not touch production or the store app without the owner.
   notes" in the plan. Still missing for sign-in: Google, Apple, multi-factor.
 - Phase 3 (the website, with sign-in and the management screens) is on `dev`; see "Phase 3 notes" in the
   plan. A real Entra sign-in and the pages inside the store app on a phone have not been tried.
+- Phase 4 (tower uploads, incidents, health, live screens) is on `dev`; see "Phase 4 notes" in the plan.
+  No tower firmware uploads yet: [tower-ingest-api.md](tower-ingest-api.md) is what it has to implement.
 - Plan phase status is in [implementation-plan.md](implementation-plan.md). Phases are run one at a
   time by agents; check `git log` on `dev` to see what landed before starting one.
 

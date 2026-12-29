@@ -12,6 +12,7 @@ public static class RateLimits
 {
     public const string PerUserSetting = "RateLimits:SignedInPerMinute";
     public const string AnonymousSetting = "RateLimits:AnonymousPerMinute";
+    public const string IngestSetting = "RateLimits:TowerUploadsPerMinute";
 
     public static void AddRiverSentryRateLimits(this IServiceCollection services) =>
         services.AddRateLimiter(options =>
@@ -32,10 +33,20 @@ public static class RateLimits
         var request = context.Request;
         var write = !(HttpMethods.IsGet(request.Method) || HttpMethods.IsHead(request.Method)
             || HttpMethods.IsOptions(request.Method));
-        if (request.Path.StartsWithSegments("/hubs") || (!write && !request.Path.StartsWithSegments("/api/v1")))
+        // Public alarms are flood information, like the older reads; the answer is cached instead.
+        if (request.Path.StartsWithSegments("/api/v1/public/live") || request.Path.StartsWithSegments("/hubs") || (!write && !request.Path.StartsWithSegments("/api/v1")))
             return RateLimitPartition.GetNoLimiter("unlimited");
 
         var configuration = context.RequestServices.GetRequiredService<IConfiguration>();
+        // Towers have their own allowance: a whole family may sit behind one address.
+        if (request.Path.StartsWithSegments("/api/v1/ingest"))
+            return RateLimitPartition.GetFixedWindowLimiter("tower:" + context.Connection.RemoteIpAddress,
+                _ => new FixedWindowRateLimiterOptions
+                {
+                    PermitLimit = configuration.GetValue(IngestSetting, 600),
+                    Window = TimeSpan.FromMinutes(1),
+                    QueueLimit = 0
+                });
         var user = SignedInUserMiddleware.UserIdOf(context);
         var limit = user is null
             ? configuration.GetValue(AnonymousSetting, 60)

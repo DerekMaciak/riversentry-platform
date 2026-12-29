@@ -134,6 +134,16 @@ public class Device
 
     #endregion
 
+    #region Ingest
+
+    /// <summary>A made-up tower for testing: always private, labelled, and the only kind that can be deleted.</summary>
+    public bool IsSimulated { get; set; }
+
+    /// <summary>When data last arrived for this tower through /api/v1/ingest; null if it never has.</summary>
+    public DateTime? LastIngestAt { get; set; }
+
+    #endregion
+
     #region Visibility & seeding
 
     /// <summary>

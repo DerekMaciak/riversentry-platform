@@ -23,6 +23,7 @@
 
   <ItemGroup>
     <ProjectReference Include="..\..\src\RiverSentry.Web\RiverSentry.Web.csproj" />
+    <ProjectReference Include="..\..\tools\TowerSimulator\TowerSimulator.csproj" />
     <ProjectReference Include="..\..\src\RiverSentry.Infrastructure\RiverSentry.Infrastructure.csproj" />
     <!-- Built so it can be started as its own process; not referenced, to keep its Program class out. -->
     <ProjectReference Include="..\..\src\RiverSentry.Api\RiverSentry.Api.csproj" ReferenceOutputAssembly="false" Private="false" />

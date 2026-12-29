@@ -41,6 +41,8 @@ builder.Services.AddHttpClient(PlatformApi.ClientName, client =>
 });
 
 builder.Services.AddMemoryCache();
+builder.Services.AddSingleton<LiveUpdates>();
+builder.Services.AddHostedService(s => s.GetRequiredService<LiveUpdates>());
 builder.Services.AddSingleton<PublicData>();
 builder.Services.AddScoped<PlatformApi>();
 builder.Services.AddScoped<Session>();

@@ -16,7 +16,7 @@
                 <Icon Name="@TowerStatus.IconName(tower.State)" />
                 <div class="body">
                     <strong class="head">@(tower.State == DeviceState.AlarmDrill ? "DRILL: not a real alarm" : tower.State == DeviceState.AlarmSilent ? "SILENT ALARM" : "FLOOD ALARM")</strong>
-                    @TowerStatus.Cause(tower.State)
+                    @tower.Cause
                     @if (!TowerStatus.IsFresh(ReportedAt))
                     {
                         <span class="when">Last heard @TowerStatus.Age(ReportedAt). Current state not known.</span>
@@ -31,8 +31,20 @@
                 <div class="stack">
                     <h1>@tower.Name</h1>
                     <div>
-                        <span class="badge status-badge @TowerStatus.CssClass(tower.State)"><Icon Name="@TowerStatus.IconName(tower.State)" /><span>@TowerStatus.Word(tower.State)</span></span>
+                        <span class="badge status-badge @tower.Css"><Icon Name="@tower.IconName" /><span>@tower.Word</span></span>
+                        @if (tower.Fault)
+                        {
+                            <span class="badge fault"><Icon Name="fault" /><span>Fault</span></span>
+                        }
+                        @if (tower.Simulated)
+                        {
+                            <span class="badge plain">SIMULATED: test data, not a real tower</span>
+                        }
                     </div>
+                    @if (tower.Disarmed && !tower.IsAlarm)
+                    {
+                        <p class="status-note">Disarmed: it is not watching for water.</p>
+                    }
                     @if (!TowerStatus.IsFresh(ReportedAt))
                     {
                         <p class="status-note">
@@ -72,6 +84,11 @@
                     <div><dt>Type</dt><dd class="detail-value">@(_type?.Name ?? _typeName ?? "Not recorded")</dd></div>
                     <div><dt>Family</dt><dd class="detail-value">@(tower.FamilyName ?? "None")</dd></div>
                     <div><dt>Last report</dt><dd class="detail-value">@(ReportedAt is { } at ? $"{Clock.When(at)} ({TowerStatus.Age(at)})" : "Never reported")</dd></div>
+                    @if (_live?.Cloud is { } cloud)
+                    {
+                        <div><dt>Saved in the cloud</dt><dd>@($"{cloud.SavedUpTo} of {cloud.Newest} log entries")@(cloud.Lost > 0 ? $" · {cloud.Lost} lost before upload" : "")</dd></div>
+                        <div><dt>Last upload</dt><dd>@Clock.When(cloud.ReceivedAt)@(cloud.CarriedBy is null ? "" : $", through {cloud.CarriedBy}")</dd></div>
+                    }
                     <div><dt>Communication check</dt><dd class="detail-value">@(_open?.LastCommunicationCheckAt is { } check ? Clock.When(check) : "Not recorded")</dd></div>
                 </dl>
             </section>
@@ -79,17 +96,19 @@
             <section class="card section" id="health">
                 <h2 class="section-title">Sensors</h2>
                 <dl class="kv">
-                    @foreach (var (label, wet) in new[] { ("Water Witch 1", _status?.WaterWitch1), ("Water Witch 2", _status?.WaterWitch2) })
+                    @foreach (var (label, wet, sensor) in new[] {
+                        ("Water Witch 1", _live?.Health is { } h1 ? h1.Water1 : _status?.WaterWitch1, "waterSensor1"),
+                        ("Water Witch 2", _live?.Health is { } h2 ? h2.Water2 : _status?.WaterWitch2, "waterSensor2") })
                     {
-                        var value = Sensor(wet);
+                        var value = Sensor(wet, sensor);
                         <div><dt>@label</dt><dd class="detail-value @value.Css">@value.Text</dd></div>
                     }
                 </dl>
                 <p class="small muted reading-time">@Reading</p>
                 <h2 class="section-title">Power</h2>
                 <dl class="kv">
-                    <div><dt>Main voltage</dt><dd class="detail-value">@Volts(_status?.MainVolts, _capabilities?.Charger, "F1")</dd></div>
-                    <div><dt>Battery</dt><dd class="detail-value">@Volts(_status?.BatteryVolts, _capabilities?.Battery, "F2")</dd></div>
+                    <div><dt>Main voltage</dt><dd class="detail-value">@Volts(_live?.Health is { } dc ? dc.DcVolts : _status?.MainVolts, _capabilities?.Charger, "F1")</dd></div>
+                    <div><dt>Battery</dt><dd class="detail-value">@Volts(_live?.Health is { } battery ? battery.BatteryVolts : _status?.BatteryVolts, _capabilities?.Battery, "F2")</dd></div>
                 </dl>
                 <p class="small muted reading-time">@Reading</p>
                 @if (_mine is not null)
@@ -101,9 +120,55 @@
                         <div><dt>Wi-Fi</dt><dd>@(_capabilities?.Wifi == false ? "Not fitted" : Fresh ? (_status!.WifiConnected ? "Connected" : "Not connected") : "Unknown")</dd></div>
                         <div><dt>Cellular</dt><dd class="disabled-value">@Unchecked(_capabilities?.Cellular)</dd></div>
                     </dl>
-                    <p class="small muted">Self-test results are not sent to the platform yet.</p>
+                    @if (_live?.Health is null)
+                    {
+                        <p class="small muted">No self-test report has reached River Sentry from this tower.</p>
+                    }
                 }
             </section>
+
+            @if (_live?.Health is { } health)
+            {
+                <section class="card">
+                    <TowerHealthList Health="health" Capabilities="_capabilities" />
+                </section>
+            }
+
+            @if (_incidents.Count > 0)
+            {
+                <section class="card">
+                    <h2>Alarm details</h2>
+                    <IncidentList Incidents="_incidents" />
+                </section>
+            }
+
+            @if (_live is { Events.Count: > 0 })
+            {
+                <section class="card">
+                    <h2>Tower log</h2>
+                    <ul class="rows">
+                        @foreach (var entry in _live.Events.Take(20))
+                        {
+                            <li class="row">
+                                <span class="grow">
+                                    <b>@entry.What</b>
+                                    @if (entry.Detail is not null)
+                                    {
+                                        <span class="small">@entry.Detail</span>
+                                    }
+                                    <span class="small muted">@(entry.OccurredAt is { } when_ ? Clock.When(when_) : "Time not known to the tower") · received @Clock.When(entry.ReceivedAt)</span>
+                                </span>
+                                <span class="small muted">#@entry.Sequence</span>
+                            </li>
+                        }
+                    </ul>
+                </section>
+            }
+
+            @if (_platform && !Shell.IsShell)
+            {
+                <TowerKeyPanel TowerId="DeviceId" Simulated="tower.Simulated" />
+            }
 
             <section class="card section" id="events">
                 <h2>Alarms at this tower</h2>
@@ -232,11 +297,17 @@
     protected override string Title => _name ?? "Tower";
     protected override string Key => DeviceId.ToString();
     protected override TimeSpan? RefreshEvery => TimeSpan.FromSeconds(30);
+    protected override bool Live => true;
+
+    private TowerLiveDto? _live;
+    private IReadOnlyList<IncidentDto> _incidents = [];
+    private bool _platform;
 
     private bool CanEdit => _mine?.Role >= AccessRole.Administrator;
     private DateTime? ReportedAt => _tower?.LastReportAt ?? _status?.ReceivedAt;
-    private bool Fresh => _status is not null && TowerStatus.IsFresh(_status.ReceivedAt);
-    private string Reading => _status is not null ? $"Measured {TowerStatus.Age(_status.ReceivedAt)}"
+    private bool Fresh => _live?.Health is { } h ? h.Fresh : _status is not null && TowerStatus.IsFresh(_status.ReceivedAt);
+    private string Reading => _live?.Health is { } h ? $"Measured {TowerStatus.Age(h.MeasuredAt)}"
+        : _status is not null ? $"Measured {TowerStatus.Age(_status.ReceivedAt)}"
         : ReportedAt is null ? "No report received" : "No readings stored";
     private double? Altitude => _open?.Elevation ?? _open?.Altitude * 3.280839895;
     private double? Differential => _open?.HeightAboveWater ?? _open?.Elevation - _open?.WaterElevation;
@@ -277,6 +348,14 @@
         var type = (await Public.DeviceTypesAsync()).FirstOrDefault(t => t.Code == tower.TypeCode);
         var events = (await Open.GetRecentAlertsAsync(200)).Where(a => a.DeviceId == DeviceId).ToList();
 
+        var openLive = await Public.LiveAsync();
+        var live = mine is null ? null : await Api.GetOrNothingAsync<TowerLiveDto>($"api/v1/towers/{DeviceId}/live");
+        _incidents = live?.Incidents ?? openLive.Incidents.Where(i => i.Towers.Any(t => t.TowerId == DeviceId)).ToList();
+        tower = tower.With(live?.Flags ?? openLive.Towers.FirstOrDefault(f => f.TowerId == DeviceId));
+        tower = TowerSet.WithCauses([tower], _incidents)[0];
+        _live = live;
+        _platform = (await Session.MeAsync())?.IsPlatformAdmin == true;
+
         (_tower, _mine, _open, _status, _type, _events) = (tower, mine, detail?.Device, status, type, events);
         _capabilities = mine?.Capabilities ?? type?.Capabilities;
         _typeName = mine?.TypeName ?? detail?.Device.ProductTypeName;
@@ -297,9 +376,12 @@
     }
 
     // A wet sensor is always shown. "Clear" needs a recent report, and is only marked good for a fitted sensor.
-    private (string Text, string Css) Sensor(bool? wet) =>
+    private (string Text, string Css) Sensor(bool? wet, string check) =>
         _capabilities?.WaterSensor == false ? ("Not fitted", "disabled-value")
         : wet == true ? ("Triggered", "alarm")
+        : _live?.Health?.Checks.Any(c => c.Name == check && c.Status == "fault") == true
+            || _live is null && _tower?.SensorFault == true ? ("Fault reported", "fault")
+        : _live?.Health is not null && wet is null ? (Fresh ? "Not measured" : "Unknown", "disabled-value")
         : Fresh ? ("Clear", _capabilities?.WaterSensor == true ? "ok" : "")
         : ("Unknown", "disabled-value");
 

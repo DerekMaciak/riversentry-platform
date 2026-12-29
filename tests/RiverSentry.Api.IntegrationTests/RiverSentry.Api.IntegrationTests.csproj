@@ -22,6 +22,7 @@
 
   <ItemGroup>
     <ProjectReference Include="..\..\src\RiverSentry.Api\RiverSentry.Api.csproj" />
+    <ProjectReference Include="..\..\tools\TowerSimulator\TowerSimulator.csproj" />
   </ItemGroup>
 
 </Project>

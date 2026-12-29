@@ -40,6 +40,7 @@ public static class DependencyInjection
         services.AddScoped<MaintenanceService>();
         services.AddScoped<FamilyService>();
         services.AddScoped<PermissionService>();
+        services.AddScoped<Ingest.TowerIngestService>();
 
         // Notification (stub — replace with Azure Notification Hubs in Phase 3)
         services.AddScoped<INotificationDispatcher, StubNotificationDispatcher>();

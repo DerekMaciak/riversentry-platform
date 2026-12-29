@@ -36,6 +36,12 @@ public sealed class PlatformApi(
         return (await response.Content.ReadFromJsonAsync<T>())!;
     }
 
+    public async Task<T> PostForAsync<T>(string path)
+    {
+        using var response = await SendRawAsync(HttpMethod.Post, path, null);
+        return (await response.Content.ReadFromJsonAsync<T>())!;
+    }
+
     public async Task SendAsync(HttpMethod method, string path, object? body = null)
     {
         using var response = await SendRawAsync(method, path, body);

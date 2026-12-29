@@ -6,7 +6,12 @@
 <PageTitle>Towers - River Sentry</PageTitle>
 
 <PageFrame Phase="Phase" Stale="Stale" LoadedAt="LoadedAt" OnRetry="ReloadAsync" LoadingTitle="Loading tower status…">
-    <div class="pagehead"><h1>Towers</h1><span class="badge plain">@_towers.All.Count</span></div>
+    <div class="pagehead"><h1>Towers</h1><span class="badge plain">@_towers.All.Count</span>
+        @if (_platform && !Shell.IsShell)
+        {
+            <a class="btn" href="@Shell.Href("towers/register")">Register a tower</a>
+        }
+    </div>
 
     <div class="filters">
         <label class="field">
@@ -73,21 +78,25 @@
     [SupplyParameterFromQuery] public string? State { get; set; }
 
     private static readonly (string Key, string Word)[] States =
-        [("", "All"), ("alarm", "Alarm"), ("drill", "Drill"), ("armed", "Armed"), ("offline", "Offline"), ("unknown", "Unknown")];
+        [("", "All"), ("alarm", "Alarm"), ("drill", "Drill"), ("armed", "Armed"), ("offline", "Offline"), ("disarmed", "Disarmed"), ("unknown", "Unknown"), ("fault", "Fault")];
 
     private TowerSet _towers = new([], []);
     private IReadOnlyList<AreaDto> _areas = [];
     private string? _search;
+    private bool _platform;
     private string _scope = "";
     private string _area = "";
 
     protected override string Title => "Towers";
     protected override TimeSpan? RefreshEvery => TimeSpan.FromSeconds(30);
+    protected override bool Live => true;
 
     protected override async Task LoadAsync()
     {
         _towers = await Data.LoadAsync();
-        _areas = Session.SeesAreas(await Session.MeAsync()) ? await Api.GetAsync<List<AreaDto>>("api/v1/areas") : [];
+        var me = await Session.MeAsync();
+        _platform = me?.IsPlatformAdmin == true;
+        _areas = Session.SeesAreas(me) ? await Api.GetAsync<List<AreaDto>>("api/v1/areas") : [];
     }
 
     private IReadOnlyList<TowerView> Scoped
@@ -111,7 +120,7 @@
     }
 
     private static bool Matches(TowerView tower, string key) =>
-        key.Length == 0 || TowerStatus.CssClass(tower.State).Split(' ')[0] == key;
+        key.Length == 0 || (key == "fault" ? tower.Fault : tower.Css.Split(' ')[0] == key);
 
     private List<TowerView> Shown => Scoped.Where(t => Matches(t, State ?? "")).ToList();
 
@@ -126,10 +135,14 @@
         var text = towers.Count == 1 ? "1 tower" : $"{towers.Count} towers";
         var alarm = towers.Count(t => t.Urgency == 0);
         var offline = towers.Count(t => t.State == DeviceState.Offline);
-        var unknown = towers.Count(t => t.State == DeviceState.Unknown);
+        var unknown = towers.Count(t => t.State == DeviceState.Unknown && !t.Disarmed);
+        var disarmed = towers.Count(t => t.Disarmed && !t.IsAlarm);
+        var faults = towers.Count(t => t.Fault);
         if (alarm > 0) text += $" · {alarm} in alarm";
         if (offline > 0) text += $" · {offline} offline";
+        if (disarmed > 0) text += $" · {disarmed} disarmed";
         if (unknown > 0) text += $" · {unknown} unknown";
+        if (faults > 0) text += $" · {faults} with a fault";
         return text;
     }
 

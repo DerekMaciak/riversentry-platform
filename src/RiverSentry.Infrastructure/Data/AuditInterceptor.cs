@@ -31,7 +31,9 @@ internal sealed class AuditInterceptor : SaveChangesInterceptor
         $"{nameof(Device)}.{nameof(Device.LastCommunicationCheckAt)}",
         $"{nameof(Device)}.{nameof(Device.WifiRssi)}",
         $"{nameof(Device)}.{nameof(Device.UpdatedAt)}",
-        $"{nameof(AppUser)}.{nameof(AppUser.LastLoginAt)}"
+        $"{nameof(AppUser)}.{nameof(AppUser.LastLoginAt)}",
+        $"{nameof(Device)}.{nameof(Device.LastIngestAt)}",
+        $"{nameof(TowerKey)}.{nameof(TowerKey.LastUsedAt)}"
     ];
 
     /// <summary>Secrets are never written; nor is account data, which must be erasable.</summary>
@@ -110,7 +112,9 @@ internal sealed class AuditInterceptor : SaveChangesInterceptor
         if (entries.Any(e => e.Entity is AuditEntry && e.State != EntityState.Added))
             throw new InvalidOperationException("The audit log is append-only.");
 
-        return entries.Where(e => e.Entity is not (AuditEntry or SeedBaseline or DeviceStatus)).ToList();
+        // What towers measured and recorded is kept in its own tables, which are the history.
+        return entries.Where(e => e.Entity is not (AuditEntry or SeedBaseline or DeviceStatus or TowerEvent
+            or TowerLog or TowerReport or Incident or IncidentTower or TowerPhone)).ToList();
     }
 
     private static void Record(RiverSentryDbContext db, Dictionary<EntityEntry, PropertyValues?> changes)

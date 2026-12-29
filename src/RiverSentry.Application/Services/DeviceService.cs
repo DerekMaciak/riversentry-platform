@@ -1,6 +1,8 @@
 using RiverSentry.Application.Interfaces;
 using RiverSentry.Contracts.DTOs;
+using RiverSentry.Domain;
 using RiverSentry.Domain.Entities;
+using RiverSentry.Domain.Enums;
 
 namespace RiverSentry.Application.Services;
 
@@ -53,8 +55,8 @@ public class DeviceService
             Name = d.Name,
             Latitude = d.Latitude,
             Longitude = d.Longitude,
-            State = d.State,
-            IsOnline = d.IsOnline,
+            State = StateOf(d),
+            IsOnline = d.IsOnline && (d.LastIngestAt is null || ReportedState.IsFresh(d.LastStatusAt)),
             LastStatusAt = d.LastStatusAt,
             FamilyName = d.Family?.Name,
             ProductTypeCode = d.ProductType?.Code
@@ -88,6 +90,11 @@ public class DeviceService
         };
     }
 
+    // A tower that uploads goes Unknown when it falls silent. One that never has is sent as stored, as the store
+    // app has always had it (docs/implementation-plan.md, phase 2 notes).
+    private static DeviceState StateOf(Device d) =>
+        d.LastIngestAt is null ? d.State : ReportedState.Shown(d.State, d.LastStatusAt);
+
     private static DeviceDto MapToDto(Device d) => new()
     {
         Id = d.Id,
@@ -104,8 +111,8 @@ public class DeviceService
         LocationDescription = d.LocationDescription,
         // Notes are for signed-in users with access; this service only serves anonymous routes.
         Notes = null,
-        State = d.State,
-        IsOnline = d.IsOnline,
+        State = StateOf(d),
+        IsOnline = d.IsOnline && (d.LastIngestAt is null || ReportedState.IsFresh(d.LastStatusAt)),
         LastStatusAt = d.LastStatusAt,
         LastCommunicationCheckAt = d.LastCommunicationCheckAt,
         InstalledDate = d.InstalledAt,

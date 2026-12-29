@@ -1,0 +1,63 @@
+<div class="cardhead">
+    <h2>Self-test</h2>
+    <span class="badge @Css">@Word</span>
+</div>
+<p class="small muted">
+    Measured @TowerStatus.Age(Health.MeasuredAt)@(Health.CarriedBy is null ? "" : $", sent through {Health.CarriedBy}").
+    Full test: @(Health.FullTestAgeMinutes is { } minutes ? Ago(minutes) : "never run or not reported").
+    Firmware @(Health.FirmwareVersion ?? "not reported").
+</p>
+@if (!Health.Fresh)
+{
+    <p class="status-note">This report is old. Current health is not known; faults it named are still listed.</p>
+}
+@if (Shown.Count == 0)
+{
+    <p class="muted">This tower sends no self-test results.</p>
+}
+<ul class="rows">
+    @foreach (var check in Shown.Where(c => c.Status != "notMeasurable"))
+    {
+        <li class="row" @key="check.Name">
+            <span class="grow">@check.Label@(check.Cause is null ? "" : $" ({check.Cause})")</span>
+            <span class="badge @(check.Status == "fault" ? "fault" : check.Status == "ok" ? "ok" : "unknown")">@(check.Status == "fault" ? "Fault" : check.Status == "ok" ? "OK" : "Not checked")</span>
+        </li>
+    }
+</ul>
+@if (Shown.Any(c => c.Status == "notMeasurable"))
+{
+    <details>
+        <summary>Cannot be measured on this tower (@Shown.Count(c => c.Status == "notMeasurable"))</summary>
+        <p class="small muted">@string.Join(", ", Shown.Where(c => c.Status == "notMeasurable").Select(c => c.Label))</p>
+    </details>
+}
+
+@code {
+    [Parameter, EditorRequired] public TowerHealthDto Health { get; set; } = default!;
+    [Parameter] public CapabilitiesDto? Capabilities { get; set; }
+
+    private string Word => Health.Overall switch
+    {
+        "ok" => "OK", "fault" => "Fault", "warning" => "Warning", "incomplete" => "Incomplete", _ => "Unknown"
+    };
+
+    private string Css => Health.Overall switch { "ok" => "ok", "fault" or "warning" => "fault", _ => "unknown" };
+
+    // Faults first. A part the device type does not have is left out unless the tower says it is faulty.
+    private List<HealthCheckDto> Shown => Health.Checks
+        .Where(c => c.Status == "fault" || Fitted(c.Name) != false)
+        .OrderBy(c => c.Status switch { "fault" => 0, "unchecked" => 1, "ok" => 2, _ => 3 }).ToList();
+
+    private bool? Fitted(string check) => check switch
+    {
+        "waterSensor1" or "waterSensor2" => Capabilities?.WaterSensor,
+        "battery" => Capabilities?.Battery,
+        "dcInput" or "charging" => Capabilities?.Charger,
+        "redLamp" or "whiteLamp" => Capabilities?.Lights,
+        "speaker" => Capabilities?.Speaker,
+        _ => null
+    };
+
+    private static string Ago(int minutes) =>
+        minutes < 60 ? $"{minutes} min before the report" : minutes < 1440 ? $"{minutes / 60} h before the report" : $"{minutes / 1440} d before the report";
+}

@@ -22,7 +22,7 @@ in the firmware repo, `docs/alarm-event-mesh-design.md`.
 | 1 | **Database foundation.** Stop startup seeding overwriting edits. Audit records (who, what, old, new, when), temporal tables, areas, area-family links, access grants, device types with capabilities, private residential devices. | migration applies to an existing database; audit tests pass | done 2026-12-29: 189 tests pass locally, the dev workflow passed and the dev site answers. See notes below |
 | 2 | **Sign-in and permissions in the API.** Token validation from configuration (Entra). One authorization service. `/api/v1` for me, towers, areas, families, grants, device types, maintenance, audit. Refused attempts audited. First admin from configuration. Rate limits. Account deletion. | every role and scope combination tested; no anonymous write | done 2026-12-29, except signing in with a real Entra token (needs a person). See notes below |
 | 3 | **Website.** Sign-in and out, responsive layout, command center, tower health, areas, users and grants, device types, maintenance, audit log. All pages usable with `?shell=mobile`. | Playwright passes at all sizes, signed out and per role | done 2026-12-29, except a real Entra sign-in and the store app on a phone (need a person). See notes below |
-| 4 | **Tower ingest and events.** Per-tower keys, idempotent event and health upload with receipts, incidents and cause, "unknown" when stale, live updates. | duplicate, out-of-order and gap tests pass; a simulated chain shows on screen | not started |
+| 4 | **Tower ingest and events.** Per-tower keys, idempotent event and health upload with receipts, incidents and cause, "unknown" when stale, live updates. | duplicate, out-of-order and gap tests pass; a simulated chain shows on screen | done 2026-12-29 against a local API with simulated towers; no real tower uploads yet. See notes below |
 | 5 | **Licensed API.** Clients, hashed keys, scopes, limits, expiry, revoke, polling and signed webhooks with retry. Admin screens. | a client sees only what it was granted | not started |
 | 6 | **Platform mobile app.** Every website page reachable in the app; development build points at dev. Store build settings unchanged. | the Windows or Android target builds | not started |
 | 7 | **Firmware groundwork** (branch `claude/alarm-incidents`, not merged, not flashed). Host test for a cleared alarm going off again; event log module with host tests. | host tests run and their results are recorded | not started |
@@ -89,6 +89,30 @@ app on a real phone; iOS and Safari; a screen reader.
 
 Needs the owner: whether the public may see health readings; whether 30 minutes is the right limit for
 "unknown"; a store release if people are to sign in inside the app.
+
+## Phase 4 notes
+
+- Wire contract: [tower-ingest-api.md](tower-ingest-api.md). Codec in `RiverSentry.Contracts/Ingest`,
+  processing in `RiverSentry.Infrastructure/Ingest`, simulator in `tools/TowerSimulator`.
+- A gateway's key is trusted for its own tower and its family. Records are **not signed by the origin
+  tower** (the mesh design asks for that; it needs a per-tower secret or signature in firmware).
+- Ingest does not create the old `AlertEvent` rows, so the store app's alert routes and push are unchanged.
+  Website alarms from towers come from incidents (`/api/v1/live`, `/api/v1/public/live`).
+- On the old routes, a tower that has uploaded goes Unknown after 30 minutes of silence. Towers that never
+  uploaded are sent as stored, as before. A disarmed tower is Unknown there; the website says "Disarmed".
+- Simulated towers: app setting `Simulation__KeyHashes` on the dev API creates them (private); removing it
+  deletes them. Never set it in production.
+- `POST /api/v1/towers` registers a tower (River Sentry administrators); only simulated towers can be deleted.
+
+Not verified: any real tower upload (firmware has no event upload and needs a log id); load from a large
+family; the live connection across more than one API instance (it needs a SignalR backplane); the new
+screens signed in on DEV, on a real phone or in the store app.
+
+Not built: silence notification, push for tower alarms, retention limits for events and phone details.
+
+Needs the owner: whether origin signatures are required before towers in service upload; whether tower
+alarms should reach the store app's alert list and push; privacy policy wording for phone details
+(name, phone, install id, location) and how long to keep them.
 
 ## Testing sign-in before Entra is set up
 

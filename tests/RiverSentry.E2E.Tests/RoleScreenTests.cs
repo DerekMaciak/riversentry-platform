@@ -97,7 +97,7 @@ public class RoleScreenTests(SiteFixture site)
     }
 
     // Sideways overflow of the page, and controls under 44px high (the design asks for 48; inline text links are excluded).
-    private const string Measure = """
+    internal const string Measure = """
         () => {
             const wide = document.documentElement.scrollWidth - document.documentElement.clientWidth;
             const small = [];

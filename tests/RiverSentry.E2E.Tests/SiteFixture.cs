@@ -32,6 +32,7 @@ public sealed class SiteFixture : IAsyncLifetime
     private IBrowser? _browser;
 
     public string WebUrl => _web!.BaseUrl;
+    public string ApiUrl => _api!.BaseUrl;
     public string FamilyName { get; } = SeedData.GetFamilies()[0].Name;
 
     public async Task InitializeAsync()

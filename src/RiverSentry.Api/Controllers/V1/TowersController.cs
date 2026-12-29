@@ -77,6 +77,9 @@ public sealed class TowersController(RiverSentryDbContext db, PermissionService 
             && await RefuseAsync(PermissionService.Visibility(access, id), "Device", id) is { } hideRefused)
             return hideRefused;
 
+        if (tower.IsSimulated && (request.IsPublic == true || request.FamilyId is not null))
+            return Invalid("A simulated tower stays private and in its own family.");
+
         if (request.Name is not null)
         {
             if (Blank(request.Name) is not { } name) return Invalid("The name cannot be empty.");
@@ -117,6 +120,7 @@ public sealed class TowersController(RiverSentryDbContext db, PermissionService 
         return new TowerDto(d.Id, d.Name, d.FamilyId, d.Family?.Name, d.ProductType.Code, d.ProductType.Name,
             Capabilities(d.ProductType), d.Latitude, d.Longitude, d.LocationDescription, d.Notes,
             ReportedState.Shown(d.State, d.LastStatusAt), d.LastStatusAt, d.IsPubliclyVisible, role,
-            role >= AccessRole.Administrator ? new TowerOwnerDto(d.OwnerName, d.OwnerPhone, d.OwnerEmail) : null);
+            role >= AccessRole.Administrator ? new TowerOwnerDto(d.OwnerName, d.OwnerPhone, d.OwnerEmail) : null,
+            d.IsSimulated);
     }
 }

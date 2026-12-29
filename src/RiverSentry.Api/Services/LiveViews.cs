@@ -1,0 +1,298 @@
+using Microsoft.EntityFrameworkCore;
+using RiverSentry.Api.Security;
+using RiverSentry.Application.Interfaces;
+using RiverSentry.Contracts.DTOs.V1;
+using RiverSentry.Contracts.Ingest;
+using RiverSentry.Domain;
+using RiverSentry.Domain.Entities;
+using RiverSentry.Domain.Enums;
+using RiverSentry.Infrastructure.Data;
+using RiverSentry.Infrastructure.Ingest;
+
+namespace RiverSentry.Api.Services;
+
+/// <summary>
+/// Turns what towers uploaded into what may be said about it. <c>access</c> null is the public: public towers
+/// only, and nothing about phones, health or receipts.
+/// </summary>
+public sealed class LiveViews(RiverSentryDbContext db)
+{
+    private static readonly TimeSpan RecentlyEnded = TimeSpan.FromDays(7);
+
+    private sealed record Tower(
+        Guid Id, string Name, Guid? FamilyId, string? FamilyName, string Mac, bool Public, bool Simulated,
+        DateTime? LastIngestAt)
+    {
+        public uint? Node => TowerNodeId.FromMac(Mac);
+    }
+
+    private Task<List<Tower>> TowersAsync(CancellationToken ct) => db.Devices.AsNoTracking()
+        .Select(d => new Tower(d.Id, d.Name, d.FamilyId, d.Family != null ? d.Family.Name : null, d.MacAddress,
+            (d.PublicVisibility ?? d.ProductType.IsPublicByDefault) && !d.IsSimulated, d.IsSimulated, d.LastIngestAt))
+        .ToListAsync(ct);
+
+    private static bool Sees(EffectiveAccess? access, Tower t) =>
+        access is null ? t.Public : access.IsPlatformAdmin || access.Devices.ContainsKey(t.Id);
+
+    public async Task<LiveDto> LiveAsync(EffectiveAccess? access, CancellationToken ct)
+    {
+        var towers = await TowersAsync(ct);
+        var seen = towers.Where(t => Sees(access, t)).ToList();
+        var ids = seen.Select(t => t.Id).ToHashSet();
+
+        var since = DateTime.UtcNow - RecentlyEnded;
+        var incidents = await IncidentsAsync(
+            db.Incidents.Where(i => i.Towers.Any(t => t.IsActive) || i.UpdatedAt >= since), towers, ids, access, ct);
+
+        var reported = seen.Where(t => t.LastIngestAt != null).Select(t => t.Id).ToList();
+        var latest = await LatestReportsAsync(reported, ct);
+        var flags = seen.Where(t => t.LastIngestAt != null || t.Simulated)
+            .Select(t => Flags(t, latest.GetValueOrDefault(t.Id), access is not null))
+            .ToList();
+
+        return new LiveDto(DateTime.UtcNow, incidents, flags);
+    }
+
+    public async Task<TowerLiveDto?> TowerAsync(Guid id, EffectiveAccess access, CancellationToken ct)
+    {
+        var towers = await TowersAsync(ct);
+        var tower = towers.FirstOrDefault(t => t.Id == id);
+        if (tower is null) return null;
+        var names = towers.ToDictionary(t => t.Id, t => t.Name);
+        var report = (await LatestReportsAsync([id], ct)).GetValueOrDefault(id);
+        string? Name(Guid gateway) => gateway == id ? "its own connection"
+            : access.IsPlatformAdmin || access.Devices.ContainsKey(gateway) ? names.GetValueOrDefault(gateway) : "another tower";
+
+        TowerHealthDto? health = null;
+        if (report is not null)
+        {
+            var fresh = ReportedState.IsFresh(report.MeasuredAt);
+            health = new TowerHealthDto(
+                ReportedState.AsUtc(report.MeasuredAt), fresh, StateWord((TowerState)report.State), Overall(report),
+                Checks(report), report.BatteryVolts, report.DcVolts,
+                report.WaterInputs is { } w ? (w & 1) != 0 : null, report.WaterInputs is { } x ? (x & 2) != 0 : null,
+                report.FullTestAgeMinutes, FirmwareText(report.FirmwareVersion), Name(report.GatewayDeviceId));
+        }
+
+        var log = await db.TowerLogs.AsNoTracking().Where(l => l.DeviceId == id)
+            .OrderByDescending(l => l.UpdatedAt).FirstOrDefaultAsync(ct);
+        var cloud = log is null ? null : new TowerCloudDto(log.SavedUpTo, log.Newest, log.LostCount, log.ReusedCount,
+            ReportedState.AsUtc(log.UpdatedAt), Name(log.GatewayDeviceId));
+
+        var stored = log is null ? [] : await db.TowerEvents.AsNoTracking()
+            .Where(e => e.DeviceId == id && e.LogId == log.LogId)
+            .OrderByDescending(e => e.Sequence).Take(50)
+            .ToListAsync(ct);
+        var events = stored.Select(e => new TowerLogEntryDto(
+            e.Sequence, EventWord((TowerEventType)e.Type), EventDetail(e),
+            e.OccurredAt is { } at ? ReportedState.AsUtc(at) : null, ReportedState.AsUtc(e.ReceivedAt),
+            Name(e.GatewayDeviceId))).ToList();
+
+        var seen = towers.Where(t => Sees(access, t)).Select(t => t.Id).ToHashSet();
+        var incidents = await IncidentsAsync(db.Incidents.Where(i => i.Towers.Any(t => t.DeviceId == id)),
+            towers, seen, access, ct, 20);
+
+        return new TowerLiveDto(Flags(tower, report, true), health, cloud, events, incidents);
+    }
+
+    private async Task<Dictionary<Guid, TowerReport>> LatestReportsAsync(List<Guid> ids, CancellationToken ct)
+    {
+        if (ids.Count == 0) return [];
+        var rows = await db.TowerReports.AsNoTracking()
+            .Where(r => ids.Contains(r.DeviceId)
+                && r.MeasuredAt == db.TowerReports.Where(o => o.DeviceId == r.DeviceId).Max(o => o.MeasuredAt))
+            .ToListAsync(ct);
+        return rows.GroupBy(r => r.DeviceId).ToDictionary(g => g.Key, g => g.First());
+    }
+
+    private static TowerFlagsDto Flags(Tower tower, TowerReport? report, bool signedIn)
+    {
+        const long waterChecks = (1 << 4) | (1 << 5);
+        var fresh = report is not null && ReportedState.IsFresh(report.MeasuredAt);
+        return new TowerFlagsDto(tower.Id, tower.Simulated,
+            fresh && report!.State == (byte)TowerState.Disarmed,
+            report is not null && (report.FaultMask & waterChecks) != 0,
+            signedIn ? (report is null ? "unknown" : Overall(report)) : null,
+            report is null ? null : ReportedState.AsUtc(report.MeasuredAt));
+    }
+
+    /// <summary>The tower's own verdict, never read as better than its masks, and unknown once old.</summary>
+    public static string Overall(TowerReport r)
+    {
+        if (r.HealthFormat != 1 || !ReportedState.IsFresh(r.MeasuredAt)) return "unknown";
+        if (r.FaultMask != 0 || r.HealthOverall is 3 or 4) return r.HealthOverall == 3 ? "warning" : "fault";
+        return r.HealthOverall == 1 && r.UnknownMask == 0 && r.PassMask != 0 ? "ok" : "incomplete";
+    }
+
+    private static List<HealthCheckDto> Checks(TowerReport r)
+    {
+        if (r.HealthFormat != 1) return [];
+        var fresh = ReportedState.IsFresh(r.MeasuredAt);
+        return TowerChecks.All.Select((check, bit) =>
+        {
+            var mask = 1L << bit;
+            var fault = (r.FaultMask & mask) != 0;
+            // A fault stays on screen when the report is old; a pass does not.
+            var status = fault ? "fault"
+                : (r.UnknownMask & mask) != 0 ? "unchecked"
+                : (r.PassMask & mask) != 0 ? (fresh ? "ok" : "unchecked")
+                : "notMeasurable";
+            var cause = !fault ? null
+                : ((r.FirmwareMask & mask) != 0, (r.ConfigMask & mask) != 0) switch
+                {
+                    (true, false) => "firmware",
+                    (false, true) => "set-up",
+                    (true, true) => "cause not determined",
+                    _ => bit == 1 ? "site power" : "hardware"
+                };
+            return new HealthCheckDto(check.Name, check.Label, status, cause);
+        }).ToList();
+    }
+
+    private async Task<List<IncidentDto>> IncidentsAsync(
+        IQueryable<Incident> query, List<Tower> towers, HashSet<Guid> visible, EffectiveAccess? access,
+        CancellationToken ct, int take = 100)
+    {
+        var rows = await query.AsNoTracking().Include(i => i.Towers)
+            .Where(i => i.Towers.Any(t => visible.Contains(t.DeviceId)))
+            .OrderByDescending(i => i.Towers.Any(t => t.IsActive)).ThenByDescending(i => i.StartedAt)
+            .Take(take).ToListAsync(ct);
+        if (rows.Count == 0) return [];
+        var byId = towers.ToDictionary(t => t.Id);
+
+        var phoneTowers = access is null ? [] : visible
+            .Where(id => access.IsPlatformAdmin
+                || access.Devices.TryGetValue(id, out var d) && d.Role >= AccessRole.Administrator)
+            .ToHashSet();
+        var involved = rows.SelectMany(i => i.Towers).Where(t => t.PhoneSession != 0 && phoneTowers.Contains(t.DeviceId))
+            .Select(t => t.DeviceId).Distinct().ToList();
+        var phones = involved.Count == 0 ? [] : await db.TowerPhones.AsNoTracking()
+            .Where(p => involved.Contains(p.DeviceId)).ToListAsync(ct);
+
+        var result = new List<IncidentDto>();
+        foreach (var incident in rows)
+        {
+            var family = towers.Where(t => (t.FamilyId ?? t.Id) == incident.ScopeId).ToList();
+            var origins = family.Where(t => t.Node == (uint)incident.OriginNode).ToList();
+            var origin = origins.Count == 1 ? origins[0] : null;
+            var originName = origin is not null && visible.Contains(origin.Id) ? origin.Name : "another tower";
+            string SenderName(long node)
+            {
+                var found = family.Where(t => t.Node == (uint)node).ToList();
+                return found.Count == 1 && visible.Contains(found[0].Id) ? found[0].Name : "another tower";
+            }
+
+            var parts = incident.Towers.Where(p => visible.Contains(p.DeviceId) && byId.ContainsKey(p.DeviceId))
+                .OrderBy(p => p.Hops).ThenBy(p => p.OnReceivedAt ?? p.OffReceivedAt)
+                .Select(p =>
+                {
+                    var phone = phones.FirstOrDefault(x => x.DeviceId == p.DeviceId && x.LogId == p.LogId
+                        && x.Session == p.PhoneSession);
+                    var ended = p.IsActive ? null : p.EndedByReportAt ?? p.OffAt ?? p.OffReceivedAt;
+                    var cause = p.OnSequence is null ? "Only the end has arrived from this tower"
+                        : (TowerCause)p.Cause switch
+                        {
+                            TowerCause.WaterSensor => "Water detected at this tower",
+                            TowerCause.Relay => p.ReceivedFromNode == 0
+                                ? "Set off by another tower (which one is not reported)"
+                                : $"Set off by {SenderName(p.ReceivedFromNode)}",
+                            TowerCause.Phone => "Started from a phone",
+                            TowerCause.Cloud => "Started from River Sentry",
+                            TowerCause.Timer => "Started by a timer",
+                            TowerCause.Restart => "Resumed after a restart",
+                            _ => "Cause not known"
+                        };
+                    return new IncidentTowerDto(p.DeviceId, byId[p.DeviceId].Name, p.IsActive, cause, p.Hops,
+                        Utc(p.OnAt), Utc(p.OnReceivedAt ?? p.OffReceivedAt)!.Value, Utc(ended),
+                        p.EndedByReportAt is not null,
+                        phone is null ? null : Phone(phone));
+                })
+                .ToList();
+
+            var first = incident.Towers.FirstOrDefault(p => p.DeviceId == origin?.Id && p.OnSequence != null);
+            var any = incident.Towers.Where(p => p.OnSequence != null).ToList();
+            var drill = any.Count > 0 && any.All(p => TowerIngestService.IsDrill(p.AlarmKind, p.Reality));
+            var kind = (TowerAlarmKind)(first?.AlarmKind
+                ?? any.Select(p => p.AlarmKind).FirstOrDefault(k => k != (byte)TowerAlarmKind.Upstream));
+            var causeText = first is null ? "Cause not received yet (started at another tower)"
+                : (TowerCause)first.Cause switch
+                {
+                    TowerCause.WaterSensor => $"Water detected at {originName}",
+                    TowerCause.Phone => $"Started from a phone at {originName}",
+                    TowerCause.Cloud => "Started from River Sentry",
+                    TowerCause.Timer => $"Timer at {originName}",
+                    _ => "Cause not known"
+                };
+            if (drill) causeText = "Test or drill. " + causeText;
+
+            var active = incident.Towers.Any(p => p.IsActive);
+            var recorded = incident.Towers.Select(p => p.DeviceId).ToHashSet();
+            result.Add(new IncidentDto(
+                incident.Id, $"{TowerNodeId.Text((uint)incident.OriginNode)}-{incident.OriginSequence}",
+                Title(kind, drill), drill, active, Utc(incident.StartedAt)!.Value,
+                active || parts.Count == 0 ? null : parts.Max(p => p.EndedAt),
+                family.FirstOrDefault()?.FamilyName, causeText,
+                origin is not null && visible.Contains(origin.Id) ? origin.Id : null, parts,
+                !active ? [] : family.Where(t => visible.Contains(t.Id) && !recorded.Contains(t.Id))
+                    .Select(t => t.Name).OrderBy(n => n).ToList()));
+        }
+        return result;
+    }
+
+    private static PhoneDto Phone(TowerPhone p)
+    {
+        static string? Text(string value) => value.Length == 0 ? null : value;
+        var role = p.Role switch { 1 => "Technician", 2 => "Owner administrator", 3 => "Owner member", _ => "Role not reported" };
+        return new PhoneDto(role, Text(p.Person), Text(p.Manufacturer), Text(p.Model), Text(p.Os), Text(p.AppVersion),
+            Text(p.InstallId), p.BondId, Utc(p.PhoneTime), p.Latitude, p.Longitude);
+    }
+
+    private static DateTime? Utc(DateTime? at) => at is { } value ? ReportedState.AsUtc(value) : null;
+
+    public static string Title(TowerAlarmKind kind, bool drill) => drill ? "Drill" : kind switch
+    {
+        TowerAlarmKind.Fire => "Fire alarm",
+        TowerAlarmKind.Tornado => "Tornado alarm",
+        TowerAlarmKind.Storm => "Storm alarm",
+        TowerAlarmKind.Shooter => "Active shooter alarm",
+        TowerAlarmKind.Water or TowerAlarmKind.Upstream => "Flood alarm",
+        _ => "Alarm"
+    };
+
+    private static string StateWord(TowerState state) => state switch
+    {
+        TowerState.Init => "Starting up",
+        TowerState.Armed => "Armed",
+        TowerState.Disarmed => "Disarmed",
+        TowerState.AlarmWater => "Water alarm",
+        TowerState.AlarmMessage or TowerState.AlarmUpstream => "Upstream alarm",
+        TowerState.AlarmDrill => "Drill",
+        TowerState.AlarmFire => "Fire alarm",
+        TowerState.AlarmTornado => "Tornado alarm",
+        TowerState.AlarmStorm => "Storm alarm",
+        TowerState.AlarmShooter => "Active shooter alarm",
+        _ => "Unknown"
+    };
+
+    private static string? FirmwareText(long v) => v == 0 ? null : $"{v >> 24}.{(v >> 16) & 0xFF}.{v & 0xFFFF}";
+
+    private static string EventWord(TowerEventType type) => type switch
+    {
+        TowerEventType.AlarmOn => "Alarm started",
+        TowerEventType.AlarmOff => "Alarm ended",
+        TowerEventType.Arm => "Armed",
+        TowerEventType.Disarm => "Disarmed",
+        TowerEventType.CommandReceived => "Command received",
+        TowerEventType.CommandRefused => "Command refused",
+        TowerEventType.Restart => "Restarted",
+        TowerEventType.Fault => "Fault",
+        _ => "Unrecognised event"
+    };
+
+    private static string? EventDetail(TowerEvent e)
+    {
+        if ((TowerEventType)e.Type is not (TowerEventType.AlarmOn or TowerEventType.AlarmOff)) return null;
+        var title = Title((TowerAlarmKind)e.AlarmKind, TowerIngestService.IsDrill(e.AlarmKind, e.Reality));
+        return e.IncidentNode == 0 ? title : $"{title} {TowerNodeId.Text((uint)e.IncidentNode)}-{e.IncidentSequence}";
+    }
+}

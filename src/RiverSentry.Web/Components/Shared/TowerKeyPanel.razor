@@ -1,0 +1,113 @@
+@inject ClientClock Clock
+@inject PlatformApi Api
+@inject ShellState Shell
+@inject ILogger<TowerKeyPanel> Logger
+
+@* River Sentry administrators: the keys a tower with internet uses to upload. *@
+<section class="card stack tower-keys">
+    <h2>Upload keys</h2>
+    <p class="small muted">A tower with internet needs a key to send its own and its family's reports. The key is shown once.</p>
+    @if (_keys.Count > 0)
+    {
+        <ul class="rows">
+            @foreach (var key in _keys)
+            {
+                <li class="row" @key="key.Id">
+                    <span class="grow">
+                        <b>Issued @Clock.Date(key.CreatedAt)</b>
+                        <span class="small muted">@(key.RevokedAt is { } revoked ? $"Revoked {Clock.When(revoked)}" : key.LastUsedAt is { } used ? $"Last used {Clock.When(used)}" : "Never used")</span>
+                    </span>
+                    @if (key.RevokedAt is null)
+                    {
+                        <button type="button" class="btn danger" disabled="@_busy" @onclick="() => RevokeAsync(key.Id)">@(_confirm == key.Id ? "Confirm revoke" : "Revoke")</button>
+                    }
+                </li>
+            }
+        </ul>
+    }
+    @if (_issued is not null)
+    {
+        <label class="field"><span>New key for node @_issued.NodeId: copy it now</span><input readonly value="@_issued.Key" /></label>
+    }
+    <ActionNote Error="@_error" Done="@_done" />
+    <div class="actions">
+        <button type="button" class="btn" disabled="@_busy" @onclick="IssueAsync">Issue a key</button>
+        @if (Simulated)
+        {
+            <button type="button" class="btn danger" disabled="@_busy" @onclick="DeleteAsync">@(_confirmDelete ? "Confirm: delete this simulated tower" : "Delete simulated tower")</button>
+        }
+    </div>
+</section>
+
+@code {
+    [Parameter, EditorRequired] public Guid TowerId { get; set; }
+    [Parameter] public bool Simulated { get; set; }
+
+    private IReadOnlyList<TowerKeyDto> _keys = [];
+    private IssuedTowerKeyDto? _issued;
+    private Guid? _confirm;
+    private bool _confirmDelete;
+    private bool _busy;
+    private string? _error;
+    private string? _done;
+    private Guid _loaded;
+
+    protected override async Task OnParametersSetAsync()
+    {
+        if (_loaded == TowerId) return;
+        _loaded = TowerId;
+        _issued = null;
+        await DoAsync(() => Task.CompletedTask, null);
+    }
+
+    private Task IssueAsync() => DoAsync(async () =>
+        _issued = await Api.PostForAsync<IssuedTowerKeyDto>($"api/v1/towers/{TowerId}/keys"), "Key issued.");
+
+    private Task RevokeAsync(Guid id)
+    {
+        if (_confirm != id)
+        {
+            _confirm = id;
+            return Task.CompletedTask;
+        }
+        _confirm = null;
+        _issued = null;
+        return DoAsync(() => Api.SendAsync(HttpMethod.Delete, $"api/v1/towers/{TowerId}/keys/{id}"), "Key revoked.");
+    }
+
+    private async Task DeleteAsync()
+    {
+        if (!_confirmDelete)
+        {
+            _confirmDelete = true;
+            return;
+        }
+        try
+        {
+            await Api.SendAsync(HttpMethod.Delete, $"api/v1/towers/{TowerId}");
+            Shell.Go("towers");
+        }
+        catch (Exception ex) when (ex is ApiProblem or HttpRequestException)
+        {
+            _error = ex is ApiProblem ? ex.Message : "Could not delete the tower.";
+        }
+    }
+
+    private async Task DoAsync(Func<Task> action, string? done)
+    {
+        _busy = true;
+        (_error, _done) = (null, null);
+        try
+        {
+            await action();
+            _keys = await Api.GetAsync<List<TowerKeyDto>>($"api/v1/towers/{TowerId}/keys");
+            _done = done;
+        }
+        catch (Exception ex) when (ex is ApiProblem or HttpRequestException)
+        {
+            Logger.LogWarning(ex, "Tower keys request failed.");
+            _error = ex is ApiProblem ? ex.Message : "Could not reach River Sentry. Try again.";
+        }
+        _busy = false;
+    }
+}

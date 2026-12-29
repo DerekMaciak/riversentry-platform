@@ -18,6 +18,11 @@ public sealed class PublicData(IHttpClientFactory clients, IMemoryCache cache)
             "api/v1/public/maintenance?count=200" + (deviceId is null ? "" : $"&deviceId={deviceId}"),
             TimeSpan.FromMinutes(1));
 
+    /// <summary>Not kept here: the API keeps it for a moment, and drops it when towers upload.</summary>
+    public async Task<LiveDto> LiveAsync() =>
+        await clients.CreateClient(PlatformApi.ClientName).GetFromJsonAsync<LiveDto>("api/v1/public/live")
+        ?? throw new HttpRequestException("No answer.");
+
     public void Forget() => cache.Remove("api/v1/device-types");
 
     private async Task<IReadOnlyList<T>> CachedAsync<T>(string path, TimeSpan life)

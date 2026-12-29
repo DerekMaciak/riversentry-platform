@@ -27,6 +27,8 @@
     [Parameter] public IReadOnlyList<TowerView> Towers { get; set; } = [];
     [Parameter] public IReadOnlyList<AlertEventDto> Active { get; set; } = [];
 
+    [Parameter] public IReadOnlyList<IncidentDto> Incidents { get; set; } = [];
+
     private sealed record Alarm(bool Drill, string Head, string Text, string Detail, Guid? TowerId);
 
     private List<Alarm> Alarms
@@ -34,7 +36,26 @@
         get
         {
             var list = new List<Alarm>();
-            var alarming = Towers.Where(t => t.IsAlarm)
+            var covered = new HashSet<Guid>();
+            foreach (var incident in Incidents.Where(i => i.Active))
+            {
+                var parts = incident.Towers.Where(t => t.Active).ToList();
+                covered.UnionWith(parts.Select(t => t.TowerId));
+                var heard = Towers.Where(t => parts.Any(x => x.TowerId == t.Id)).Max(t => t.LastReportAt);
+                var detail = string.Join(" · ", new[]
+                {
+                    incident.FamilyName,
+                    parts.Count == 1 ? "1 tower" : $"{parts.Count} towers",
+                    $"started {TowerStatus.Age(incident.StartedAt).ToLowerInvariant()}",
+                    TowerStatus.IsFresh(heard) ? null : "Current state not known",
+                    incident.NotHeardFrom.Count == 0 ? null : $"Nothing heard about it from {string.Join(", ", incident.NotHeardFrom)}"
+                }.Where(x => x is not null));
+                list.Add(new Alarm(incident.Drill,
+                    incident.Drill ? "DRILL: not a real alarm" : incident.Title.ToUpperInvariant(),
+                    incident.Cause, detail, incident.OriginTowerId ?? parts.FirstOrDefault()?.TowerId));
+            }
+
+            var alarming = Towers.Where(t => t.IsAlarm && !covered.Contains(t.Id))
                 .GroupBy(t => (t.FamilyName, Drill: t.State == DeviceState.AlarmDrill));
             foreach (var group in alarming)
             {
@@ -54,7 +75,7 @@
                     group.Key.FamilyName is null ? heard : $"{group.Key.FamilyName} · {heard}", first.Id));
             }
 
-            foreach (var alert in Active.Where(a => !Towers.Any(t => t.Id == a.DeviceId && t.IsAlarm)))
+            foreach (var alert in Active.Where(a => !Towers.Any(t => t.Id == a.DeviceId && t.IsAlarm) && !covered.Contains(a.DeviceId)))
             {
                 list.Add(new Alarm(false,
                     alert.AlarmType == AlarmType.HighWaterAlarm ? "HIGH WATER ALARM" : "FLOOD WARNING",

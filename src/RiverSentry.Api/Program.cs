@@ -27,6 +27,8 @@ builder.Services.AddRiverSentryRateLimits();
 // SignalR
 builder.Services.AddSignalR();
 builder.Services.AddScoped<IAlertBroadcaster, SignalRAlertBroadcaster>();
+builder.Services.AddScoped<LiveViews>();
+builder.Services.AddMemoryCache();
 
 // API
 builder.Services.AddControllers();
@@ -58,6 +60,7 @@ await StartupRetry.RunAsync(async () =>
     var db = scope.ServiceProvider.GetRequiredService<RiverSentryDbContext>();
     await db.Database.MigrateAsync();
     await DatabaseSeeder.SeedAsync(db, app.Logger);
+    await SimulatedTowers.ApplyAsync(db, app.Configuration[SimulatedTowers.Setting], app.Logger);
 }, StartupRetry.DefaultDelays, app.Logger);
 
 // The first query on a cold database can take longer than a request may: make it here.

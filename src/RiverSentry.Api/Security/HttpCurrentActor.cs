@@ -8,6 +8,9 @@ namespace RiverSentry.Api.Security;
 /// </summary>
 public sealed class HttpCurrentActor(IHttpContextAccessor http) : ICurrentActor
 {
+    /// <summary>Set once a tower's key has been checked.</summary>
+    public const string TowerItem = "RiverSentry.Tower";
+
     public Actor Current
     {
         get
@@ -21,6 +24,9 @@ public sealed class HttpCurrentActor(IHttpContextAccessor http) : ICurrentActor
 
             if (SignedInUserMiddleware.UserIdOf(context) is { } user)
                 return new Actor(ActorType.User, user.ToString(), source);
+
+            if (context.Items[TowerItem] is Guid tower)
+                return new Actor(ActorType.Tower, tower.ToString(), source);
 
             var type = context.Items.ContainsKey(RequireMaintenanceKeyAttribute.PassedItem)
                 ? ActorType.MaintenanceKey
