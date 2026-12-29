@@ -1,4 +1,4 @@
-@inject IJSRuntime JS
+﻿@inject IJSRuntime JS
 @inject IRiverSentryApiClient ApiClient
 @implements IAsyncDisposable
 
@@ -78,23 +78,7 @@
             var centerLat = InitialLatitude ?? _markers.Average(m => m.Latitude);
             var centerLng = InitialLongitude ?? _markers.Average(m => m.Longitude);
 
-            // Convert markers to JS-friendly format
-            var jsMarkers = _markers.Select(m => new
-            {
-                id = m.DeviceId,
-                name = m.Name,
-                lat = m.Latitude,
-                lng = m.Longitude,
-                state = m.State.ToString(),
-                isOnline = m.IsOnline,
-                isAlarming = m.State is Domain.Enums.DeviceState.AlarmWater
-                    or Domain.Enums.DeviceState.AlarmUpstream
-                    or Domain.Enums.DeviceState.AlarmSilent
-                    or Domain.Enums.DeviceState.AlarmDrill,
-                familyName = m.FamilyName ?? "Unknown"
-            }).ToArray();
-
-            await _mapModule.InvokeVoidAsync("initializeMap", _mapId, centerLat, centerLng, InitialZoom, jsMarkers);
+            await _mapModule.InvokeVoidAsync("initializeMap", _mapId, centerLat, centerLng, InitialZoom, ToJs(_markers));
         }
         catch
         {
@@ -109,22 +93,7 @@
             _markers = (await ApiClient.GetMapMarkersAsync()).ToList();
             if (_mapModule != null && _markers.Any())
             {
-                var jsMarkers = _markers.Select(m => new
-                {
-                    id = m.DeviceId,
-                    name = m.Name,
-                    lat = m.Latitude,
-                    lng = m.Longitude,
-                    state = m.State.ToString(),
-                    isOnline = m.IsOnline,
-                    isAlarming = m.State is Domain.Enums.DeviceState.AlarmWater
-                        or Domain.Enums.DeviceState.AlarmUpstream
-                        or Domain.Enums.DeviceState.AlarmSilent
-                        or Domain.Enums.DeviceState.AlarmDrill,
-                    familyName = m.FamilyName ?? "Unknown"
-                }).ToArray();
-
-                await _mapModule.InvokeVoidAsync("updateMarkers", _mapId, jsMarkers);
+                await _mapModule.InvokeVoidAsync("updateMarkers", _mapId, ToJs(_markers));
             }
             StateHasChanged();
         }
@@ -133,6 +102,23 @@
             // Refresh failed silently
         }
     }
+
+    private static object[] ToJs(IEnumerable<MapMarkerDto> markers) => markers.Select(m =>
+    {
+        var shown = TowerStatus.Shown(m.State, m.LastStatusAt);
+        return (object)new
+        {
+            id = m.DeviceId,
+            name = m.Name,
+            lat = m.Latitude,
+            lng = m.Longitude,
+            state = shown.ToString(),
+            stateWord = TowerStatus.Word(shown),
+            age = TowerStatus.Age(m.LastStatusAt),
+            isAlarming = TowerStatus.IsAlarm(shown),
+            familyName = m.FamilyName ?? "Unknown"
+        };
+    }).ToArray();
 
     public async ValueTask DisposeAsync()
     {

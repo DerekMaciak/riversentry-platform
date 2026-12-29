@@ -21,6 +21,10 @@ public sealed class SiteFixture : IAsyncLifetime
     public const string DeviceName = "E2E test tower";
     public const string DeviceLocation = "E2E test bridge";
 
+    /// <summary>Stored as armed and online, but never heard from.</summary>
+    public Guid SilentDeviceId { get; } = Guid.NewGuid();
+    public const string SilentDeviceName = "E2E silent tower";
+
     private readonly TestDatabase _database = new();
     private AppProcess? _api;
     private AppProcess? _web;
@@ -75,7 +79,12 @@ public sealed class SiteFixture : IAsyncLifetime
             Id = DeviceId, Name = DeviceName, MacAddress = "E2E000000001", ProductTypeId = 1,
             FamilyId = SeedData.GetFamilies()[0].Id, Latitude = 30.05, Longitude = -99.35,
             LocationDescription = DeviceLocation, State = DeviceState.Armed, IsOnline = true,
-            InstalledAt = now, CreatedAt = now
+            InstalledAt = now, CreatedAt = now, LastStatusAt = now, Notes = "private e2e note"
+        });
+        db.Devices.Add(new Device
+        {
+            Id = SilentDeviceId, Name = SilentDeviceName, MacAddress = "E2E000000002", ProductTypeId = 1,
+            Latitude = 30.06, Longitude = -99.36, State = DeviceState.Armed, IsOnline = true, CreatedAt = now
         });
         db.DeviceStatuses.Add(new DeviceStatus
         {

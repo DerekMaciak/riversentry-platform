@@ -83,6 +83,7 @@ public class MapMarkerDto
     public double Longitude { get; set; }
     public DeviceState State { get; set; }
     public bool IsOnline { get; set; }
+    public DateTime? LastStatusAt { get; set; }
     public string? FamilyName { get; set; }
     public string? ProductTypeCode { get; set; }
 }

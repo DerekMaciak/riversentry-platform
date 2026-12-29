@@ -233,3 +233,21 @@
     border-color: var(--accent-primary);
     color: var(--text-primary);
 }
+
+.status-note {
+    margin: 0.5rem 0 0;
+    color: var(--text-secondary);
+    font-size: 0.9rem;
+}
+
+.reading-time {
+    margin: 0;
+    padding: 0.5rem 1rem;
+    color: var(--text-secondary);
+    font-size: 0.8rem;
+}
+
+.status-badge.unknown {
+    border-style: dotted;
+    color: var(--text-secondary);
+}

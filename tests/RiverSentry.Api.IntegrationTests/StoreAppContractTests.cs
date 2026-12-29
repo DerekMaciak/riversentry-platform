@@ -104,7 +104,9 @@ public class StoreAppContractTests(ApiFixture api)
     {
         var full = Find(await GetDevicesAsync(), api.FullDeviceId);
 
-        foreach (var field in DeviceFields)
+        // Notes keeps its name and type but is never sent to anonymous callers.
+        Assert.Equal(JsonValueKind.Null, full.GetProperty("notes").ValueKind);
+        foreach (var field in DeviceFields.Where(f => f.Name != "notes"))
         {
             Assert.NotEqual(JsonValueKind.Null, full.GetProperty(field.Name).ValueKind);
             AssertType(full, field);

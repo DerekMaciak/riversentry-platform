@@ -54,15 +54,15 @@ function addMarkers(mapId, markers) {
 
     // Add new markers
     markers.forEach(device => {
-        const color = device.isAlarming ? '#f85149' : 
-                      !device.isOnline ? '#6e7681' : 
-                      (statusColors[device.state] || '#3fb950');
+        const color = device.isAlarming ? '#f85149' : (statusColors[device.state] || statusColors.Unknown);
+        // A shape as well as a colour.
+        const symbol = device.isAlarming ? '⚠️' : device.state === 'Armed' ? '✓' : device.state === 'Offline' ? '✕' : '?';
 
         // Create custom icon with status color
         const icon = L.divIcon({
             className: 'device-marker',
             html: `<div class="marker-pin" style="background-color: ${color}">
-                     <span class="marker-icon">${device.isAlarming ? '⚠️' : '📡'}</span>
+                     <span class="marker-icon">${symbol}</span>
                    </div>
                    <div class="marker-pulse" style="background-color: ${color}"></div>`,
             iconSize: [30, 42],
@@ -83,18 +83,21 @@ function addMarkers(mapId, markers) {
     });
 }
 
+// Names are typed by people: never let one become markup.
+function escapeHtml(value) {
+    return String(value).replace(/[&<>"']/g, c => `&#${c.charCodeAt(0)};`);
+}
+
 function createPopupContent(device) {
-    const statusClass = device.isAlarming ? 'status-alarm' : 
-                        device.isOnline ? 'status-online' : 'status-offline';
-    const statusText = device.isAlarming ? '⚠️ ALARM' : 
-                       device.isOnline ? '✅ Online' : '❌ Offline';
+    const statusClass = device.isAlarming ? 'status-alarm' :
+                        device.state === 'Armed' ? 'status-online' : 'status-offline';
 
     return `
         <div class="device-popup">
-            <h4>${device.name}</h4>
-            <p class="device-family">${device.familyName}</p>
-            <p class="device-status ${statusClass}">${statusText}</p>
-            <p class="device-state">State: ${device.state}</p>
+            <h4>${escapeHtml(device.name)}</h4>
+            <p class="device-family">${escapeHtml(device.familyName)}</p>
+            <p class="device-status ${statusClass}">${escapeHtml(device.stateWord)}</p>
+            <p class="device-state">Last report: ${escapeHtml(device.age)}</p>
             <p class="device-coords">
                 <small>${device.lat.toFixed(6)}, ${device.lng.toFixed(6)}</small>
             </p>

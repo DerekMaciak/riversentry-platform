@@ -35,8 +35,12 @@
 </head>
 
 <body>
-    <!-- Blazor reconnect UI — hidden, reconnects silently in background -->
-    <div id="components-reconnect-modal" style="display:none"></div>
+    <!-- Shown whenever the connection is lost: what is on screen is then no longer live. -->
+    <div id="components-reconnect-modal" role="alert" data-nosnippet>
+        <strong>Not connected. This screen is not updating.</strong>
+        <span id="connection-lost-at"></span>
+        <button type="button" onclick="location.reload()">Reload</button>
+    </div>
 
     <Routes />
 
@@ -68,6 +72,30 @@
         }).observe(document.getElementById('components-reconnect-modal'), {
             attributes: true, attributeFilter: ['class']
         });
+    </script>
+
+    <script>
+        // Blazor marks the notice with its reconnect state; the browser's own offline event is
+        // usually much sooner. Either one shows it, with the time the connection was lost.
+        (function () {
+            var notice = document.getElementById('components-reconnect-modal');
+            var lostAt = document.getElementById('connection-lost-at');
+            var down = ['components-reconnect-show', 'components-reconnect-retrying', 'components-reconnect-failed',
+                'components-reconnect-rejected', 'components-reconnect-paused', 'components-reconnect-resume-failed',
+                'connection-offline'];
+
+            function stamp() {
+                var lost = down.some(function (c) { return notice.classList.contains(c); });
+                if (!lost) lostAt.textContent = '';
+                else if (!lostAt.textContent)
+                    lostAt.textContent = 'Connection lost at ' +
+                        new Date().toLocaleTimeString([], { hour: 'numeric', minute: '2-digit' }) + '.';
+            }
+
+            new MutationObserver(stamp).observe(notice, { attributes: true, attributeFilter: ['class'] });
+            window.addEventListener('offline', function () { notice.classList.add('connection-offline'); });
+            window.addEventListener('online', function () { notice.classList.remove('connection-offline'); });
+        })();
     </script>
 
     <!-- Audio playback for alarm sounds -->

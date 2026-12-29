@@ -41,6 +41,13 @@
                 <p>Loading...</p>
             </div>
         }
+        else if (_failed)
+        {
+            <div class="rs-card error-card">
+                <p>Could not load the network summary. This does not mean there are no alarms.</p>
+                <button class="rs-btn rs-btn-primary" @onclick="LoadData">Retry</button>
+            </div>
+        }
         else
         {
         <!-- Notification Banner -->
@@ -173,6 +180,7 @@
     private List<DeviceDto> _newDevices = [];
     private List<DeviceFamilyDto> _families = [];
     private bool _loading = true;
+    private bool _failed;
     private bool _isMobileShell;
 
     protected override async Task OnInitializedAsync()
@@ -228,6 +236,7 @@
         try
         {
             _loading = true;
+            _failed = false;
 
             // Load stats
             _stats = await ApiClient.GetDashboardStatsAsync();
@@ -247,7 +256,7 @@
         }
         catch
         {
-            // Dashboard load failed silently
+            _failed = true;
         }
         finally
         {

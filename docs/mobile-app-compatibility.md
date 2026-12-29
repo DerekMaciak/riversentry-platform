@@ -34,6 +34,8 @@ The app keeps its own compiled copy of `DeviceDto` and the `DeviceState` enum. R
   4 AlarmSilent, 5 AlarmDrill, 6 Offline). Adding a new state value is risky: the app has no pin/colour for it.
 - **Do not** require authentication, API keys, or new headers on this route.
 - **Do not** move it, wrap the array in an envelope object, or page it.
+- `notes` is always `null` on anonymous routes (since 2026-12-29): notes can hold private details. The property
+  stays, with the same type. The app does not read it.
 - **OK:** adding new properties to `DeviceDto`. The app ignores unknown fields.
 - **OK:** adding new endpoints or new routes (for example `/api/v2/...`).
 

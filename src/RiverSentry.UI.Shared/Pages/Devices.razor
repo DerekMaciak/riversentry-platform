@@ -3,6 +3,7 @@
 @inject DeviceCacheState DeviceStateCache
 @inject NavigationManager Nav
 @inject IJSRuntime JS
+@implements IDisposable
 
 <PageTitle>Devices - River Sentry</PageTitle>
 
@@ -56,11 +57,16 @@
                         <i class="oi oi-map-marker"></i> @family.Key
                         <span class="family-device-count">(@family.Count() device@(family.Count() == 1 ? "" : "s"))</span>
                         @{
-                            var offlineCount = family.Count() - family.Count(d => d.IsOnline);
+                            var unknownCount = family.Count(d => Shown(d) == DeviceState.Unknown);
+                            var offlineCount = family.Count(d => Shown(d) == DeviceState.Offline);
                         }
                         @if (offlineCount > 0)
                         {
                             <span class="family-status-badge offline">@offlineCount offline</span>
+                        }
+                        @if (unknownCount > 0)
+                        {
+                            <span class="family-status-badge offline">@unknownCount unknown</span>
                         }
                     </span>
                     <div class="family-separator-line"></div>
@@ -68,7 +74,8 @@
                 <div class="device-grid">
                     @foreach (var device in family)
                     {
-                        <div class="device-card @(device.IsOnline ? "" : "offline")" @onclick="() => SelectDevice(device)" style="cursor: pointer;">
+                        var shown = Shown(device);
+                        <div class="device-card @(shown is DeviceState.Offline or DeviceState.Unknown ? "offline" : "")" @onclick="() => SelectDevice(device)" style="cursor: pointer;">
                             <div class="device-card-content">
                                 <div class="device-image">
                                     <img src="images/device.png" alt="Device" />
@@ -83,12 +90,13 @@
                                     {
                                         <div class="device-description">@device.LocationDescription</div>
                                     }
+                                    <div class="device-meta device-state-word">@TowerStatus.Word(shown) &middot; @TowerStatus.Age(device.LastStatusAt)</div>
                                     @if (!string.IsNullOrEmpty(device.FirmwareVersion))
                                     {
                                         <div class="device-meta">FW: @device.FirmwareVersion</div>
                                     }
                                 </div>
-                                <span class="status-dot @(device.IsOnline ? "online" : "offline")"></span>
+                                <span class="status-dot @DotClass(shown)" aria-hidden="true"></span>
                             </div>
                         </div>
                     }
@@ -104,11 +112,38 @@
     private List<DeviceDto> _devices = [];
     private bool _loading = true;
     private string? _error;
+    private readonly CancellationTokenSource _closed = new();
 
     protected override async Task OnInitializedAsync()
     {
+        _ = AgeAsync();
         await LoadDevices();
     }
+
+    // A page left open must not keep showing a reading that has since grown old.
+    private async Task AgeAsync()
+    {
+        using var minute = new PeriodicTimer(TimeSpan.FromMinutes(1));
+        try
+        {
+            while (await minute.WaitForNextTickAsync(_closed.Token))
+                await InvokeAsync(StateHasChanged);
+        }
+        catch (OperationCanceledException)
+        {
+        }
+    }
+
+    public void Dispose()
+    {
+        _closed.Cancel();
+        _closed.Dispose();
+    }
+
+    private static DeviceState Shown(DeviceDto device) => TowerStatus.Shown(device.State, device.LastStatusAt);
+
+    private static string DotClass(DeviceState state) =>
+        TowerStatus.IsAlarm(state) ? "alarm" : state == DeviceState.Armed ? "online" : "offline";
 
     public async Task LoadData() => await LoadDevices();
 

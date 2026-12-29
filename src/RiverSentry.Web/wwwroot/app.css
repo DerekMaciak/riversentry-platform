@@ -102,11 +102,6 @@ h1:focus {
     content: "An error has occurred.";
 }
 
-/* ── Blazor reconnect — hidden entirely, reconnects silently in background ── */
-#components-reconnect-modal {
-    display: none !important;
-}
-
 /* Card Component */
 .rs-card {
     background: var(--bg-secondary, #161b22);
@@ -256,4 +251,38 @@ h1:focus {
 
 .rs-grid-4 {
     grid-template-columns: repeat(auto-fit, minmax(240px, 1fr));
+}
+#components-reconnect-modal {
+    display: none;
+    position: fixed;
+    top: 0;
+    left: 0;
+    right: 0;
+    z-index: 3000;
+    padding: 0.75rem 1rem;
+    padding-top: calc(0.75rem + env(safe-area-inset-top, 0px));
+    background: #7a4b00;
+    color: #ffffff;
+    text-align: center;
+}
+
+#components-reconnect-modal.components-reconnect-show,
+#components-reconnect-modal.components-reconnect-retrying,
+#components-reconnect-modal.components-reconnect-failed,
+#components-reconnect-modal.components-reconnect-rejected,
+#components-reconnect-modal.components-reconnect-paused,
+#components-reconnect-modal.components-reconnect-resume-failed,
+#components-reconnect-modal.connection-offline {
+    display: block;
+}
+
+#components-reconnect-modal button {
+    min-height: 48px;
+    min-width: 48px;
+    margin-left: 0.5rem;
+    padding: 0 1rem;
+    border: 1px solid #ffffff;
+    border-radius: 8px;
+    background: transparent;
+    color: #ffffff;
 }

@@ -55,6 +55,7 @@ public class DeviceService
             Longitude = d.Longitude,
             State = d.State,
             IsOnline = d.IsOnline,
+            LastStatusAt = d.LastStatusAt,
             FamilyName = d.Family?.Name,
             ProductTypeCode = d.ProductType?.Code
         }).ToList();
@@ -101,7 +102,8 @@ public class DeviceService
         WaterElevation = d.WaterElevation,
         HeightAboveWater = d.HeightAboveWater,
         LocationDescription = d.LocationDescription,
-        Notes = d.Notes,
+        // Notes are for signed-in users with access; this service only serves anonymous routes.
+        Notes = null,
         State = d.State,
         IsOnline = d.IsOnline,
         LastStatusAt = d.LastStatusAt,
