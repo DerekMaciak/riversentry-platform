@@ -21,7 +21,7 @@ in the firmware repo, `docs/alarm-event-mesh-design.md`.
 | 0 | **Test foundation.** API integration tests on a real SQL Server (LocalDB here, a service container in GitHub). Playwright browser tests (.NET) at phone, tablet and desktop sizes. Tests that pin the store app contract as it behaves today. Dev workflow runs them. | contract and smoke tests pass | done 2026-12-29: passing on LocalDB with Edge and in the dev workflow |
 | 1 | **Database foundation.** Stop startup seeding overwriting edits. Audit records (who, what, old, new, when), temporal tables, areas, area-family links, access grants, device types with capabilities, private residential devices. | migration applies to an existing database; audit tests pass | done 2026-12-29: 189 tests pass locally, the dev workflow passed and the dev site answers. See notes below |
 | 2 | **Sign-in and permissions in the API.** Token validation from configuration (Entra). One authorization service. `/api/v1` for me, towers, areas, families, grants, device types, maintenance, audit. Refused attempts audited. First admin from configuration. Rate limits. Account deletion. | every role and scope combination tested; no anonymous write | done 2026-12-29, except signing in with a real Entra token (needs a person). See notes below |
-| 3 | **Website.** Sign-in and out, responsive layout, command center, tower health, areas, users and grants, device types, maintenance, audit log. All pages usable with `?shell=mobile`. | Playwright passes at all sizes, signed out and per role | not started |
+| 3 | **Website.** Sign-in and out, responsive layout, command center, tower health, areas, users and grants, device types, maintenance, audit log. All pages usable with `?shell=mobile`. | Playwright passes at all sizes, signed out and per role | done 2026-12-29, except a real Entra sign-in and the store app on a phone (need a person). See notes below |
 | 4 | **Tower ingest and events.** Per-tower keys, idempotent event and health upload with receipts, incidents and cause, "unknown" when stale, live updates. | duplicate, out-of-order and gap tests pass; a simulated chain shows on screen | not started |
 | 5 | **Licensed API.** Clients, hashed keys, scopes, limits, expiry, revoke, polling and signed webhooks with retry. Admin screens. | a client sees only what it was granted | not started |
 | 6 | **Platform mobile app.** Every website page reachable in the app; development build points at dev. Store build settings unchanged. | the Windows or Android target builds | not started |
@@ -61,9 +61,34 @@ in the firmware repo, `docs/alarm-event-mesh-design.md`.
 - `GET /api/devices` still sends the stored state (seeded towers say Armed although none has reported). The
   website and `/api/v1` show Unknown. Changing the old route recolours the store app's map: owner decision.
 - Not done: multi-factor for privileged roles, account linking, subscriptions under `/me`.
-- For phase 3, `riversentry-web-dev` already has `Authentication__Entra__TenantId`, `__ClientId` (the web app
-  registration) and `__ClientSecret` (created 2026-12-29, expires after one year). The website does not read
-  them yet.
+- Before phase 3, `riversentry-web-dev` was given `Authentication__Entra__TenantId`, `__ClientId` (the web app
+  registration) and `__ClientSecret` (created 2026-12-29, expires after one year).
+
+## Phase 3 notes
+
+- Pages live in `src/RiverSentry.Web/Components/Pages`. They read and change data only through the API
+  (`Services/PlatformApi.cs`), with the signed-in user's token. Tokens stay on the web server.
+- Settings on `riversentry-web-dev`: `Authentication__Entra__TenantId`, `__ClientId`, `__ClientSecret`,
+  `__ApiClientId` (the API's app registration, for the `access_as_user` scope) and `Api__BaseUrl`.
+  Without them the site works signed out and says sign-in is not set up.
+- **Inside the released store app (`?shell=mobile`) there is no sign-in**: the app cannot do an external
+  sign-in in its WebView. The site says so and shows the public pages. No link with `/device/` is rendered there.
+- New API reads: `GET /api/v1/towers/{id}/status`, `GET /api/v1/users/{id}` and `/{id}/grants`, and an
+  `action` filter on `GET /api/v1/audit`.
+- A tower's state is shown only when reported in the last 30 minutes; otherwise Unknown. An alarm is never
+  cleared by age: it stays, marked "current state not known".
+- Website tokens and sign-out revocations are held in memory: a restart or a second instance signs people out.
+- Screenshots: set `RIVERSENTRY_E2E_SCREENSHOTS` to a folder outside the repository.
+
+Differences from the UX design: fleet-wide fault counts, incidents, multi-factor and API clients are not
+shown (the API has no data for them yet). Sensor and power readings of public towers stay visible to
+everyone, as the public API already sends them.
+
+Not verified: a real Entra sign-in, sign-up, reset and sign-out (needs a person); the pages inside the store
+app on a real phone; iOS and Safari; a screen reader.
+
+Needs the owner: whether the public may see health readings; whether 30 minutes is the right limit for
+"unknown"; a store release if people are to sign in inside the app.
 
 ## Testing sign-in before Entra is set up
 

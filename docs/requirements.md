@@ -100,7 +100,9 @@ needs the owner. Do not touch production or the store app without the owner.
   To confirm with the owner: which capabilities each device type has (the notes above say RG-1A has
   everything except a water sensor; only lights, speaker and no water sensor are set so far).
 - Phase 2 (sign-in and permissions in the API, and honest status on the website) is on `dev`; see "Phase 2
-  notes" in the plan. Still missing for sign-in: the website's use of it (phase 3), Google, Apple, multi-factor.
+  notes" in the plan. Still missing for sign-in: Google, Apple, multi-factor.
+- Phase 3 (the website, with sign-in and the management screens) is on `dev`; see "Phase 3 notes" in the
+  plan. A real Entra sign-in and the pages inside the store app on a phone have not been tried.
 - Plan phase status is in [implementation-plan.md](implementation-plan.md). Phases are run one at a
   time by agents; check `git log` on `dev` to see what landed before starting one.
 
