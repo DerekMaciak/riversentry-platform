@@ -1,0 +1,64 @@
+@page "/tower-keys"
+@inherits RsPage
+
+<PageTitle>Tower keys - River Sentry</PageTitle>
+
+<PageFrame Phase="Phase" Stale="Stale" LoadedAt="LoadedAt" OnRetry="ReloadAsync">
+    @{ var list = _list!; }
+    <h1>Tower keys</h1>
+    <p class="muted">Each tower signs what it reports with its own key. A technician registers a tower with the phone, at the tower.</p>
+
+    <section class="card stack">
+        <h2>Registered towers</h2>
+        @if (list.Towers.Count == 0)
+        {
+            <p class="muted">No tower has a key yet. Everything they report is shown as unverified.</p>
+        }
+        <ul class="rows">
+            @foreach (var tower in list.Towers)
+            {
+                <li class="row" @key="tower.TowerId">
+                    <a class="btn grow" href="@Shell.Href($"tower-keys/{tower.TowerId}")">@tower.Name · @tower.PermanentId</a>
+                    @if (tower.Simulated)
+                    {
+                        <span class="badge plain">SIMULATED</span>
+                    }
+                    <span class="badge @(tower.Registered ? "ok" : "fault")">@(tower.Registered ? "Key in use" : "No key in use")</span>
+                </li>
+            }
+        </ul>
+    </section>
+
+    <section class="card stack">
+        <h2>Recent changes</h2>
+        @if (list.Changes.Count == 0)
+        {
+            <p class="muted">None.</p>
+        }
+        <ul class="rows">
+            @foreach (var change in list.Changes)
+            {
+                <li class="row">
+                    <span class="grow">
+                        <b>@change.TowerName (@change.PermanentId): key @change.What</b>
+                        <span class="small muted">@Clock.When(change.At) · by @(change.By ?? "not recorded") · key @change.KeyId</span>
+                    </span>
+                </li>
+            }
+        </ul>
+    </section>
+</PageFrame>
+
+@code {
+    private TowerIdentityListDto? _list;
+
+    protected override string Title => "Tower keys";
+    protected override bool RequiresSignIn => true;
+
+    protected override async Task LoadAsync()
+    {
+        var me = await Session.MeAsync();
+        if (me is not { IsPlatformAdmin: true } and not { IsPlatformTechnician: true }) throw Refused();
+        _list = await Api.GetAsync<TowerIdentityListDto>("api/v1/tower-identities");
+    }
+}

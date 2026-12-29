@@ -52,23 +52,19 @@ public sealed class LicensedViews(RiverSentryDbContext db)
 
         var ids = towers.Select(t => t.Id).ToList();
         // Not the tower's stored state: seeded rows claim "armed" although nothing was ever heard.
-        var reports = (await db.TowerReports.AsNoTracking()
-                .Where(r => ids.Contains(r.DeviceId)
-                    && r.MeasuredAt == db.TowerReports.Where(o => o.DeviceId == r.DeviceId).Max(o => o.MeasuredAt))
-                .ToListAsync(ct))
-            .GroupBy(r => r.DeviceId).ToDictionary(g => g.Key, g => g.First());
+        var reports = await ReportTrust.LatestAsync(db, ids, ct);
         var parts = await db.IncidentTowers.AsNoTracking().Where(p => ids.Contains(p.DeviceId) && p.IsActive)
             .ToListAsync(ct);
-        var offs = await db.IncidentTowers.AsNoTracking()
-            .Where(p => ids.Contains(p.DeviceId) && p.OffSequence != null)
-            .Select(p => new { p.DeviceId, p.LogId, p.OffSequence }).ToListAsync(ct);
+        var ends = await db.IncidentTowers.AsNoTracking()
+            .Where(p => ids.Contains(p.DeviceId) && (p.OffSequence != null || p.VerifiedOffSequence != null))
+            .ToListAsync(ct);
 
         return towers.Select(t =>
         {
-            var report = reports.GetValueOrDefault(t.Id);
+            var report = reports.GetValueOrDefault(t.Id)?.Shown;
             var active = parts.Where(p => p.DeviceId == t.Id).OrderBy(p => p.OnReceivedAt).ToList();
-            var cleared = report is not null && offs.Any(o => o.DeviceId == t.Id && o.LogId == report.LogId
-                && o.OffSequence > report.NewestSequence);
+            var cleared = report is not null
+                && ends.Any(p => p.DeviceId == t.Id && TowerIngestService.ClearedSince(p, report));
             var status = caller.Scopes.HasFlag(LicenceScope.Status);
             return new LicensedTowerDto(
                 t.Id, t.Name, new LicensedFamilyDto(t.FamilyId, t.FamilyName), t.TypeCode,
@@ -78,7 +74,8 @@ public sealed class LicensedViews(RiverSentryDbContext db)
                 caller.Scopes.HasFlag(LicenceScope.Alarms)
                     ? active.Select(p => new LicensedAlarmDto(p.IncidentId, Kind(p.AlarmKind),
                         Reality(p.AlarmKind, p.Reality), Cause(p.Cause),
-                        ReportedState.AsUtc(p.OnAt ?? p.OnReceivedAt!.Value), p.OnAt is not null, null, null)).ToList()
+                        ReportedState.AsUtc(p.OnAt ?? p.OnReceivedAt!.Value), p.OnAt is not null, null, null,
+                        p.Verified)).ToList()
                     : null);
         }).ToList();
     }
@@ -88,19 +85,21 @@ public sealed class LicensedViews(RiverSentryDbContext db)
         var measured = report is null ? (DateTime?)null : ReportedState.AsUtc(report.MeasuredAt);
         if (active.Count > 0)
             return new LicensedStatusDto("alarm",
-                active.All(p => TowerIngestService.IsDrill(p.AlarmKind, p.Reality)), measured);
+                active.All(p => TowerIngestService.IsDrill(p.AlarmKind, p.Reality)), measured,
+                active.Any(p => p.Verified));
+        var verified = report is not null && ReportTrust.IsTrusted(report);
 
         var state = report is null ? TowerState.Init : (TowerState)report.State;
         if (report is not null && state is >= TowerState.AlarmWater and <= TowerState.AlarmShooter)
             // An alarm is not cleared by age; an "off" heard since it was measured does clear it.
             return new LicensedStatusDto(cleared ? "unknown" : "alarm",
-                !cleared && state == TowerState.AlarmDrill, measured);
+                !cleared && state == TowerState.AlarmDrill, measured, verified);
 
         var word = report is null || !ReportedState.IsFresh(report.MeasuredAt) ? "unknown"
             : state == TowerState.Armed ? "armed"
             : state == TowerState.Disarmed ? "disarmed"
             : "unknown";
-        return new LicensedStatusDto(word, false, measured);
+        return new LicensedStatusDto(word, false, measured, verified);
     }
 
     private static LicensedHealthDto Health(TowerReport? r)
@@ -112,7 +111,7 @@ public sealed class LicensedViews(RiverSentryDbContext db)
         return new LicensedHealthDto(LiveViews.Overall(r), fresh, ReportedState.AsUtc(r.MeasuredAt),
             LiveViews.Checks(r), fresh ? r.BatteryVolts : null, fresh ? r.DcVolts : null,
             water is { } a ? (a & 1) != 0 : null, water is { } b ? (b & 2) != 0 : null,
-            LiveViews.FirmwareText(r.FirmwareVersion));
+            LiveViews.FirmwareText(r.FirmwareVersion), ReportTrust.IsTrusted(r));
     }
 
     // Events
@@ -184,7 +183,7 @@ public sealed class LicensedViews(RiverSentryDbContext db)
                 new LicensedAlarmDto(e.IncidentId, Kind(e.AlarmKind), Reality(e.AlarmKind, e.Reality), Cause(e.Cause),
                     ReportedState.AsUtc(e.StartedAt), e.StartedByTowerClock,
                     e.EndedAt is { } at ? ReportedState.AsUtc(at) : null,
-                    ended ? e.EndedByReport ? "report" : "event" : null));
+                    ended ? e.EndedByReport ? "report" : "event" : null, e.Verified));
         }).ToList();
     }
 

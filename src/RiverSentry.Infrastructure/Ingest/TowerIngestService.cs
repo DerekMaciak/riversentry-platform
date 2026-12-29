@@ -1,6 +1,8 @@
+using System.Buffers.Binary;
 using System.Security.Cryptography;
 using Microsoft.EntityFrameworkCore;
 using Microsoft.Extensions.Logging;
+using RiverSentry.Contracts.Identity;
 using RiverSentry.Contracts.Ingest;
 using RiverSentry.Domain;
 using RiverSentry.Domain.Entities;
@@ -10,7 +12,11 @@ using RiverSentry.Infrastructure.Data;
 namespace RiverSentry.Infrastructure.Ingest;
 
 /// <param name="Changed">Something a screen shows may be different now.</param>
-public sealed record IngestOutcome(IngestResponse Response, bool Changed);
+public sealed record IngestOutcome(IngestResponse Response, bool Changed)
+{
+    /// <summary>Towers for which a record arrived with a signature that does not check out.</summary>
+    public IReadOnlyList<Guid> BadSignatures { get; init; } = [];
+}
 
 /// <summary>
 /// Stores what towers upload (docs/tower-ingest-api.md). Every rule is independent of the order of arrival:
@@ -40,6 +46,7 @@ public sealed class TowerIngestService(RiverSentryDbContext db, ILogger<TowerIng
 
         var receipts = new List<TowerReceipt>();
         var changed = false;
+        var forged = new HashSet<Guid>();
         foreach (var section in request.Sections)
         {
             if (!byNode.TryGetValue(section.NodeId, out var deviceId))
@@ -54,7 +61,7 @@ public sealed class TowerIngestService(RiverSentryDbContext db, ILogger<TowerIng
                 db.ChangeTracker.Clear();
                 try
                 {
-                    (receipt, var sectionChanged) = await ApplyAsync(deviceId, gateway.Id, section, ct);
+                    (receipt, var sectionChanged) = await ApplyAsync(deviceId, gateway.Id, section, forged, ct);
                     changed |= sectionChanged;
                 }
                 catch (DbUpdateException ex)
@@ -68,19 +75,27 @@ public sealed class TowerIngestService(RiverSentryDbContext db, ILogger<TowerIng
 
         db.ChangeTracker.Clear();
         return new IngestOutcome(
-            new IngestResponse((uint)DateTimeOffset.UtcNow.ToUnixTimeSeconds(), receipts), changed);
+            new IngestResponse((uint)DateTimeOffset.UtcNow.ToUnixTimeSeconds(), receipts), changed)
+        {
+            BadSignatures = [.. forged]
+        };
     }
 
     private static TowerReceipt Refused(TowerSection section, ReceiptCode code) =>
         new(section.NodeId, section.LogId, 0, code, []);
 
     private async Task<(TowerReceipt, bool)> ApplyAsync(
-        Guid deviceId, Guid gatewayId, TowerSection section, CancellationToken ct)
+        Guid deviceId, Guid gatewayId, TowerSection section, HashSet<Guid> forged, CancellationToken ct)
     {
         var now = DateTime.UtcNow;
         var device = await db.Devices.Include(d => d.ProductType).SingleAsync(d => d.Id == deviceId, ct);
         long logId = section.LogId;
         var changed = false;
+
+        var keys = await db.TowerIdentityKeys.AsNoTracking().Where(k => k.DeviceId == deviceId).ToListAsync(ct);
+        // Once a tower has had a key, only what it signed counts towards receipts and can end its alarms.
+        var strict = keys.Count > 0;
+        var checker = new RecordChecker(keys, section.NodeId);
 
         var log = await db.TowerLogs.SingleOrDefaultAsync(l => l.DeviceId == deviceId && l.LogId == logId, ct);
         if (log is null)
@@ -91,76 +106,155 @@ public sealed class TowerIngestService(RiverSentryDbContext db, ILogger<TowerIng
 
         // Events
         var bad = false;
-        var records = new List<(TowerEventRecord Record, byte[] Bytes, string Fingerprint)>();
-        foreach (var bytes in section.Events)
+        var records = new List<(TowerEventRecord Record, byte[] Bytes, string Fingerprint,
+            RecordSignature? Signature, Verification State)>();
+        for (var i = 0; i < section.Events.Count; i++)
         {
+            var bytes = section.Events[i];
             var record = TowerEventRecord.Decode(bytes);
             if (record is null || record.TowerId != section.NodeId || record.Sequence == 0)
             {
                 bad = true;
                 continue;
             }
-            records.Add((record, bytes, Convert.ToHexString(SHA256.HashData(bytes.AsSpan(8, 41)))));
+            var signature = i < section.EventSignatures.Count ? section.EventSignatures[i] : null;
+            var state = checker.Check(SignedMessage.Event, logId, TowerSigning.EventBody(bytes),
+                signature?.KeyId, signature?.Signature);
+            records.Add((record, bytes, Convert.ToHexString(SHA256.HashData(bytes.AsSpan(8, 41))), signature, state));
         }
 
         var numbers = records.Select(r => (long)r.Record.Sequence).Distinct().ToList();
-        var held = (await db.TowerEvents.AsNoTracking()
+        var held = (await db.TowerEvents
                 .Where(e => e.DeviceId == deviceId && e.LogId == logId && numbers.Contains(e.Sequence))
-                .Select(e => new { e.Sequence, e.Fingerprint })
                 .ToListAsync(ct))
-            .Select(e => (e.Sequence, e.Fingerprint))
-            .ToHashSet();
-        var seen = held.Select(h => h.Sequence).ToHashSet();
+            .ToDictionary(e => (e.Sequence, e.Fingerprint));
+        var seen = held.Keys.Select(h => h.Sequence).ToHashSet();
 
-        foreach (var (record, bytes, fingerprint) in records.OrderBy(r => r.Record.Sequence))
+        foreach (var (record, bytes, fingerprint, signature, state) in records.OrderBy(r => r.Record.Sequence))
         {
-            if (!held.Add((record.Sequence, fingerprint))) continue;
-            if (!seen.Add(record.Sequence)) log.ReusedCount++;
-
-            var stored = new TowerEvent
+            if (state == Verification.BadSignature) forged.Add(deviceId);
+            if (held.TryGetValue((record.Sequence, fingerprint), out var stored))
             {
-                Id = Guid.CreateVersion7(), DeviceId = deviceId, LogId = logId, Sequence = record.Sequence,
-                Fingerprint = fingerprint, Record = bytes, Type = (byte)record.Type,
-                AlarmKind = (byte)record.AlarmKind, Cause = (byte)record.Cause, Reality = (byte)record.Reality,
-                IncidentNode = record.IncidentTower, IncidentSequence = record.IncidentSequence,
-                ReceivedFromNode = record.ReceivedFrom, Hops = record.Hops, PhoneSession = record.PhoneSession,
-                OccurredAt = TowerClock(record.ClockQuality, record.TimeSeconds, now), ReceivedAt = now,
-                GatewayDeviceId = gatewayId
-            };
-            db.TowerEvents.Add(stored);
+                // A repeat. It adds nothing unless its signature says more than the stored one.
+                if (!RecordChecker.Better(state, stored.Verification)) continue;
+                stored.Signature = signature?.Signature;
+                stored.SignatureKeyId = signature?.KeyId;
+                stored.Verification = (byte)state;
+                if (state != Verification.Verified) continue;
+                stored.Record = bytes;
+            }
+            else
+            {
+                if (!seen.Add(record.Sequence)) log.ReusedCount++;
+                stored = new TowerEvent
+                {
+                    Id = Guid.CreateVersion7(), DeviceId = deviceId, LogId = logId, Sequence = record.Sequence,
+                    Fingerprint = fingerprint, Record = bytes, Type = (byte)record.Type,
+                    AlarmKind = (byte)record.AlarmKind, Cause = (byte)record.Cause, Reality = (byte)record.Reality,
+                    IncidentNode = record.IncidentTower, IncidentSequence = record.IncidentSequence,
+                    ReceivedFromNode = record.ReceivedFrom, Hops = record.Hops, PhoneSession = record.PhoneSession,
+                    OccurredAt = TowerClock(record.ClockQuality, record.TimeSeconds, now), ReceivedAt = now,
+                    GatewayDeviceId = gatewayId, Signature = signature?.Signature, SignatureKeyId = signature?.KeyId,
+                    Verification = (byte)state
+                };
+                db.TowerEvents.Add(stored);
+                held[(record.Sequence, fingerprint)] = stored;
+            }
             changed = true;
-            await ApplyToIncidentAsync(device, section.NodeId, record, stored, ct);
+            await ApplyToIncidentAsync(device, section.NodeId, record, stored, state == Verification.Verified, ct);
         }
 
-        foreach (var phone in section.Phones)
+        changed |= await ApplyPhonesAsync(deviceId, logId, section, checker, forged, now, ct);
+
+        // The measured state
+        var statusState = Verification.Unsigned;
+        var verified = await db.TowerReports
+            .Where(r => r.DeviceId == deviceId && r.Verification == ReportTrust.Verified && !r.NeedsReview)
+            .OrderByDescending(r => r.MeasuredAt).ThenByDescending(r => r.UptimeSeconds).FirstOrDefaultAsync(ct);
+        var any = await db.TowerReports.Where(r => r.DeviceId == deviceId)
+            .OrderByDescending(r => r.MeasuredAt).ThenByDescending(r => r.UptimeSeconds).FirstOrDefaultAsync(ct);
+        if (section.Status is { } status)
         {
-            int session = phone.Session;
-            if (db.TowerPhones.Local.Any(p => p.DeviceId == deviceId && p.LogId == logId && p.Session == session)
-                || await db.TowerPhones.AnyAsync(p => p.DeviceId == deviceId && p.LogId == logId && p.Session == session, ct))
-                continue;
-            db.TowerPhones.Add(new TowerPhone
+            var signed = section.StatusSignature;
+            var body = signed is null ? null : TowerSigning.StatusBody(IngestRequest.StatusBytes(status),
+                signed.BootCounter, section.Newest, signed.ClockQuality, signed.TimeSeconds);
+            if (signed is not null)
+                statusState = checker.Check(SignedMessage.Status, logId, body!, signed.KeyId, signed.Signature);
+            if (statusState == Verification.BadSignature) forged.Add(deviceId);
+            var trusted = statusState == Verification.Verified;
+
+            // The tower's signed time cannot be made to look newer by a relay; an age can.
+            var measured = (trusted ? TowerClock(signed!.ClockQuality, signed.TimeSeconds, now) : null)
+                ?? (status.AgeSeconds != TowerStatusBlock.AgeUnknown ? now.AddSeconds(-(double)status.AgeSeconds) : null);
+            if (measured > now) measured = now;
+            if (measured is { } at && now - at <= OldestReport
+                && !(trusted && await db.TowerReports.AnyAsync(r => r.DeviceId == deviceId && r.SignedStatus == body, ct)))
             {
-                Id = Guid.CreateVersion7(), DeviceId = deviceId, LogId = logId, Session = session, Role = phone.Role,
-                BondId = phone.BondId, PhoneTime = TowerClock(1, phone.PhoneTimeSeconds, now),
-                Latitude = Degrees(phone.LatitudeE7, 90), Longitude = Degrees(phone.LongitudeE7, 180),
-                InstallId = phone.InstallId, Manufacturer = phone.Manufacturer, Model = phone.Model, Os = phone.Os,
-                AppVersion = phone.AppVersion, Person = phone.Person, ReceivedAt = now
-            });
-            changed = true;
+                var report = ToReport(deviceId, gatewayId, logId, section.Newest, status, at, now);
+                report.Verification = (byte)statusState;
+                report.Signature = signed?.Signature;
+                report.SignatureKeyId = signed?.KeyId;
+                report.SignedStatus = body;
+                report.BootCounter = signed?.BootCounter ?? 0;
+
+                var same = trusted ? verified
+                    : await db.TowerReports.Where(r => r.DeviceId == deviceId && r.Verification != ReportTrust.Verified)
+                        .OrderByDescending(r => r.MeasuredAt).FirstOrDefaultAsync(ct);
+                // An older measurement, by the tower's own count, never takes a newer one's place.
+                if (trusted && same?.SignatureKeyId is { } previous && previous.AsSpan().SequenceEqual(report.SignatureKeyId)
+                    && (report.BootCounter, report.UptimeSeconds).CompareTo((same.BootCounter, same.UptimeSeconds)) < 0
+                    && report.MeasuredAt >= same.MeasuredAt)
+                    report.MeasuredAt = same.MeasuredAt.AddMilliseconds(-1);
+
+                if (same is not null && SameMeasurement(same, report)
+                    && report.MeasuredAt - same.MeasuredAt is var later && later <= MergeReports && later >= -MergeReports)
+                {
+                    if (later > TimeSpan.Zero)
+                    {
+                        same.MeasuredAt = report.MeasuredAt;
+                        same.ReceivedAt = now;
+                        same.GatewayDeviceId = gatewayId;
+                        same.NewestSequence = Math.Max(same.NewestSequence, report.NewestSequence);
+                        same.FullTestAgeMinutes = report.FullTestAgeMinutes;
+                        same.UptimeSeconds = report.UptimeSeconds;
+                        (same.Signature, same.SignatureKeyId, same.SignedStatus, same.BootCounter) =
+                            (report.Signature, report.SignatureKeyId, report.SignedStatus, report.BootCounter);
+                        var legacy = await db.DeviceStatuses.FindAsync([same.Id], ct);
+                        if (legacy is not null) legacy.ReceivedAt = report.MeasuredAt;
+                        changed = true;
+                    }
+                }
+                else
+                {
+                    db.TowerReports.Add(report);
+                    // The older status routes have no "unverified", so they only get what may stand for the tower.
+                    if ((!strict || trusted || verified is null || ReportTrust.Alarming((TowerState)report.State))
+                        && LegacyStatus(report) is { } legacy) db.DeviceStatuses.Add(legacy);
+                    if (trusted && (verified is null || report.MeasuredAt >= verified.MeasuredAt)) verified = report;
+                    if (any is null || report.MeasuredAt >= any.MeasuredAt) any = report;
+                    changed = true;
+                }
+            }
         }
 
         // The receipt
         var highest = records.Count == 0 ? 0 : records.Max(r => (long)r.Record.Sequence);
         log.Newest = Math.Max(log.Newest, Math.Max(section.Newest, highest));
         var saved = new SortedSet<long>(await db.TowerEvents.AsNoTracking()
-            .Where(e => e.DeviceId == deviceId && e.LogId == logId && e.Sequence > log.SavedUpTo)
+            .Where(e => e.DeviceId == deviceId && e.LogId == logId && e.Sequence > log.SavedUpTo
+                && (!strict || e.Verification == ReportTrust.Verified))
             .Select(e => e.Sequence)
             .ToListAsync(ct));
-        saved.UnionWith(records.Select(r => (long)r.Record.Sequence).Where(n => n > log.SavedUpTo));
+        saved.UnionWith(held.Values
+            .Where(e => e.Sequence > log.SavedUpTo && (!strict || e.Verification == ReportTrust.Verified))
+            .Select(e => e.Sequence));
 
-        // What the tower no longer has can never arrive: count it as lost and move on.
+        // What the tower no longer has can never arrive: count it as lost and move on. The claim is not signed,
+        // so for a tower with a key it is only taken alongside something the tower did sign.
         long first = section.FirstAvailable;
-        if (first > log.SavedUpTo + 1 && first <= log.Newest + 1)
+        var vouched = !strict || statusState == Verification.Verified
+            || records.Any(r => r.State == Verification.Verified);
+        if (vouched && first > log.SavedUpTo + 1 && first <= log.Newest + 1)
         {
             var below = saved.Count(n => n < first);
             log.LostCount += first - 1 - log.SavedUpTo - below;
@@ -183,59 +277,178 @@ public sealed class TowerIngestService(RiverSentryDbContext db, ILogger<TowerIng
             next = number + 1;
         }
 
-        // The measured state
-        var latest = await db.TowerReports.Where(r => r.DeviceId == deviceId)
-            .OrderByDescending(r => r.MeasuredAt).FirstOrDefaultAsync(ct);
-        if (section.Status is { } status && status.AgeSeconds != TowerStatusBlock.AgeUnknown
-            && status.AgeSeconds <= OldestReport.TotalSeconds)
-        {
-            var report = ToReport(deviceId, gatewayId, logId, section.Newest, status, now);
-            if (latest is not null && SameMeasurement(latest, report)
-                && report.MeasuredAt - latest.MeasuredAt is var later && later <= MergeReports && later >= -MergeReports)
-            {
-                if (later > TimeSpan.Zero)
-                {
-                    latest.MeasuredAt = report.MeasuredAt;
-                    latest.ReceivedAt = now;
-                    latest.GatewayDeviceId = gatewayId;
-                    latest.NewestSequence = Math.Max(latest.NewestSequence, report.NewestSequence);
-                    latest.FullTestAgeMinutes = report.FullTestAgeMinutes;
-                    var legacy = await db.DeviceStatuses.FindAsync([latest.Id], ct);
-                    if (legacy is not null) legacy.ReceivedAt = report.MeasuredAt;
-                    changed = true;
-                }
-            }
-            else
-            {
-                db.TowerReports.Add(report);
-                if (LegacyStatus(report) is { } legacy) db.DeviceStatuses.Add(legacy);
-                if (latest is null || report.MeasuredAt >= latest.MeasuredAt) latest = report;
-                changed = true;
-            }
-        }
-
         var parts = await db.IncidentTowers.Where(t => t.DeviceId == deviceId
-                && (t.IsActive || t.EndedByReportAt != null || t.OffSequence != null))
+                && (t.IsActive || t.EndedByReportAt != null || t.OffSequence != null || t.VerifiedOnSequence != null))
             .ToListAsync(ct);
         parts = parts.Union(db.IncidentTowers.Local.Where(t => t.DeviceId == deviceId)).ToList();
         foreach (var part in parts)
         {
-            Resolve(part, latest);
+            Resolve(part, verified, any);
             Publish(device, part, now);
         }
 
-        changed |= Show(device, latest, parts, now);
+        changed |= Show(device, ReportTrust.Pick(verified, any), parts, now);
 
         log.UpdatedAt = now;
         log.GatewayDeviceId = gatewayId;
         await db.SaveChangesAsync(ct);
 
+        var notVerified = strict && records.Any(r =>
+            held[(r.Record.Sequence, r.Fingerprint)].Verification != ReportTrust.Verified);
         return (new TowerReceipt(section.NodeId, section.LogId, (uint)log.SavedUpTo,
-            bad ? ReceiptCode.BadRecord : ReceiptCode.Ok, missing), changed);
+            notVerified ? ReceiptCode.NotVerified : bad ? ReceiptCode.BadRecord : ReceiptCode.Ok, missing), changed);
+    }
+
+    private async Task<bool> ApplyPhonesAsync(
+        Guid deviceId, long logId, TowerSection section, RecordChecker checker, HashSet<Guid> forged, DateTime now,
+        CancellationToken ct)
+    {
+        var changed = false;
+        for (var i = 0; i < section.Phones.Count; i++)
+        {
+            var phone = section.Phones[i];
+            int session = phone.Session;
+            var signature = i < section.PhoneSignatures.Count ? section.PhoneSignatures[i] : null;
+            var hash = phone.ContentHash;
+            var state = hash is null ? Verification.Unsigned
+                : checker.Check(SignedMessage.Phone, logId, hash, signature?.KeyId, signature?.Signature);
+            if (state == Verification.BadSignature) forged.Add(deviceId);
+
+            var row = db.TowerPhones.Local.FirstOrDefault(
+                    p => p.DeviceId == deviceId && p.LogId == logId && p.Session == session)
+                ?? await db.TowerPhones.SingleOrDefaultAsync(
+                    p => p.DeviceId == deviceId && p.LogId == logId && p.Session == session, ct);
+            if (row is null)
+            {
+                row = new TowerPhone
+                {
+                    Id = Guid.CreateVersion7(), DeviceId = deviceId, LogId = logId, Session = session, ReceivedAt = now
+                };
+                db.TowerPhones.Add(row);
+            }
+            else if (!RecordChecker.Better(state, row.Verification))
+            {
+                continue;
+            }
+            row.Role = phone.Role;
+            row.BondId = phone.BondId;
+            row.PhoneTime = TowerClock(1, phone.PhoneTimeSeconds, now);
+            row.Latitude = Degrees(phone.LatitudeE7, 90);
+            row.Longitude = Degrees(phone.LongitudeE7, 180);
+            (row.InstallId, row.Manufacturer, row.Model, row.Os, row.AppVersion, row.Person) =
+                (phone.InstallId, phone.Manufacturer, phone.Model, phone.Os, phone.AppVersion, phone.Person);
+            row.ContentHash = hash;
+            row.Signature = signature?.Signature;
+            row.SignatureKeyId = signature?.KeyId;
+            row.Verification = (byte)state;
+            changed = true;
+        }
+        return changed;
+    }
+
+    /// <summary>
+    /// After a tower's identity keys change: stored records are checked against them again, records dated after
+    /// a key was compromised are flagged, and what is shown is worked out afresh. Verified records stay verified.
+    /// </summary>
+    public async Task RecheckAsync(Guid deviceId, CancellationToken ct)
+    {
+        for (var attempt = 1; ; attempt++)
+        {
+            db.ChangeTracker.Clear();
+            try
+            {
+                await RecheckOnceAsync(deviceId, ct);
+                break;
+            }
+            catch (DbUpdateException ex) when (attempt < 4)
+            {
+                logger.LogInformation(ex, "Rechecking records collided with an upload; trying again.");
+            }
+        }
+        db.ChangeTracker.Clear();
+    }
+
+    private async Task RecheckOnceAsync(Guid deviceId, CancellationToken ct)
+    {
+        var now = DateTime.UtcNow;
+        var device = await db.Devices.Include(d => d.ProductType).SingleAsync(d => d.Id == deviceId, ct);
+        if (TowerNodeId.FromMac(device.MacAddress) is not { } node) return;
+        var keys = await db.TowerIdentityKeys.AsNoTracking().Where(k => k.DeviceId == deviceId).ToListAsync(ct);
+        var checker = new RecordChecker(keys, node);
+
+        // What was compromised, and since when.
+        var compromised = keys.Where(k => k.CompromisedSince != null)
+            .ToDictionary(k => Convert.ToHexString(k.KeyId), k => k.CompromisedSince!.Value);
+        bool Doubtful(byte[]? keyId, DateTime at) =>
+            keyId is not null && compromised.TryGetValue(Convert.ToHexString(keyId), out var since) && at >= since;
+
+        var events = await db.TowerEvents
+            .Where(e => e.DeviceId == deviceId && e.SignatureKeyId != null)
+            .OrderBy(e => e.LogId).ThenBy(e => e.Sequence).ToListAsync(ct);
+        foreach (var row in events)
+        {
+            if (row.Verification == ReportTrust.Verified)
+            {
+                row.NeedsReview |= Doubtful(row.SignatureKeyId, row.OccurredAt ?? row.ReceivedAt);
+                continue;
+            }
+            var state = checker.Check(SignedMessage.Event, row.LogId, TowerSigning.EventBody(row.Record),
+                row.SignatureKeyId, row.Signature);
+            row.Verification = (byte)state;
+            if (state == Verification.Verified && TowerEventRecord.Decode(row.Record) is { } record)
+                await ApplyToIncidentAsync(device, node, record, row, true, ct);
+        }
+
+        foreach (var row in await db.TowerReports.Where(r => r.DeviceId == deviceId && r.SignatureKeyId != null)
+                     .ToListAsync(ct))
+        {
+            if (row.Verification == ReportTrust.Verified)
+            {
+                row.NeedsReview |= Doubtful(row.SignatureKeyId, row.MeasuredAt);
+                continue;
+            }
+            var state = checker.Check(SignedMessage.Status, row.LogId, row.SignedStatus!, row.SignatureKeyId,
+                row.Signature);
+            row.Verification = (byte)state;
+            if (state != Verification.Verified || row.SignedStatus is not { } signed) continue;
+            var clock = TowerClock(signed[48], BinaryPrimitives.ReadUInt32LittleEndian(signed.AsSpan(49)), row.ReceivedAt);
+            if (clock < row.MeasuredAt) row.MeasuredAt = clock.Value;
+        }
+
+        foreach (var row in await db.TowerPhones.Where(p => p.DeviceId == deviceId && p.SignatureKeyId != null)
+                     .ToListAsync(ct))
+        {
+            if (row.Verification == ReportTrust.Verified)
+                row.NeedsReview |= Doubtful(row.SignatureKeyId, row.ReceivedAt);
+            else if (row.ContentHash is { } hash)
+                row.Verification = (byte)checker.Check(SignedMessage.Phone, row.LogId, hash, row.SignatureKeyId,
+                    row.Signature);
+        }
+        await db.SaveChangesAsync(ct);
+
+        var parts = await db.IncidentTowers.Include(t => t.Incident).Where(t => t.DeviceId == deviceId).ToListAsync(ct);
+        foreach (var part in parts.Where(p => p.VerifiedOffSequence != null))
+        {
+            // Only ends that are still believed count: doubt may bring an alarm back, never take one away.
+            part.VerifiedOffSequence = events
+                .Where(e => e.LogId == part.VerifiedLogId && e.Type == (byte)TowerEventType.AlarmOff
+                    && e.IncidentNode == part.Incident.OriginNode && e.IncidentSequence == part.Incident.OriginSequence
+                    && e.Verification == ReportTrust.Verified && !e.NeedsReview)
+                .Max(e => (long?)e.Sequence);
+        }
+
+        var latest = (await ReportTrust.LatestAsync(db, [deviceId], ct)).GetValueOrDefault(deviceId);
+        foreach (var part in parts)
+        {
+            Resolve(part, latest?.Verified, latest?.Any);
+            Publish(device, part, now);
+        }
+        Show(device, latest?.Shown, parts, now);
+        await db.SaveChangesAsync(ct);
     }
 
     private async Task ApplyToIncidentAsync(
-        Device device, uint node, TowerEventRecord record, TowerEvent stored, CancellationToken ct)
+        Device device, uint node, TowerEventRecord record, TowerEvent stored, bool verified, CancellationToken ct)
     {
         var on = record.Type == TowerEventType.AlarmOn;
         if (!on && record.Type != TowerEventType.AlarmOff) return;
@@ -276,16 +489,55 @@ public sealed class TowerIngestService(RiverSentryDbContext db, ILogger<TowerIng
             incident.Towers.Add(part);
             db.IncidentTowers.Add(part);
         }
-        else if (part.LogId != stored.LogId)
+
+        long sequence = record.Sequence;
+
+        // What verified records say is kept apart, so that nothing unverified can change it.
+        if (verified)
+        {
+            if (on)
+            {
+                if (part.VerifiedLogId != stored.LogId)
+                {
+                    part.VerifiedLogId = stored.LogId;
+                    part.VerifiedOnSequence = part.VerifiedOffSequence = null;
+                }
+                if (part.VerifiedOnSequence is null || sequence > part.VerifiedOnSequence)
+                {
+                    part.VerifiedOnSequence = sequence;
+                    part.VerifiedOnReceivedAt = stored.ReceivedAt;
+                }
+            }
+            else
+            {
+                part.VerifiedLogId ??= stored.LogId;
+                if (part.VerifiedLogId == stored.LogId
+                    && (part.VerifiedOffSequence is null || sequence > part.VerifiedOffSequence))
+                    part.VerifiedOffSequence = sequence;
+            }
+        }
+
+        if (part.LogId != stored.LogId)
         {
             if (!on) return; // numbers of another log say nothing about this one
             part.LogId = stored.LogId;
             part.OnSequence = part.OffSequence = null;
         }
 
-        if (on && (part.OnSequence is null || record.Sequence > part.OnSequence))
+        if (on)
         {
-            part.OnSequence = record.Sequence;
+            var newer = part.OnSequence is null || sequence > part.OnSequence;
+            var drill = IsDrill((byte)record.AlarmKind, (byte)record.Reality);
+            var shownDrill = IsDrill(part.AlarmKind, part.Reality);
+            // What describes the alarm comes from the newest "on"; an unverified one may make a verified drill
+            // real, and a verified drill does not make a newer real one a drill.
+            var verifiedAlarm = part.VerifiedOnSequence is { } start
+                && (part.VerifiedOffSequence is not { } end || start > end);
+            var describes = verified
+                ? part.VerifiedOnSequence == sequence && !(part.OnSequence > sequence && !shownDrill && drill)
+                : newer && (!verifiedAlarm || shownDrill && !drill);
+            if (newer) part.OnSequence = sequence;
+            if (!describes) return;
             part.AlarmKind = (byte)record.AlarmKind;
             part.Cause = (byte)record.Cause;
             part.Reality = (byte)record.Reality;
@@ -295,33 +547,53 @@ public sealed class TowerIngestService(RiverSentryDbContext db, ILogger<TowerIng
             part.OnAt = stored.OccurredAt;
             part.OnReceivedAt = stored.ReceivedAt;
         }
-        else if (!on && (part.OffSequence is null || record.Sequence > part.OffSequence))
+        else if (part.OffSequence is null || sequence > part.OffSequence)
         {
-            part.OffSequence = record.Sequence;
+            part.OffSequence = sequence;
             part.OffAt = stored.OccurredAt;
             part.OffReceivedAt = stored.ReceivedAt;
         }
     }
 
-    private static bool Alarming(TowerState state) =>
-        state is >= TowerState.AlarmWater and <= TowerState.AlarmShooter;
+    private static bool Alarming(TowerState state) => ReportTrust.Alarming(state);
 
     /// <summary>
     /// Whether this tower's part is still going. It never ends by age: only by its "off" event, or by a report
-    /// measured after the "on" that says the tower is not alarming.
+    /// measured after the "on" that says the tower is not alarming. What was verified is ended only by verified
+    /// records; what is unverified raises an alarm on top of that, and verified or unverified records may end it.
     /// </summary>
-    private static void Resolve(IncidentTower part, TowerReport? latest)
+    private static void Resolve(IncidentTower part, TowerReport? verified, TowerReport? any)
     {
-        part.EndedByReportAt = null;
-        var on = part.OnSequence is { } start && (part.OffSequence is not { } end || start > end);
-        if (on && latest is not null && !Alarming((TowerState)latest.State))
-        {
-            var after = latest.LogId == part.LogId
-                ? latest.NewestSequence >= part.OnSequence
-                : latest.MeasuredAt > part.OnReceivedAt;
-            if (after) part.EndedByReportAt = latest.MeasuredAt;
-        }
-        part.IsActive = on && part.EndedByReportAt is null;
+        var verifiedOpen = part.VerifiedOnSequence is { } start
+            && (part.VerifiedOffSequence is not { } end || start > end);
+        DateTime? verifiedEnd = null;
+        if (verifiedOpen && verified is not null && !Alarming((TowerState)verified.State)
+            && (verified.LogId == part.VerifiedLogId
+                ? verified.NewestSequence >= part.VerifiedOnSequence
+                // Another log: only the tower's own clock shows that it was measured later.
+                : ReportTrust.HasSignedTime(verified) && verified.MeasuredAt > part.VerifiedOnReceivedAt))
+            verifiedEnd = verified.MeasuredAt;
+
+        var on = part.OnSequence is { } began && (part.OffSequence is not { } ended || began > ended);
+        var covered = part.LogId == part.VerifiedLogId
+            && Math.Max(part.VerifiedOnSequence ?? 0, part.VerifiedOffSequence ?? 0) >= part.OnSequence;
+        DateTime? reportEnd = null;
+        if (on && !covered)
+            foreach (var report in new[] { verified, any })
+                if (report is not null && !Alarming((TowerState)report.State)
+                    && (report.LogId == part.LogId
+                        ? report.NewestSequence >= part.OnSequence
+                        : report.MeasuredAt > part.OnReceivedAt))
+                {
+                    reportEnd = report.MeasuredAt;
+                    break;
+                }
+
+        var verifiedActive = verifiedOpen && verifiedEnd is null;
+        part.IsActive = verifiedActive || on && !covered && reportEnd is null;
+        part.EndedByReportAt = part.IsActive ? null : verifiedEnd ?? reportEnd;
+        part.Verified = part.IsActive ? verifiedActive
+            : part.VerifiedOnSequence != null && (part.VerifiedOffSequence > part.VerifiedOnSequence || verifiedEnd != null);
     }
 
     /// <summary>
@@ -341,7 +613,8 @@ public sealed class TowerIngestService(RiverSentryDbContext db, ILogger<TowerIng
             Reality = part.Reality, Cause = part.Cause,
             StartedAt = part.OnAt ?? part.OnReceivedAt ?? now, StartedByTowerClock = part.OnAt is not null,
             EndedAt = part.IsActive ? null : part.EndedByReportAt ?? part.OffAt ?? part.OffReceivedAt,
-            EndedByReport = !part.IsActive && part.EndedByReportAt is not null, RecordedAt = now
+            EndedByReport = !part.IsActive && part.EndedByReportAt is not null, RecordedAt = now,
+            Verified = part.Verified
         });
         part.PublishedState = state;
         part.PublishedOnSequence = on;
@@ -367,8 +640,7 @@ public sealed class TowerIngestService(RiverSentryDbContext db, ILogger<TowerIng
         else
         {
             var measured = (TowerState)latest.State;
-            var cleared = Alarming(measured)
-                && parts.Any(p => p.LogId == latest.LogId && p.OffSequence > latest.NewestSequence);
+            var cleared = Alarming(measured) && parts.Any(p => ClearedSince(p, latest));
             // Disarmed is not armed: the old states have no word for it, so it is Unknown to them.
             state = cleared ? DeviceState.Unknown : measured switch
             {
@@ -406,13 +678,18 @@ public sealed class TowerIngestService(RiverSentryDbContext db, ILogger<TowerIng
         return changed;
     }
 
+    /// <summary>Whether an "off" newer than the report has been heard; an unverified one never clears a verified report.</summary>
+    public static bool ClearedSince(IncidentTower part, TowerReport report) => ReportTrust.IsTrusted(report)
+        ? part.VerifiedLogId == report.LogId && part.VerifiedOffSequence > report.NewestSequence
+        : part.LogId == report.LogId && part.OffSequence > report.NewestSequence;
+
     public static bool IsDrill(byte kind, byte reality) =>
         kind == (byte)TowerAlarmKind.Drill || reality == (byte)TowerReality.Drill;
 
     private static TowerReport ToReport(
-        Guid deviceId, Guid gatewayId, long logId, long newest, TowerStatusBlock s, DateTime now) => new()
+        Guid deviceId, Guid gatewayId, long logId, long newest, TowerStatusBlock s, DateTime measured, DateTime now) => new()
     {
-        Id = Guid.CreateVersion7(), DeviceId = deviceId, MeasuredAt = now.AddSeconds(-(double)s.AgeSeconds),
+        Id = Guid.CreateVersion7(), DeviceId = deviceId, MeasuredAt = measured, UptimeSeconds = s.UptimeSeconds,
         ReceivedAt = now, GatewayDeviceId = gatewayId, LogId = logId, NewestSequence = newest, State = (byte)s.State,
         WaterInputs = s.WaterInputs == TowerEventRecord.Unmeasured ? null : s.WaterInputs,
         BatteryVolts = Volts(s.BatteryVoltsX10), DcVolts = Volts(s.DcVoltsX10), FirmwareVersion = s.FirmwareVersion,
@@ -427,7 +704,7 @@ public sealed class TowerIngestService(RiverSentryDbContext db, ILogger<TowerIng
     private static double? Volts(byte x10) => x10 == TowerEventRecord.Unmeasured ? null : x10 / 10.0;
 
     private static bool SameMeasurement(TowerReport a, TowerReport b) =>
-        (a.LogId, a.State, a.WaterInputs, a.BatteryVolts, a.DcVolts, a.FirmwareVersion, a.HealthFormat,
+        a.Verification == b.Verification && (a.SignatureKeyId ?? []).AsSpan().SequenceEqual(b.SignatureKeyId) && (a.LogId, a.State, a.WaterInputs, a.BatteryVolts, a.DcVolts, a.FirmwareVersion, a.HealthFormat,
             a.HealthOverall, a.FaultMask, a.PassMask, a.UnknownMask, a.FirmwareMask, a.ConfigMask)
         == (b.LogId, b.State, b.WaterInputs, b.BatteryVolts, b.DcVolts, b.FirmwareVersion, b.HealthFormat,
             b.HealthOverall, b.FaultMask, b.PassMask, b.UnknownMask, b.FirmwareMask, b.ConfigMask);

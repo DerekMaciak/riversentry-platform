@@ -7,7 +7,8 @@ namespace RiverSentry.Contracts.DTOs.V1;
 // Shapes of /api/v1. Roles are sent as their names.
 
 public sealed record MeDto(
-    Guid Id, string? Email, string? DisplayName, bool IsPlatformAdmin, IReadOnlyList<GrantDto> Grants);
+    Guid Id, string? Email, string? DisplayName, bool IsPlatformAdmin, IReadOnlyList<GrantDto> Grants,
+    bool IsPlatformTechnician = false);
 
 /// <param name="SignInAccountRemoved">The Entra sign-in account itself is not removed by the platform yet.</param>
 public sealed record AccountDeletedDto(bool PersonalDataRemoved, bool SignInAccountRemoved);
@@ -31,7 +32,8 @@ public sealed class CreateGrantRequest
     public Guid? AreaId { get; set; }
 }
 
-public sealed record UserDto(Guid Id, string? Email, string? DisplayName, bool IsPlatformAdmin, DateTime CreatedAt);
+public sealed record UserDto(Guid Id, string? Email, string? DisplayName, bool IsPlatformAdmin, DateTime CreatedAt,
+    bool IsPlatformTechnician = false);
 
 public sealed class SetPlatformAdminRequest
 {

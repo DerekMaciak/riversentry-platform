@@ -26,6 +26,8 @@ public sealed record EffectiveAccess(
     IReadOnlyDictionary<Guid, DeviceAccess> Devices,
     IReadOnlyDictionary<Guid, AccessRole> Areas)
 {
+    public bool IsPlatformTechnician { get; init; }
+
     public static EffectiveAccess None(Guid userId) =>
         new(userId, false, new Dictionary<Guid, FamilyAccess>(), new Dictionary<Guid, DeviceAccess>(),
             new Dictionary<Guid, AccessRole>());

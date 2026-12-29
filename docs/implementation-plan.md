@@ -156,6 +156,13 @@ failed it. A deploy still leaves dev answering 502 for about five minutes. Not k
 small plan being busy while both apps restart, not proven); one segmentation fault of the API process at
 15:46 UTC (no dump kept). Production was not looked at or changed.
 
+## Tower identity (platform side)
+
+Phase 1 of the firmware repository's `tower-identity-design.md`; what it does and what it leaves out is in
+[tower-identity.md](tower-identity.md). One additive migration (`TowerIdentity`). Not verified: any real tower
+or controller; the screens signed in on DEV or on a real phone. Multi-factor sign-in for register and revoke
+is not enforced.
+
 ## Testing sign-in before Entra is set up
 
 Tests and local runs may use a test identity. It is allowed only when the environment is

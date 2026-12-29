@@ -45,9 +45,9 @@ public sealed class LiveViews(RiverSentryDbContext db)
             db.Incidents.Where(i => i.Towers.Any(t => t.IsActive) || i.UpdatedAt >= since), towers, ids, access, ct);
 
         var reported = seen.Where(t => t.LastIngestAt != null).Select(t => t.Id).ToList();
-        var latest = await LatestReportsAsync(reported, ct);
+        var latest = await ReportTrust.LatestAsync(db, reported, ct);
         var flags = seen.Where(t => t.LastIngestAt != null || t.Simulated)
-            .Select(t => Flags(t, latest.GetValueOrDefault(t.Id), access is not null))
+            .Select(t => Flags(t, latest.GetValueOrDefault(t.Id)?.Shown, access is not null))
             .ToList();
 
         return new LiveDto(DateTime.UtcNow, incidents, flags);
@@ -59,7 +59,8 @@ public sealed class LiveViews(RiverSentryDbContext db)
         var tower = towers.FirstOrDefault(t => t.Id == id);
         if (tower is null) return null;
         var names = towers.ToDictionary(t => t.Id, t => t.Name);
-        var report = (await LatestReportsAsync([id], ct)).GetValueOrDefault(id);
+        var latest = (await ReportTrust.LatestAsync(db, [id], ct)).GetValueOrDefault(id);
+        var report = latest?.Shown;
         string? Name(Guid gateway) => gateway == id ? "its own connection"
             : access.IsPlatformAdmin || access.Devices.ContainsKey(gateway) ? names.GetValueOrDefault(gateway) : "another tower";
 
@@ -71,7 +72,13 @@ public sealed class LiveViews(RiverSentryDbContext db)
                 ReportedState.AsUtc(report.MeasuredAt), fresh, StateWord((TowerState)report.State), Overall(report),
                 Checks(report), report.BatteryVolts, report.DcVolts,
                 report.WaterInputs is { } w ? (w & 1) != 0 : null, report.WaterInputs is { } x ? (x & 2) != 0 : null,
-                report.FullTestAgeMinutes, FirmwareText(report.FirmwareVersion), Name(report.GatewayDeviceId));
+                report.FullTestAgeMinutes, FirmwareText(report.FirmwareVersion), Name(report.GatewayDeviceId),
+                ReportTrust.IsTrusted(report),
+                latest!.Any is var newer && newer.Id != report.Id && newer.MeasuredAt > report.MeasuredAt
+                    && !ReportTrust.IsTrusted(newer)
+                    ? new UnverifiedReportDto(ReportedState.AsUtc(newer.MeasuredAt),
+                        StateWord((TowerState)newer.State), Name(newer.GatewayDeviceId))
+                    : null);
         }
 
         var log = await db.TowerLogs.AsNoTracking().Where(l => l.DeviceId == id)
@@ -86,23 +93,13 @@ public sealed class LiveViews(RiverSentryDbContext db)
         var events = stored.Select(e => new TowerLogEntryDto(
             e.Sequence, EventWord((TowerEventType)e.Type), EventDetail(e),
             e.OccurredAt is { } at ? ReportedState.AsUtc(at) : null, ReportedState.AsUtc(e.ReceivedAt),
-            Name(e.GatewayDeviceId))).ToList();
+            Name(e.GatewayDeviceId), e.Verification == ReportTrust.Verified, e.NeedsReview)).ToList();
 
         var seen = towers.Where(t => Sees(access, t)).Select(t => t.Id).ToHashSet();
         var incidents = await IncidentsAsync(db.Incidents.Where(i => i.Towers.Any(t => t.DeviceId == id)),
             towers, seen, access, ct, 20);
 
         return new TowerLiveDto(Flags(tower, report, true), health, cloud, events, incidents);
-    }
-
-    private async Task<Dictionary<Guid, TowerReport>> LatestReportsAsync(List<Guid> ids, CancellationToken ct)
-    {
-        if (ids.Count == 0) return [];
-        var rows = await db.TowerReports.AsNoTracking()
-            .Where(r => ids.Contains(r.DeviceId)
-                && r.MeasuredAt == db.TowerReports.Where(o => o.DeviceId == r.DeviceId).Max(o => o.MeasuredAt))
-            .ToListAsync(ct);
-        return rows.GroupBy(r => r.DeviceId).ToDictionary(g => g.Key, g => g.First());
     }
 
     private static TowerFlagsDto Flags(Tower tower, TowerReport? report, bool signedIn)
@@ -113,7 +110,8 @@ public sealed class LiveViews(RiverSentryDbContext db)
             fresh && report!.State == (byte)TowerState.Disarmed,
             report is not null && (report.FaultMask & waterChecks) != 0,
             signedIn ? (report is null ? "unknown" : Overall(report)) : null,
-            report is null ? null : ReportedState.AsUtc(report.MeasuredAt));
+            report is null ? null : ReportedState.AsUtc(report.MeasuredAt),
+            report is not null && ReportTrust.IsTrusted(report));
     }
 
     /// <summary>The tower's own verdict, never read as better than its masks, and unknown once old.</summary>
@@ -205,7 +203,7 @@ public sealed class LiveViews(RiverSentryDbContext db)
                     return new IncidentTowerDto(p.DeviceId, byId[p.DeviceId].Name, p.IsActive, cause, p.Hops,
                         Utc(p.OnAt), Utc(p.OnReceivedAt ?? p.OffReceivedAt)!.Value, Utc(ended),
                         p.EndedByReportAt is not null,
-                        phone is null ? null : Phone(phone));
+                        phone is null ? null : Phone(phone), p.Verified);
                 })
                 .ToList();
 
@@ -234,7 +232,8 @@ public sealed class LiveViews(RiverSentryDbContext db)
                 family.FirstOrDefault()?.FamilyName, causeText,
                 origin is not null && visible.Contains(origin.Id) ? origin.Id : null, parts,
                 !active ? [] : family.Where(t => visible.Contains(t.Id) && !recorded.Contains(t.Id))
-                    .Select(t => t.Name).OrderBy(n => n).ToList()));
+                    .Select(t => t.Name).OrderBy(n => n).ToList(),
+                incident.Towers.Any(p => (!active || p.IsActive) && p.Verified)));
         }
         return result;
     }
@@ -244,7 +243,8 @@ public sealed class LiveViews(RiverSentryDbContext db)
         static string? Text(string value) => value.Length == 0 ? null : value;
         var role = p.Role switch { 1 => "Technician", 2 => "Owner administrator", 3 => "Owner member", _ => "Role not reported" };
         return new PhoneDto(role, Text(p.Person), Text(p.Manufacturer), Text(p.Model), Text(p.Os), Text(p.AppVersion),
-            Text(p.InstallId), p.BondId, Utc(p.PhoneTime), p.Latitude, p.Longitude);
+            Text(p.InstallId), p.BondId, Utc(p.PhoneTime), p.Latitude, p.Longitude,
+            p.Verification == ReportTrust.Verified);
     }
 
     private static DateTime? Utc(DateTime? at) => at is { } value ? ReportedState.AsUtc(value) : null;

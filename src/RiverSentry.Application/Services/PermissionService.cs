@@ -24,6 +24,12 @@ public sealed class PermissionService(IAccessQuery query)
 
     public static Permit Platform(EffectiveAccess access) => access.IsPlatformAdmin ? Permit.Allowed : Permit.Denied;
 
+    /// <summary>
+    /// Registering, replacing and revoking tower identity keys: River Sentry's own people, one person alone.
+    /// </summary>
+    public static Permit Identity(EffectiveAccess access) =>
+        access.IsPlatformAdmin || access.IsPlatformTechnician ? Permit.Allowed : Permit.Denied;
+
     public static Permit Tower(EffectiveAccess access, Guid deviceId, AccessRole needed) =>
         access.IsPlatformAdmin ? Permit.Allowed
         : Decide(access.Devices.TryGetValue(deviceId, out var tower) ? tower.Role : null, needed);

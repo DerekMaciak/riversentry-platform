@@ -73,6 +73,14 @@ public sealed class IngestController(
         }
 
         var outcome = await ingest.IngestAsync(gateway, request, ct);
+        foreach (var tower in outcome.BadSignatures)
+        {
+            // Once a day for each tower: a tower repeats what was not accepted.
+            var seen = $"bad-signature:{tower}:{DateTime.UtcNow:yyyyMMdd}";
+            if (cache.TryGetValue(seen, out _)) continue;
+            cache.Set(seen, true, TimeSpan.FromDays(1));
+            await Refusals.RecordAsync(HttpContext, "Device", tower.ToString(), "Bad tower signature");
+        }
         if (outcome.Changed)
         {
             cache.Remove(LiveController.PublicKey);

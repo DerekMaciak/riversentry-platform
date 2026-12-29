@@ -24,7 +24,8 @@ radio have been handled.
 - Only gateways need a key. Keep it in protected storage; never print it or send it over LoRa.
 - A key uploads for its own tower and for other towers **in the same family**, and only under its own node
   number. So a stolen key can write false records for that family, and nothing else.
-- Records are **not** signed by the origin tower. Over LoRa they are protected by the family key.
+- The upload key does not say who made a record. A tower signs its own records with its identity key
+  ([tower-identity.md](tower-identity.md)); unsigned ones are accepted and labelled unverified.
 
 ## 3. Request
 
@@ -39,7 +40,7 @@ At most 65,536 bytes. All numbers little-endian. No padding.
 | Offset | Size | Field |
 |---|---|---|
 | 0 | 4 | `RSU1` |
-| 4 | 1 | version = 1 |
+| 4 | 1 | version: 1, or 2 when anything is signed |
 | 5 | 1 | 0 |
 | 6 | 2 | number of tower sections |
 | 8 | 4 | gateway's node number (must be the key's tower) |
@@ -59,6 +60,10 @@ At most 65,536 bytes. All numbers little-endian. No padding.
 | 19 | 1 | 0 |
 
 Followed by the event records, then the phone records, then the status block.
+
+**Version 2** differs only in that each event record, each phone record and the status block is followed by a
+flag byte: 0, or 1 and then the key ID (8) and signature (64). A signed status continues with boot counter (4),
+clock quality (1) and Unix time at measurement (4). Version 1 stays accepted.
 
 The log id is **new work for the firmware**. Without it, an erased log that starts again at 1 looks like
 repeats (they are still stored, and counted as "numbers reused", but the receipt cannot be trusted).
@@ -148,7 +153,7 @@ Each receipt:
 | 4 | origin node number |
 | 4 | log id |
 | 4 | **saved up to**: every event up to this number is stored (or was declared gone) |
-| 1 | code: 0 ok, 1 unknown tower, 2 some records bad, 3 try again |
+| 1 | code: 0 ok, 1 unknown tower, 2 some records bad, 3 try again, 4 stored but not verified, keep your copy |
 | 1 | number of missing ranges (at most 8) |
 | 2 | 0 |
 | 8 each | missing from, to (inclusive) |

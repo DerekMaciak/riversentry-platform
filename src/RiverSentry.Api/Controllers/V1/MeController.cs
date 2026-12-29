@@ -19,7 +19,7 @@ public sealed class MeController(RiverSentryDbContext db, PermissionService perm
             Db.AccessGrants.Where(g => g.UserId == user.Id && g.RevokedAt == null), ct);
 
         return new MeDto(user.Id, SignedInUserMiddleware.RealEmail(user.Email), user.DisplayName,
-            user.IsPlatformAdmin, grants);
+            user.IsPlatformAdmin, grants, user.IsPlatformTechnician);
     }
 
     /// <summary>
@@ -51,6 +51,7 @@ public sealed class MeController(RiverSentryDbContext db, PermissionService perm
         user.Email = $"{id}@deleted.invalid";
         user.DisplayName = null;
         user.IsPlatformAdmin = false;
+        user.IsPlatformTechnician = false;
         user.LastLoginAt = null;
 
         await Db.SaveChangesAsync(ct);

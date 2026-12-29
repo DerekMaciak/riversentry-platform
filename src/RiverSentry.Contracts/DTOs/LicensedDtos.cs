@@ -13,13 +13,15 @@ public sealed record LicensedFamilyDto(Guid Id, string Name);
 public sealed record LicensedLocationDto(double Latitude, double Longitude, string? Description);
 
 /// <param name="State">"armed", "disarmed", "alarm" or "unknown". Old or missing data is "unknown".</param>
-public sealed record LicensedStatusDto(string State, bool Drill, DateTime? LastMeasuredAt);
+public sealed record LicensedStatusDto(string State, bool Drill, DateTime? LastMeasuredAt,
+    bool Verified = false);
 
 /// <param name="Overall">"ok", "warning", "fault", "incomplete" or "unknown"; "unknown" whenever not fresh.</param>
 /// <param name="BatteryVolts">Null when not measured, or when the measurement is old.</param>
 public sealed record LicensedHealthDto(
     string Overall, bool Fresh, DateTime? MeasuredAt, IReadOnlyList<HealthCheckDto> Checks, double? BatteryVolts,
-    double? DcVolts, bool? WaterSensor1Wet, bool? WaterSensor2Wet, string? FirmwareVersion);
+    double? DcVolts, bool? WaterSensor1Wet, bool? WaterSensor2Wet, string? FirmwareVersion,
+    bool Verified = false);
 
 /// <param name="Status">Null without the "status" permission.</param>
 /// <param name="Health">Null without the "health" permission.</param>
@@ -31,7 +33,8 @@ public sealed record LicensedTowerDto(
 /// <param name="Reality">"real", "drill" or "unknown". Treat "unknown" as real.</param>
 public sealed record LicensedAlarmDto(
     Guid IncidentId, string Kind, string Reality, string Cause, DateTime StartedAt, bool StartedByTowerClock,
-    DateTime? EndedAt, string? EndedBy);
+    DateTime? EndedAt, string? EndedBy,
+    bool Verified = false);
 
 /// <param name="Type">"alarm.started" or "alarm.ended".</param>
 public sealed record LicensedEventDto(

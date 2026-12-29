@@ -11,7 +11,7 @@ internal sealed class AccessQuery(RiverSentryDbContext db) : IAccessQuery
     {
         var user = await db.Users.AsNoTracking()
             .Where(u => u.Id == userId)
-            .Select(u => new { u.IsPlatformAdmin })
+            .Select(u => new { u.IsPlatformAdmin, u.IsPlatformTechnician })
             .SingleOrDefaultAsync(ct);
         if (user is null) return EffectiveAccess.None(userId);
 
@@ -77,6 +77,9 @@ internal sealed class AccessQuery(RiverSentryDbContext db) : IAccessQuery
             deviceRows.ToDictionary(d => d.Id,
                 d => new DeviceAccess(d.Id, d.FamilyId, d.IsPublic, Role(d.FamilyId, !d.IsPublic),
                     Direct(d.FamilyId), Area(d.FamilyId))),
-            areas);
+            areas)
+        {
+            IsPlatformTechnician = user.IsPlatformTechnician
+        };
     }
 }

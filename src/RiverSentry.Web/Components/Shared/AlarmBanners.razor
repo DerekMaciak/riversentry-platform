@@ -48,6 +48,7 @@
                     parts.Count == 1 ? "1 tower" : $"{parts.Count} towers",
                     $"started {TowerStatus.Age(incident.StartedAt).ToLowerInvariant()}",
                     TowerStatus.IsFresh(heard) ? null : "Current state not known",
+                    incident.Verified ? null : "Unverified",
                     incident.NotHeardFrom.Count == 0 ? null : $"Nothing heard about it from {string.Join(", ", incident.NotHeardFrom)}"
                 }.Where(x => x is not null));
                 list.Add(new Alarm(incident.Drill,

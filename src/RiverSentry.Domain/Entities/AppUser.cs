@@ -25,6 +25,9 @@ public class AppUser
     /// <summary>River Sentry platform administrator: a platform-wide role, not a grant.</summary>
     public bool IsPlatformAdmin { get; set; }
 
+    /// <summary>River Sentry technician: registers, replaces and revokes tower identity keys. Nothing else.</summary>
+    public bool IsPlatformTechnician { get; set; }
+
     // Navigation properties
     public ICollection<Subscription> Subscriptions { get; set; } = new List<Subscription>();
     public ICollection<DeviceRegistration> DeviceRegistrations { get; set; } = new List<DeviceRegistration>();

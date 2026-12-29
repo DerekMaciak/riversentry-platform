@@ -40,6 +40,10 @@
                         {
                             <span class="badge plain">SIMULATED: test data, not a real tower</span>
                         }
+                        @if (tower.Unverified)
+                        {
+                            <span class="badge unknown">Unverified</span>
+                        }
                     </div>
                     @if (tower.Disarmed && !tower.IsAlarm)
                     {
@@ -95,6 +99,14 @@
 
             <section class="card section" id="health">
                 <h2 class="section-title">Sensors</h2>
+                @if (_live?.Health is { Verified: false })
+                {
+                    <p class="status-note">Unverified: this report was not signed by the tower.</p>
+                }
+                @if (_live?.Health?.Unverified is { } newer)
+                {
+                    <p class="status-note">A newer unverified report says "@newer.State" (@TowerStatus.Age(newer.MeasuredAt).ToLowerInvariant()). The readings below are the last the tower signed.</p>
+                }
                 <dl class="kv">
                     @foreach (var (label, wet, sensor) in new[] {
                         ("Water Witch 1", _live?.Health is { } h1 ? h1.Water1 : _status?.WaterWitch1, "waterSensor1"),
@@ -152,6 +164,14 @@
                             <li class="row">
                                 <span class="grow">
                                     <b>@entry.What</b>
+                                    @if (!entry.Verified)
+                                    {
+                                        <span class="badge unknown">Unverified</span>
+                                    }
+                                    @if (entry.NeedsReview)
+                                    {
+                                        <span class="badge fault">Signed after its key was compromised: review</span>
+                                    }
                                     @if (entry.Detail is not null)
                                     {
                                         <span class="small">@entry.Detail</span>
@@ -162,6 +182,14 @@
                             </li>
                         }
                     </ul>
+                </section>
+            }
+
+            @if (_keys && !Shell.IsShell)
+            {
+                <section class="card">
+                    <h2>Tower key</h2>
+                    <a class="btn" href="@Shell.Href($"tower-keys/{DeviceId}")">Registration and history</a>
                 </section>
             }
 
@@ -302,6 +330,7 @@
     private TowerLiveDto? _live;
     private IReadOnlyList<IncidentDto> _incidents = [];
     private bool _platform;
+    private bool _keys;
 
     private bool CanEdit => _mine?.Role >= AccessRole.Administrator;
     private DateTime? ReportedAt => _tower?.LastReportAt ?? _status?.ReceivedAt;
@@ -354,7 +383,9 @@
         tower = tower.With(live?.Flags ?? openLive.Towers.FirstOrDefault(f => f.TowerId == DeviceId));
         tower = TowerSet.WithCauses([tower], _incidents)[0];
         _live = live;
-        _platform = (await Session.MeAsync())?.IsPlatformAdmin == true;
+        var me = await Session.MeAsync();
+        _platform = me?.IsPlatformAdmin == true;
+        _keys = _platform || me?.IsPlatformTechnician == true;
 
         (_tower, _mine, _open, _status, _type, _events) = (tower, mine, detail?.Device, status, type, events);
         _capabilities = mine?.Capabilities ?? type?.Capabilities;

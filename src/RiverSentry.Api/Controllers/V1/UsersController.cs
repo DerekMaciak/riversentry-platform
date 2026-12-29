@@ -26,7 +26,7 @@ public sealed class UsersController(RiverSentryDbContext db, PermissionService p
         var rows = await users.OrderBy(u => u.CreatedAt).Skip(Math.Max(skip, 0)).Take(Math.Clamp(take, 1, 200))
             .ToListAsync(ct);
         return rows.Select(u => new UserDto(u.Id, SignedInUserMiddleware.RealEmail(u.Email), u.DisplayName,
-            u.IsPlatformAdmin, u.CreatedAt)).ToList();
+            u.IsPlatformAdmin, u.CreatedAt, u.IsPlatformTechnician)).ToList();
     }
 
     [HttpGet("{id:guid}")]
@@ -40,7 +40,7 @@ public sealed class UsersController(RiverSentryDbContext db, PermissionService p
         return user is null
             ? NotFound()
             : new UserDto(user.Id, SignedInUserMiddleware.RealEmail(user.Email), user.DisplayName,
-                user.IsPlatformAdmin, user.CreatedAt);
+                user.IsPlatformAdmin, user.CreatedAt, user.IsPlatformTechnician);
     }
 
     /// <summary>Everything one person currently has been given.</summary>
@@ -52,6 +52,22 @@ public sealed class UsersController(RiverSentryDbContext db, PermissionService p
 
         return Ok(await GrantsController.ToDtosAsync(
             Db.AccessGrants.Where(g => g.UserId == id && g.RevokedAt == null), ct));
+    }
+
+    /// <summary>Who may register and revoke tower identity keys, besides administrators.</summary>
+    [HttpPut("{id:guid}/platform-technician")]
+    public async Task<IActionResult> SetPlatformTechnician(
+        Guid id, SetPlatformTechnicianRequest request, CancellationToken ct)
+    {
+        if (await RefuseAsync(PermissionService.Platform(await AccessAsync()), "AppUser", id) is { } refused)
+            return refused;
+
+        var user = await Db.Users.SingleOrDefaultAsync(u => u.Id == id && !u.ExternalId.StartsWith("deleted:"), ct);
+        if (user is null) return NotFound();
+
+        user.IsPlatformTechnician = request.IsPlatformTechnician!.Value;
+        await Db.SaveChangesAsync(ct);
+        return NoContent();
     }
 
     [HttpPut("{id:guid}/platform-admin")]

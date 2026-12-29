@@ -10,6 +10,10 @@
             <div class="cardhead">
                 <b>@incident.Title · @Clock.When(incident.StartedAt)</b>
                 <span class="badge @(incident.Active ? (incident.Drill ? "drill" : "alarm") : "plain")">@(incident.Active ? "Active" : "Ended")</span>
+                @if (!incident.Verified)
+                {
+                    <span class="badge unknown">Unverified</span>
+                }
             </div>
             <div>@incident.Cause</div>
             <div class="small muted">@(incident.FamilyName is null ? "" : $"{incident.FamilyName} · ")Incident @incident.Number</div>
@@ -25,6 +29,10 @@
                         <li class="row">
                             <span class="grow">
                                 <button type="button" class="linklike" @onclick="() => OpenAsync(tower.TowerId)">@tower.Name</button>
+                                @if (!tower.Verified)
+                                {
+                                    <span class="badge unknown">Unverified</span>
+                                }
                                 <span class="small">@tower.Cause@(tower.Hops > 0 ? $" ({tower.Hops} {(tower.Hops == 1 ? "step" : "steps")} along the chain)" : "")</span>
                                 <span class="small muted">@(tower.StartedAt is { } started ? $"Started {Clock.When(started)}" : "Start time not known")@(tower.EndedAt is { } ended ? $" · ended {Clock.When(ended)}" : "")@(tower.EndedByReport ? " (from a later report)" : "") · received @Clock.When(tower.ReceivedAt)</span>
                                 @if (tower.Phone is { } phone)

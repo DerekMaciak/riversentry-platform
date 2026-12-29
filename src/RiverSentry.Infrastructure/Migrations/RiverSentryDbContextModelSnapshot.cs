@@ -255,6 +255,9 @@ namespace RiverSentry.Infrastructure.Migrations
                     b.Property<bool>("IsPlatformAdmin")
                         .HasColumnType("bit");
 
+                    b.Property<bool>("IsPlatformTechnician")
+                        .HasColumnType("bit");
+
                     b.Property<DateTime?>("LastLoginAt")
                         .HasColumnType("datetime2");
 
@@ -838,6 +841,21 @@ namespace RiverSentry.Infrastructure.Migrations
                     b.Property<long>("ReceivedFromNode")
                         .HasColumnType("bigint");
 
+                    b.Property<bool>("Verified")
+                        .HasColumnType("bit");
+
+                    b.Property<long?>("VerifiedLogId")
+                        .HasColumnType("bigint");
+
+                    b.Property<long?>("VerifiedOffSequence")
+                        .HasColumnType("bigint");
+
+                    b.Property<DateTime?>("VerifiedOnReceivedAt")
+                        .HasColumnType("datetime2");
+
+                    b.Property<long?>("VerifiedOnSequence")
+                        .HasColumnType("bigint");
+
                     b.HasKey("Id");
 
                     b.HasIndex("DeviceId", "IsActive");
@@ -889,6 +907,9 @@ namespace RiverSentry.Infrastructure.Migrations
 
                     b.Property<byte>("Type")
                         .HasColumnType("tinyint");
+
+                    b.Property<bool>("Verified")
+                        .HasColumnType("bit");
 
                     b.Property<byte[]>("Version")
                         .IsConcurrencyToken()
@@ -1143,6 +1164,9 @@ namespace RiverSentry.Infrastructure.Migrations
                     b.Property<long>("LogId")
                         .HasColumnType("bigint");
 
+                    b.Property<bool>("NeedsReview")
+                        .HasColumnType("bit");
+
                     b.Property<DateTime?>("OccurredAt")
                         .HasColumnType("datetime2");
 
@@ -1166,7 +1190,18 @@ namespace RiverSentry.Infrastructure.Migrations
                     b.Property<long>("Sequence")
                         .HasColumnType("bigint");
 
+                    b.Property<byte[]>("Signature")
+                        .HasMaxLength(64)
+                        .HasColumnType("varbinary(64)");
+
+                    b.Property<byte[]>("SignatureKeyId")
+                        .HasMaxLength(8)
+                        .HasColumnType("varbinary(8)");
+
                     b.Property<byte>("Type")
+                        .HasColumnType("tinyint");
+
+                    b.Property<byte>("Verification")
                         .HasColumnType("tinyint");
 
                     b.HasKey("Id");
@@ -1177,6 +1212,97 @@ namespace RiverSentry.Infrastructure.Migrations
                         .IsUnique();
 
                     b.ToTable("TowerEvents");
+                });
+
+            modelBuilder.Entity("RiverSentry.Domain.Entities.TowerIdentityKey", b =>
+                {
+                    b.Property<Guid>("Id")
+                        .ValueGeneratedOnAdd()
+                        .HasColumnType("uniqueidentifier");
+
+                    b.Property<byte>("Algorithm")
+                        .HasColumnType("tinyint");
+
+                    b.Property<DateTime?>("CapturedAt")
+                        .HasColumnType("datetime2");
+
+                    b.Property<Guid?>("ClientRequestId")
+                        .HasColumnType("uniqueidentifier");
+
+                    b.Property<DateTime?>("CompromisedSince")
+                        .HasColumnType("datetime2");
+
+                    b.Property<Guid>("DeviceId")
+                        .HasColumnType("uniqueidentifier");
+
+                    b.Property<string>("Firmware")
+                        .HasMaxLength(50)
+                        .HasColumnType("nvarchar(50)");
+
+                    b.Property<byte[]>("KeyId")
+                        .IsRequired()
+                        .HasMaxLength(8)
+                        .HasColumnType("varbinary(8)");
+
+                    b.Property<byte[]>("PredecessorKeyId")
+                        .HasMaxLength(8)
+                        .HasColumnType("varbinary(8)");
+
+                    b.Property<byte>("Protection")
+                        .HasColumnType("tinyint");
+
+                    b.Property<byte>("Provenance")
+                        .HasColumnType("tinyint");
+
+                    b.Property<byte[]>("PublicKey")
+                        .IsRequired()
+                        .HasMaxLength(64)
+                        .HasColumnType("varbinary(64)");
+
+                    b.Property<DateTime>("RegisteredAt")
+                        .HasColumnType("datetime2");
+
+                    b.Property<Guid?>("RegisteredByUserId")
+                        .HasColumnType("uniqueidentifier");
+
+                    b.Property<byte[]>("ReplacedKeyId")
+                        .HasMaxLength(8)
+                        .HasColumnType("varbinary(8)");
+
+                    b.Property<DateTime?>("RevokedAt")
+                        .HasColumnType("datetime2");
+
+                    b.Property<Guid?>("RevokedByUserId")
+                        .HasColumnType("uniqueidentifier");
+
+                    b.Property<string>("RevokedReason")
+                        .HasMaxLength(500)
+                        .HasColumnType("nvarchar(500)");
+
+                    b.Property<byte[]>("SealingPublicKey")
+                        .IsRequired()
+                        .HasMaxLength(64)
+                        .HasColumnType("varbinary(64)");
+
+                    b.Property<byte>("Status")
+                        .HasColumnType("tinyint");
+
+                    b.HasKey("Id");
+
+                    b.HasIndex("ClientRequestId")
+                        .IsUnique()
+                        .HasFilter("[ClientRequestId] IS NOT NULL");
+
+                    b.HasIndex("DeviceId");
+
+                    b.HasIndex("PublicKey")
+                        .IsUnique();
+
+                    b.HasIndex(new[] { "DeviceId" }, "IX_TowerIdentityKeys_OneActive")
+                        .IsUnique()
+                        .HasFilter("[Status] = 1");
+
+                    b.ToTable("TowerIdentityKeys");
                 });
 
             modelBuilder.Entity("RiverSentry.Domain.Entities.TowerKey", b =>
@@ -1273,6 +1399,10 @@ namespace RiverSentry.Infrastructure.Migrations
                     b.Property<long>("BondId")
                         .HasColumnType("bigint");
 
+                    b.Property<byte[]>("ContentHash")
+                        .HasMaxLength(32)
+                        .HasColumnType("varbinary(32)");
+
                     b.Property<Guid>("DeviceId")
                         .HasColumnType("uniqueidentifier");
 
@@ -1300,6 +1430,9 @@ namespace RiverSentry.Infrastructure.Migrations
                         .HasMaxLength(255)
                         .HasColumnType("nvarchar(255)");
 
+                    b.Property<bool>("NeedsReview")
+                        .HasColumnType("bit");
+
                     b.Property<string>("Os")
                         .IsRequired()
                         .HasMaxLength(255)
@@ -1322,6 +1455,17 @@ namespace RiverSentry.Infrastructure.Migrations
                     b.Property<int>("Session")
                         .HasColumnType("int");
 
+                    b.Property<byte[]>("Signature")
+                        .HasMaxLength(64)
+                        .HasColumnType("varbinary(64)");
+
+                    b.Property<byte[]>("SignatureKeyId")
+                        .HasMaxLength(8)
+                        .HasColumnType("varbinary(8)");
+
+                    b.Property<byte>("Verification")
+                        .HasColumnType("tinyint");
+
                     b.HasKey("Id");
 
                     b.HasIndex("DeviceId", "LogId", "Session")
@@ -1338,6 +1482,9 @@ namespace RiverSentry.Infrastructure.Migrations
 
                     b.Property<double?>("BatteryVolts")
                         .HasColumnType("float");
+
+                    b.Property<long>("BootCounter")
+                        .HasColumnType("bigint");
 
                     b.Property<long>("ConfigMask")
                         .HasColumnType("bigint");
@@ -1375,6 +1522,9 @@ namespace RiverSentry.Infrastructure.Migrations
                     b.Property<DateTime>("MeasuredAt")
                         .HasColumnType("datetime2");
 
+                    b.Property<bool>("NeedsReview")
+                        .HasColumnType("bit");
+
                     b.Property<long>("NewestSequence")
                         .HasColumnType("bigint");
 
@@ -1384,11 +1534,29 @@ namespace RiverSentry.Infrastructure.Migrations
                     b.Property<DateTime>("ReceivedAt")
                         .HasColumnType("datetime2");
 
+                    b.Property<byte[]>("Signature")
+                        .HasMaxLength(64)
+                        .HasColumnType("varbinary(64)");
+
+                    b.Property<byte[]>("SignatureKeyId")
+                        .HasMaxLength(8)
+                        .HasColumnType("varbinary(8)");
+
+                    b.Property<byte[]>("SignedStatus")
+                        .HasMaxLength(64)
+                        .HasColumnType("varbinary(64)");
+
                     b.Property<byte>("State")
                         .HasColumnType("tinyint");
 
                     b.Property<long>("UnknownMask")
                         .HasColumnType("bigint");
+
+                    b.Property<long>("UptimeSeconds")
+                        .HasColumnType("bigint");
+
+                    b.Property<byte>("Verification")
+                        .HasColumnType("tinyint");
 
                     b.Property<byte?>("WaterInputs")
                         .HasColumnType("tinyint");
@@ -1697,6 +1865,17 @@ namespace RiverSentry.Infrastructure.Migrations
                 });
 
             modelBuilder.Entity("RiverSentry.Domain.Entities.TowerEvent", b =>
+                {
+                    b.HasOne("RiverSentry.Domain.Entities.Device", "Device")
+                        .WithMany()
+                        .HasForeignKey("DeviceId")
+                        .OnDelete(DeleteBehavior.Cascade)
+                        .IsRequired();
+
+                    b.Navigation("Device");
+                });
+
+            modelBuilder.Entity("RiverSentry.Domain.Entities.TowerIdentityKey", b =>
                 {
                     b.HasOne("RiverSentry.Domain.Entities.Device", "Device")
                         .WithMany()

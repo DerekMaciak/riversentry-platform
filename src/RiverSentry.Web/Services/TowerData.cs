@@ -20,6 +20,9 @@ public sealed record TowerView(
     public string? Health { get; init; }
     public bool Simulated { get; init; }
 
+    /// <summary>There is a report, and the tower did not sign it (or has no key to check it with).</summary>
+    public bool Unverified { get; init; }
+
     /// <summary>Why it is alarming, from the incident it is in; otherwise what the state alone tells.</summary>
     public string? CauseText { get; init; }
 
@@ -34,6 +37,7 @@ public sealed record TowerView(
     {
         Disarmed = flags.Disarmed, SensorFault = flags.WaterSensorFault, Health = flags.Health,
         Simulated = Simulated || flags.Simulated,
+        Unverified = flags.LastReportAt is not null && !flags.Verified,
         LastReportAt = flags.LastReportAt is { } at && (LastReportAt is not { } held || at > held) ? at : LastReportAt
     };
 

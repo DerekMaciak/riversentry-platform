@@ -1,0 +1,99 @@
+@page "/tower-keys/{Id:guid}"
+@inherits RsPage
+
+<PageTitle>Tower key - River Sentry</PageTitle>
+
+<PageFrame Phase="Phase" Stale="Stale" LoadedAt="LoadedAt" OnRetry="ReloadAsync" NotFoundTitle="Tower not found"
+           BackPath="tower-keys" BackText="Back to tower keys">
+    @{ var tower = _tower!; }
+    <h1>@tower.Name</h1>
+    <p class="muted">@tower.PermanentId · @tower.TypeCode@(tower.Simulated ? " · SIMULATED" : "")</p>
+
+    <ActionNote Error="@ActionError" Done="@ActionDone" />
+
+    @if (tower.Keys.Count == 0)
+    {
+        <p class="card">No key has been registered. What this tower reports is shown as unverified.</p>
+    }
+    @foreach (var key in tower.Keys)
+    {
+        <section class="card stack" @key="key.KeyId">
+            <div class="cardhead">
+                <h2>Key @key.KeyId</h2>
+                <span class="badge @(key.Status == "active" ? "ok" : key.Status == "revoked" ? "fault" : "plain")">@Status(key.Status)</span>
+            </div>
+            <dl class="kv">
+                <div><dt>Registered</dt><dd>@Clock.When(key.RegisteredAt) by @(key.RegisteredBy ?? "not recorded")</dd></div>
+                <div><dt>Kept in</dt><dd>@(key.Protection == "hsm" ? "Hardware module" : "Software") (as the tower says)</dd></div>
+                @if (key.ReplacedKeyId is not null)
+                {
+                    <div><dt>Replaced</dt><dd>Key @key.ReplacedKeyId</dd></div>
+                }
+                @if (key.RevokedAt is { } revoked)
+                {
+                    <div><dt>Revoked</dt><dd>@Clock.When(revoked) by @(key.RevokedBy ?? "not recorded")</dd></div>
+                    <div><dt>Reason</dt><dd>@key.Reason</dd></div>
+                    @if (key.CompromisedSince is { } since)
+                    {
+                        <div><dt>Compromised since</dt><dd>@Clock.Date(since)</dd></div>
+                    }
+                }
+            </dl>
+            @if (key.Status != "revoked")
+            {
+                <form class="stack" @onsubmit="() => _asking = key.KeyId">
+                    <label class="field"><span>Why revoke it</span><input @bind="_reason" maxlength="500" minlength="3" required /></label>
+                    <label class="field"><span>Compromised since (if known)</span><input type="date" @bind="_since" /></label>
+                    <div class="actions"><button type="submit" class="btn danger" disabled="@Saving">Revoke this key…</button></div>
+                </form>
+            }
+        </section>
+    }
+
+    <ConfirmDialog Open="_asking is not null" Title="@($"Revoke the key of {tower.Name}?")" ConfirmLabel="Revoke key" TypeToConfirm="@tower.PermanentId"
+                   OnCancel="() => _asking = null" OnConfirm="RevokeAsync">
+        <p><b>@tower.Name (@tower.PermanentId)</b>, key @_asking. This cannot be undone: the key can never be used again, and the tower is unverified until a new one is registered.</p>
+        <p>It does not take the tower out of its radio family.</p>
+    </ConfirmDialog>
+</PageFrame>
+
+@code {
+    [Parameter] public Guid Id { get; set; }
+
+    private TowerIdentityDto? _tower;
+    private string _reason = "";
+    private DateTime? _since;
+    private string? _asking;
+
+    protected override string Title => "Tower key";
+    protected override bool RequiresSignIn => true;
+    protected override string Key => Id.ToString();
+
+    private static string Status(string status) => status switch
+    {
+        "active" => "In use",
+        "superseded" => "Replaced",
+        _ => "Revoked"
+    };
+
+    protected override async Task LoadAsync()
+    {
+        var me = await Session.MeAsync();
+        if (me is not { IsPlatformAdmin: true } and not { IsPlatformTechnician: true }) throw Refused();
+        _tower = await Api.GetAsync<TowerIdentityDto>($"api/v1/towers/{Id}/identity-keys");
+    }
+
+    private async Task RevokeAsync()
+    {
+        var key = _asking!;
+        _asking = null;
+        var request = new RevokeIdentityKeyRequest
+        {
+            Reason = _reason, Confirm = _tower!.PermanentId,
+            CompromisedSince = _since is { } since ? DateTime.SpecifyKind(since, DateTimeKind.Utc) : null
+        };
+        if (await ActAsync(() => Api.SendAsync(HttpMethod.Post, $"api/v1/towers/{Id}/identity-keys/{key}/revoke", request),
+                "Key revoked."))
+            (_reason, _since) = ("", null);
+    }
+}

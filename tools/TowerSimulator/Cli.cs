@@ -7,7 +7,7 @@ namespace RiverSentry.TowerSimulator;
 public static class Cli
 {
     private sealed record KeyFile(List<KeyEntry> Towers);
-    private sealed record KeyEntry(string Mac, string Key);
+    private sealed record KeyEntry(string Mac, string Key, string? Identity = null);
 
     private static readonly JsonSerializerOptions Json = new() { WriteIndented = true, PropertyNameCaseInsensitive = true };
 
@@ -42,7 +42,10 @@ public static class Cli
         // A chain with internet at both ends, so two gateways. A fresh log number each run.
         var log = (uint)Random.Shared.Next(1, int.MaxValue);
         var chain = new SimulatedChain(
-            keys.Select((k, i) => new SimTower(k.Mac, k.Key, i == 0 || i == keys.Count - 1, log + (uint)i)).ToList(),
+            keys.Select((k, i) => new SimTower(k.Mac, k.Key, i == 0 || i == keys.Count - 1, log + (uint)i)
+            {
+                Identity = k.Identity is { } hex ? new SimulatorKey(Convert.FromHexString(hex)) : null
+            }).ToList(),
             http) { Loss = 0.2, Repeat = 0.2 };
 
         var last = chain.Towers.Count - 1;
@@ -117,8 +120,9 @@ public static class Cli
             // The same fixed ids and MAC addresses as the API's simulated towers.
             var keyId = Guid.Parse($"51000000-0000-4000-8000-0000000002{n:D2}");
             var (text, hash) = TowerKeyText.Create(keyId);
-            towers.Add(new KeyEntry($"0251510000{n:D2}", text));
-            hashes.Add(hash);
+            var identity = SimulatorKey.Create();
+            towers.Add(new KeyEntry($"0251510000{n:D2}", text, Convert.ToHexString(identity.PrivateKey)));
+            hashes.Add($"{hash}:{Convert.ToHexString(identity.PublicKey)}");
         }
         File.WriteAllText(file, JsonSerializer.Serialize(new KeyFile(towers), Json));
         Console.WriteLine($"Keys written to {file}. Keep them out of the repository.");

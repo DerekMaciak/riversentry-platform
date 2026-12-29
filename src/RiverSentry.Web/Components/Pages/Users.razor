@@ -26,6 +26,10 @@
                                 <b>@(user.DisplayName ?? user.Email ?? "Account without a name")</b>
                                 <span class="small muted">@(user.Email ?? "No verified email")</span>
                             </span>
+                            @if (user.IsPlatformTechnician)
+                            {
+                                <span class="badge plain">Technician</span>
+                            }
                             @if (user.IsPlatformAdmin)
                             {
                                 <span class="badge plain">River Sentry admin</span>

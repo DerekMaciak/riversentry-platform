@@ -42,6 +42,7 @@ public class RiverSentryDbContext : DbContext
     public DbSet<Incident> Incidents => Set<Incident>();
     public DbSet<IncidentTower> IncidentTowers => Set<IncidentTower>();
     public DbSet<TowerPhone> TowerPhones => Set<TowerPhone>();
+    public DbSet<TowerIdentityKey> TowerIdentityKeys => Set<TowerIdentityKey>();
 
     public DbSet<ApiClient> ApiClients => Set<ApiClient>();
     public DbSet<ApiClientKey> ApiClientKeys => Set<ApiClientKey>();
@@ -325,6 +326,44 @@ public class RiverSentryDbContext : DbContext
                          nameof(TowerPhone.Person) })
                 e.Property<string>(name).HasMaxLength(255);
             e.HasOne(t => t.Device).WithMany().HasForeignKey(t => t.DeviceId).OnDelete(DeleteBehavior.Cascade);
+        });
+
+        // Tower identity
+        modelBuilder.Entity<TowerIdentityKey>(e =>
+        {
+            e.HasKey(k => k.Id);
+            e.Property(k => k.PublicKey).HasMaxLength(64).IsRequired();
+            e.Property(k => k.SealingPublicKey).HasMaxLength(64).IsRequired();
+            e.Property(k => k.KeyId).HasMaxLength(8).IsRequired();
+            e.Property(k => k.PredecessorKeyId).HasMaxLength(8);
+            e.Property(k => k.ReplacedKeyId).HasMaxLength(8);
+            e.Property(k => k.Firmware).HasMaxLength(50);
+            e.Property(k => k.RevokedReason).HasMaxLength(500);
+            e.HasIndex(k => k.DeviceId);
+            // A key belongs to one tower for good.
+            e.HasIndex(k => k.PublicKey).IsUnique();
+            e.HasIndex(k => k.ClientRequestId).IsUnique();
+            e.HasIndex(k => k.DeviceId, "IX_TowerIdentityKeys_OneActive").IsUnique()
+                .HasFilter($"[Status] = {(int)IdentityKeyStatus.Active}");
+            e.HasOne(k => k.Device).WithMany().HasForeignKey(k => k.DeviceId).OnDelete(DeleteBehavior.Cascade);
+        });
+        // Signatures are fixed lengths.
+        modelBuilder.Entity<TowerEvent>(e =>
+        {
+            e.Property(t => t.Signature).HasMaxLength(64);
+            e.Property(t => t.SignatureKeyId).HasMaxLength(8);
+        });
+        modelBuilder.Entity<TowerReport>(e =>
+        {
+            e.Property(t => t.Signature).HasMaxLength(64);
+            e.Property(t => t.SignatureKeyId).HasMaxLength(8);
+            e.Property(t => t.SignedStatus).HasMaxLength(64);
+        });
+        modelBuilder.Entity<TowerPhone>(e =>
+        {
+            e.Property(t => t.Signature).HasMaxLength(64);
+            e.Property(t => t.SignatureKeyId).HasMaxLength(8);
+            e.Property(t => t.ContentHash).HasMaxLength(32);
         });
 
         // Licensed API

@@ -47,6 +47,15 @@ public class TowerEvent
     /// <summary>The tower that carried it to the cloud.</summary>
     public Guid GatewayDeviceId { get; set; }
 
+    public byte[]? Signature { get; set; }
+    public byte[]? SignatureKeyId { get; set; }
+
+    /// <summary>A <c>Verification</c> number; 0 = unsigned.</summary>
+    public byte Verification { get; set; }
+
+    /// <summary>Verified, but dated after the time its key is said to have been compromised.</summary>
+    public bool NeedsReview { get; set; }
+
     public Device Device { get; set; } = null!;
 }
 
@@ -101,6 +110,17 @@ public class TowerReport
     public long UnknownMask { get; set; }
     public long FirmwareMask { get; set; }
     public long ConfigMask { get; set; }
+    public long UptimeSeconds { get; set; }
+    public long BootCounter { get; set; }
+
+    /// <summary>Exactly what the signature covers, so it can be checked again.</summary>
+    public byte[]? SignedStatus { get; set; }
+
+    public byte[]? Signature { get; set; }
+    public byte[]? SignatureKeyId { get; set; }
+    public byte Verification { get; set; }
+    public bool NeedsReview { get; set; }
+
     public Device Device { get; set; } = null!;
 }
 
@@ -144,6 +164,17 @@ public class IncidentTower
 
     public bool IsActive { get; set; }
 
+    /// <summary>
+    /// Whether what is shown rests on records signed by the tower. The numbers below are kept from verified
+    /// records only, so that nothing unverified can end a verified alarm.
+    /// </summary>
+    public bool Verified { get; set; }
+
+    public long? VerifiedLogId { get; set; }
+    public long? VerifiedOnSequence { get; set; }
+    public long? VerifiedOffSequence { get; set; }
+    public DateTime? VerifiedOnReceivedAt { get; set; }
+
     /// <summary>The last <see cref="LicensedEvent"/> written for this part: its type, and the "on" it was about.</summary>
     public byte PublishedState { get; set; }
 
@@ -172,5 +203,13 @@ public class TowerPhone
     public string AppVersion { get; set; } = string.Empty;
     public string Person { get; set; } = string.Empty;
     public DateTime ReceivedAt { get; set; }
+
+    /// <summary>SHA-256 of the record as received: what its signature covers.</summary>
+    public byte[]? ContentHash { get; set; }
+
+    public byte[]? Signature { get; set; }
+    public byte[]? SignatureKeyId { get; set; }
+    public byte Verification { get; set; }
+    public bool NeedsReview { get; set; }
     public Device Device { get; set; } = null!;
 }

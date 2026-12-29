@@ -71,6 +71,9 @@ public class LicensedEvent
     /// <summary>The tower's family and visibility when this was written; both must still allow it.</summary>
     public Guid? FamilyId { get; set; }
 
+    /// <summary>Whether the tower's own signature backed the change.</summary>
+    public bool Verified { get; set; }
+
     public bool WasPublic { get; set; }
     public byte AlarmKind { get; set; }
     public byte Reality { get; set; }

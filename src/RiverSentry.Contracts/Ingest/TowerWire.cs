@@ -1,5 +1,6 @@
 using System.Buffers.Binary;
 using System.Text;
+using RiverSentry.Contracts.Identity;
 
 namespace RiverSentry.Contracts.Ingest;
 
@@ -139,6 +140,17 @@ public sealed record TowerPhoneRecord
     public string Os { get; init; } = "";
     public string AppVersion { get; init; } = "";
     public string Person { get; init; } = "";
+
+    /// <summary>SHA-256 of the record as it was received (set by decoding): what a phone signature covers.</summary>
+    public byte[]? ContentHash { get; init; }
+
+    /// <summary>The record's bytes on the wire, without any signature.</summary>
+    public byte[] ToBytes()
+    {
+        var w = new MemoryStream();
+        using (var b = new BinaryWriter(w, Encoding.UTF8, leaveOpen: true)) IngestRequest.WritePhone(b, this);
+        return w.ToArray();
+    }
 }
 
 /// <summary>Everything one upload says about one tower.</summary>
@@ -158,6 +170,14 @@ public sealed record TowerSection
     public IReadOnlyList<byte[]> Events { get; init; } = [];
     public IReadOnlyList<TowerPhoneRecord> Phones { get; init; } = [];
     public TowerStatusBlock? Status { get; init; }
+
+    // Version 2. A list is either empty or as long as its records; null means that one is not signed.
+    public IReadOnlyList<RecordSignature?> EventSignatures { get; init; } = [];
+    public IReadOnlyList<RecordSignature?> PhoneSignatures { get; init; } = [];
+    public StatusSignature? StatusSignature { get; init; }
+
+    public bool IsSigned => StatusSignature is not null || EventSignatures.Any(s => s is not null)
+        || PhoneSignatures.Any(s => s is not null);
 }
 
 public sealed record IngestRequest(uint GatewayNodeId, IReadOnlyList<TowerSection> Sections)
@@ -165,12 +185,14 @@ public sealed record IngestRequest(uint GatewayNodeId, IReadOnlyList<TowerSectio
     public const int MaxBytes = 64 * 1024;
     private static ReadOnlySpan<byte> Magic => "RSU1"u8;
 
+    /// <summary>Version 1 has no signatures; it is sent when nothing is signed and accepted for good.</summary>
     public byte[] Encode()
     {
+        var version = (byte)(Sections.Any(s => s.IsSigned) ? 2 : 1);
         var w = new MemoryStream();
         using var b = new BinaryWriter(w, Encoding.UTF8, leaveOpen: true);
         b.Write(Magic);
-        b.Write((byte)1);
+        b.Write(version);
         b.Write((byte)0);
         b.Write((ushort)Sections.Count);
         b.Write(GatewayNodeId);
@@ -185,9 +207,27 @@ public sealed record IngestRequest(uint GatewayNodeId, IReadOnlyList<TowerSectio
             b.Write((byte)s.Phones.Count);
             b.Write((byte)(s.Status is null ? 0 : 1));
             b.Write((byte)0);
-            foreach (var e in s.Events) b.Write(e);
-            foreach (var p in s.Phones) WritePhone(b, p);
-            if (s.Status is { } st) WriteStatus(b, st);
+            for (var i = 0; i < s.Events.Count; i++)
+            {
+                b.Write(s.Events[i]);
+                if (version == 2) WriteSignature(b, i < s.EventSignatures.Count ? s.EventSignatures[i] : null);
+            }
+            for (var i = 0; i < s.Phones.Count; i++)
+            {
+                WritePhone(b, s.Phones[i]);
+                if (version == 2) WriteSignature(b, i < s.PhoneSignatures.Count ? s.PhoneSignatures[i] : null);
+            }
+            if (s.Status is { } st)
+            {
+                WriteStatus(b, st);
+                if (version != 2) continue;
+                var signed = s.StatusSignature;
+                WriteSignature(b, signed is null ? null : new RecordSignature(signed.KeyId, signed.Signature));
+                if (signed is null) continue;
+                b.Write(signed.BootCounter);
+                b.Write(signed.ClockQuality);
+                b.Write(signed.TimeSeconds);
+            }
         }
         return w.ToArray();
     }
@@ -199,7 +239,9 @@ public sealed record IngestRequest(uint GatewayNodeId, IReadOnlyList<TowerSectio
         try
         {
             using var b = new BinaryReader(new MemoryStream(data), Encoding.UTF8);
-            if (!b.ReadBytes(4).AsSpan().SequenceEqual(Magic) || b.ReadByte() != 1 || b.ReadByte() != 0) return null;
+            if (!b.ReadBytes(4).AsSpan().SequenceEqual(Magic)) return null;
+            var version = b.ReadByte();
+            if (version is not (1 or 2) || b.ReadByte() != 0) return null;
             var count = b.ReadUInt16();
             var gateway = b.ReadUInt32();
             if (b.ReadUInt32() != 0) return null;
@@ -212,18 +254,48 @@ public sealed record IngestRequest(uint GatewayNodeId, IReadOnlyList<TowerSectio
                 if (b.ReadByte() != 0 || status > 1) return null;
 
                 var records = new List<byte[]>(events);
-                for (var e = 0; e < events; e++) records.Add(Exactly(b, TowerEventRecord.Length));
+                var recordSignatures = new List<RecordSignature?>();
+                for (var e = 0; e < events; e++)
+                {
+                    records.Add(Exactly(b, TowerEventRecord.Length));
+                    if (version != 2) continue;
+                    if (!ReadSignature(b, out var signature)) return null;
+                    recordSignatures.Add(signature);
+                }
                 var people = new List<TowerPhoneRecord>(phones);
+                var phoneSignatures = new List<RecordSignature?>();
                 for (var p = 0; p < phones; p++)
                 {
                     if (ReadPhone(b) is not { } phone) return null;
                     people.Add(phone);
+                    if (version != 2) continue;
+                    if (!ReadSignature(b, out var signature)) return null;
+                    phoneSignatures.Add(signature);
+                }
+
+                TowerStatusBlock? block = null;
+                StatusSignature? statusSignature = null;
+                if (status == 1)
+                {
+                    block = ReadStatus(b);
+                    if (version == 2)
+                    {
+                        if (!ReadSignature(b, out var signature)) return null;
+                        if (signature is not null)
+                        {
+                            var boot = b.ReadUInt32();
+                            var quality = b.ReadByte();
+                            statusSignature = new StatusSignature(
+                                signature.KeyId, signature.Signature, boot, quality, b.ReadUInt32());
+                        }
+                    }
                 }
 
                 sections.Add(new TowerSection
                 {
                     NodeId = node, LogId = log, FirstAvailable = first, Newest = newest, Events = records,
-                    Phones = people, Status = status == 1 ? ReadStatus(b) : null
+                    Phones = people, Status = block, EventSignatures = recordSignatures,
+                    PhoneSignatures = phoneSignatures, StatusSignature = statusSignature
                 });
             }
 
@@ -241,7 +313,28 @@ public sealed record IngestRequest(uint GatewayNodeId, IReadOnlyList<TowerSectio
         return bytes.Length == length ? bytes : throw new EndOfStreamException();
     }
 
-    private static void WritePhone(BinaryWriter b, TowerPhoneRecord p)
+    private static void WriteSignature(BinaryWriter b, RecordSignature? signature)
+    {
+        b.Write((byte)(signature is null ? 0 : 1));
+        if (signature is null) return;
+        if (signature.KeyId.Length != TowerSigning.KeyIdLength || signature.Signature.Length != TowerSigning.SignatureLength)
+            throw new ArgumentException("A signature has the wrong length.");
+        b.Write(signature.KeyId);
+        b.Write(signature.Signature);
+    }
+
+    private static bool ReadSignature(BinaryReader b, out RecordSignature? signature)
+    {
+        signature = null;
+        var flag = b.ReadByte();
+        if (flag > 1) return false;
+        if (flag == 1)
+            signature = new RecordSignature(
+                Exactly(b, TowerSigning.KeyIdLength), Exactly(b, TowerSigning.SignatureLength));
+        return true;
+    }
+
+    internal static void WritePhone(BinaryWriter b, TowerPhoneRecord p)
     {
         var body = new MemoryStream();
         using (var w = new BinaryWriter(body, Encoding.UTF8, leaveOpen: true))
@@ -268,6 +361,8 @@ public sealed record IngestRequest(uint GatewayNodeId, IReadOnlyList<TowerSectio
     {
         var session = b.ReadUInt16();
         var body = Exactly(b, b.ReadUInt16());
+        var hash = System.Security.Cryptography.SHA256.HashData(
+            (byte[])[(byte)session, (byte)(session >> 8), (byte)body.Length, (byte)(body.Length >> 8), .. body]);
         using var r = new BinaryReader(new MemoryStream(body), Encoding.UTF8);
         var role = r.ReadByte();
         r.ReadByte();
@@ -282,8 +377,16 @@ public sealed record IngestRequest(uint GatewayNodeId, IReadOnlyList<TowerSectio
         return phone with
         {
             InstallId = texts[0], Manufacturer = texts[1], Model = texts[2], Os = texts[3], AppVersion = texts[4],
-            Person = texts[5]
+            Person = texts[5], ContentHash = hash
         };
+    }
+
+    /// <summary>The 40 bytes of a status block.</summary>
+    public static byte[] StatusBytes(TowerStatusBlock status)
+    {
+        var w = new MemoryStream();
+        using (var b = new BinaryWriter(w, Encoding.UTF8, leaveOpen: true)) WriteStatus(b, status);
+        return w.ToArray();
     }
 
     private static void WriteStatus(BinaryWriter b, TowerStatusBlock s)
@@ -323,7 +426,9 @@ public enum ReceiptCode : byte
     /// <summary>Some records were damaged or named another tower; they are not covered by the receipt.</summary>
     BadRecord = 2,
     /// <summary>The server could not save this tower's part. Send it again.</summary>
-    TryAgain = 3
+    TryAgain = 3,
+    /// <summary>Stored, but not verified: it is shown as unverified and the tower keeps its copy.</summary>
+    NotVerified = 4
 }
 
 /// <param name="SavedUpTo">Every event up to and including this number is saved or was declared gone.</param>

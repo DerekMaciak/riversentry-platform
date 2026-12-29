@@ -1,5 +1,6 @@
 using Microsoft.EntityFrameworkCore;
 using Microsoft.Extensions.Logging;
+using RiverSentry.Contracts.Identity;
 using RiverSentry.Domain.Entities;
 
 namespace RiverSentry.Infrastructure.Data;
@@ -21,8 +22,11 @@ public static class SimulatedTowers
 
     public static async Task ApplyAsync(RiverSentryDbContext db, string? keyHashes, ILogger logger)
     {
-        var hashes = (keyHashes ?? "").Split(',', StringSplitOptions.RemoveEmptyEntries | StringSplitOptions.TrimEntries)
-            .Where(h => h.Length == 64 && h.All(Uri.IsHexDigit)).Take(20).Select(h => h.ToUpperInvariant()).ToList();
+        // Each entry is the hash of an upload key, with ":" and an identity public key when the tower signs.
+        var entries = (keyHashes ?? "").Split(',', StringSplitOptions.RemoveEmptyEntries | StringSplitOptions.TrimEntries)
+            .Select(e => e.Split(':', 2))
+            .Where(e => e[0].Length == 64 && e[0].All(Uri.IsHexDigit)).Take(20).ToList();
+        var hashes = entries.Select(e => e[0].ToUpperInvariant()).ToList();
         var family = await db.Families.SingleOrDefaultAsync(f => f.Id == FamilyId);
 
         if (hashes.Count == 0)
@@ -63,5 +67,31 @@ public static class SimulatedTowers
                 key.SecretHash = hashes[n - 1];
         }
         await db.SaveChangesAsync();
+
+        for (var n = 1; n <= entries.Count; n++)
+        {
+            if (entries[n - 1] is not [_, { Length: 128 } hex] || !hex.All(Uri.IsHexDigit)) continue;
+            var publicKey = Convert.FromHexString(hex);
+            if (!TowerSigning.IsPublicKey(publicKey)) continue;
+            var id = TowerId(n);
+            var held = await db.TowerIdentityKeys.Where(k => k.DeviceId == id).ToListAsync();
+            var wanted = held.FirstOrDefault(k => k.PublicKey.SequenceEqual(publicKey));
+            // A revoked key stays revoked, simulated or not.
+            if (wanted?.Status is IdentityKeyStatus.Active or IdentityKeyStatus.Revoked) continue;
+            foreach (var old in held.Where(k => k.Status == IdentityKeyStatus.Active))
+                old.Status = IdentityKeyStatus.Superseded;
+            await db.SaveChangesAsync(); // one active key at a time
+            if (wanted is null)
+                db.TowerIdentityKeys.Add(new TowerIdentityKey
+                {
+                    Id = Guid.CreateVersion7(), DeviceId = id, Algorithm = TowerSigning.Algorithm, PublicKey = publicKey,
+                    SealingPublicKey = publicKey, KeyId = TowerSigning.KeyId(publicKey),
+                    Protection = (byte)KeyProtection.Software, Provenance = KeyProvenance.Technician,
+                    Status = IdentityKeyStatus.Active, RegisteredAt = DateTime.UtcNow
+                });
+            else
+                wanted.Status = IdentityKeyStatus.Active;
+            await db.SaveChangesAsync();
+        }
     }
 }

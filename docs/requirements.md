@@ -107,6 +107,8 @@ needs the owner. Do not touch production or the store app without the owner.
   No tower firmware uploads yet: [tower-ingest-api.md](tower-ingest-api.md) is what it has to implement.
 - Phase 5 (licensed API: clients, keys, polling, signed webhooks, admin screens) is on `dev`; see
   [licensed-api.md](licensed-api.md) and "Phase 5 notes" in the plan.
+- Tower identity keys and signed records, platform side, are on `dev`: see
+  [tower-identity.md](tower-identity.md). Staff only; no tower or controller signs yet.
 - Plan phase status is in [implementation-plan.md](implementation-plan.md). Phases are run one at a
   time by agents; check `git log` on `dev` to see what landed before starting one.
 

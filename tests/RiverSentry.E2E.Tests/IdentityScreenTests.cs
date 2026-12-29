@@ -1,0 +1,98 @@
+using System.Text.Json;
+using Microsoft.Playwright;
+using RiverSentry.Contracts.Ingest;
+using RiverSentry.Infrastructure.Data;
+using RiverSentry.TowerSimulator;
+using static Microsoft.Playwright.Assertions;
+
+namespace RiverSentry.E2E.Tests;
+
+/// <summary>Tower keys and the "Unverified" labels on a small phone, 360 pixels wide.</summary>
+public class IdentityScreenTests(SiteFixture site) : IClassFixture<SiteFixture>
+{
+    private static readonly Viewport Small = new("small", 360, 740, true);
+
+    private static async Task<List<string>> ProblemsAsync(IPage page, string path)
+    {
+        var layout = await page.EvaluateAsync<JsonElement>(RoleScreenTests.Measure);
+        var problems = new List<string>();
+        if (layout.GetProperty("wide").GetInt32() > 1) problems.Add($"{path}: scrolls sideways");
+        problems.AddRange(layout.GetProperty("small").EnumerateArray().Select(s => $"{path}: {s.GetString()}"));
+        var shots = Environment.GetEnvironmentVariable("RIVERSENTRY_E2E_SCREENSHOTS");
+        if (!string.IsNullOrWhiteSpace(shots))
+            await page.ScreenshotAsync(new()
+            {
+                Path = Path.Combine(shots, $"identity-{path.Trim('/').Replace('/', '_')}.png"), FullPage = true
+            });
+        return problems;
+    }
+
+    [Fact]
+    public async Task Keys_are_listed_and_revoked_and_unsigned_reports_are_labelled_on_a_small_screen()
+    {
+        var keys = Enumerable.Range(1, 2).Select(n => TowerKeyText.Create(SimulatedTowers.KeyId(n))).ToList();
+        var identities = Enumerable.Range(1, 2).Select(_ => SimulatorKey.Create()).ToList();
+        var setting = string.Join(",", keys.Zip(identities, (k, i) => $"{k.SecretHash}:{Convert.ToHexString(i.PublicKey)}"));
+        await site.DbAsync(async db =>
+        {
+            await SimulatedTowers.ApplyAsync(db, setting, Microsoft.Extensions.Logging.Abstractions.NullLogger.Instance);
+            return 0;
+        });
+        using var http = new HttpClient { BaseAddress = new Uri(site.ApiUrl + "/") };
+        var log = (uint)Random.Shared.Next(1, int.MaxValue);
+        // Tower 1 signs; tower 2 sends the same things unsigned.
+        var towers = keys.Select((k, i) => new SimTower($"0251510000{i + 1:D2}", k.Text, true, log + (uint)i)).ToList();
+        towers[0].Identity = identities[0];
+        var chain = new SimulatedChain(towers, http);
+        chain.Water(0);
+        await chain.UploadAsync();
+
+        var first = SimulatedTowers.TowerId(1);
+        var problems = new List<string>();
+        await using var admin = await site.OpenPageAsync(Small, Role.Admin);
+        var page = admin.Page;
+
+        foreach (var (path, expected) in new[]
+        {
+            ("/tower-keys", "Key in use"),
+            ($"/tower-keys/{first}", "In use"),
+            ($"/device/{first}", "Registration and history"),
+            ($"/device/{SimulatedTowers.TowerId(2)}", "Unverified"),
+            ("/alerts", "Unverified")
+        })
+        {
+            await page.GotoAsync(path);
+            await RoleScreenTests.Settled(page);
+            await Expect(page.GetByText(expected).First).ToBeVisibleAsync();
+            foreach (var details in await page.Locator(".incident details > summary").AllAsync())
+                await details.ClickAsync();
+            problems.AddRange(await ProblemsAsync(page, path));
+            await admin.AssertHealthyAsync();
+        }
+
+        await page.GotoAsync($"/tower-keys/{first}");
+        await RoleScreenTests.Settled(page);
+        await page.GetByLabel("Why revoke it").FillAsync("Board taken from the site");
+        await page.GetByRole(AriaRole.Button, new() { Name = "Revoke this key" }).ClickAsync();
+        var dialog = page.GetByRole(AriaRole.Alertdialog);
+        await Expect(dialog).ToContainTextAsync("RS_5151000001");
+        await Expect(dialog).ToContainTextAsync("SIMULATED tower 1");
+        problems.AddRange(await ProblemsAsync(page, "/tower-keys/confirm"));
+        var revoke = dialog.GetByRole(AriaRole.Button, new() { Name = "Revoke key", Exact = true });
+        await Expect(revoke).ToBeDisabledAsync();
+        await dialog.GetByRole(AriaRole.Textbox).FillAsync("RS_5151000001");
+        await revoke.ClickAsync();
+        await Expect(page.GetByText("Board taken from the site")).ToBeVisibleAsync();
+
+        // Someone without the role sees neither the menu entry nor the page.
+        await using var viewer = await site.OpenPageAsync(Small, Role.Viewer);
+        await viewer.Page.GotoAsync("/tower-keys");
+        await RoleScreenTests.Settled(viewer.Page);
+        await Expect(viewer.Page.GetByText("Key in use")).ToHaveCountAsync(0);
+        await viewer.Page.GotoAsync("/more");
+        await RoleScreenTests.Settled(viewer.Page);
+        await Expect(viewer.Page.GetByText("Tower keys")).ToHaveCountAsync(0);
+
+        Assert.True(problems.Count == 0, string.Join("\n", problems.Distinct()));
+    }
+}

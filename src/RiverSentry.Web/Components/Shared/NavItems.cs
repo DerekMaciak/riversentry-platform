@@ -22,6 +22,8 @@ public static class NavItems
         if (Session.SeesFamilies(me)) items.Add(new("families", "Families", "family", true));
         items.Add(new("maintenance", "Maintenance", "wrench", true));
         if (Session.ManagesUsers(me)) items.Add(new("users", "Users & access", "users", true));
+        if (me is { IsPlatformAdmin: true } or { IsPlatformTechnician: true })
+            items.Add(new("tower-keys", "Tower keys", "key", true));
         if (me?.IsPlatformAdmin == true)
         {
             items.Add(new("device-types", "Device types", "types", true));

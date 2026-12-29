@@ -1,4 +1,5 @@
 using System.Net.Http.Headers;
+using RiverSentry.Contracts.Identity;
 using RiverSentry.Contracts.Ingest;
 
 namespace RiverSentry.TowerSimulator;
@@ -14,6 +15,11 @@ public sealed class SimTower(string mac, string? key, bool hasInternet, uint log
 
     public bool HasInternet { get; set; } = hasInternet;
     public uint LogId { get; } = logId;
+
+    /// <summary>The tower's identity key; without one its records go unsigned, as today's firmware would.</summary>
+    public SimulatorKey? Identity { get; set; }
+
+    public uint BootCounter { get; set; } = 1;
 
     public List<TowerEventRecord> Log { get; } = [];
     public List<TowerPhoneRecord> Phones { get; } = [];
@@ -64,6 +70,23 @@ public sealed class SimTower(string mac, string? key, bool hasInternet, uint log
     };
 
     public uint Newest => _sequence;
+
+    public RecordSignature? SignEvent(byte[] record) =>
+        Identity?.SignRecord(SignedMessage.Event, Node, LogId, TowerSigning.EventBody(record));
+
+    public RecordSignature? SignPhone(TowerPhoneRecord phone) => Identity?.SignRecord(SignedMessage.Phone, Node, LogId,
+        System.Security.Cryptography.SHA256.HashData(phone.ToBytes()));
+
+    public StatusSignature? SignStatus(TowerStatusBlock status, byte clockQuality = 3, DateTime? at = null)
+    {
+        if (Identity is null) return null;
+        var time = clockQuality == 0
+            ? 0
+            : (uint)new DateTimeOffset(at ?? DateTime.UtcNow.AddSeconds(-(double)status.AgeSeconds)).ToUnixTimeSeconds();
+        var signature = Identity.SignRecord(SignedMessage.Status, Node, LogId, TowerSigning.StatusBody(
+            IngestRequest.StatusBytes(status), BootCounter, Newest, clockQuality, time));
+        return new StatusSignature(signature.KeyId, signature.Signature, BootCounter, clockQuality, time);
+    }
 }
 
 /// <summary>
@@ -189,12 +212,15 @@ public sealed class SimulatedChain(IReadOnlyList<SimTower> towers, HttpClient ht
         }
         if (relayed && Repeat > 0) events = events.OrderBy(_ => _random.Next()).ToList();
 
+        var phones = tower.Phones.ToList();
+        // Relayed reports are a little old by the time they arrive: here, a second for each step.
+        var status = tower.Status(steps);
         return new TowerSection
         {
             NodeId = tower.Node, LogId = tower.LogId, Newest = tower.Newest, FirstAvailable = tower.Discarded + 1,
-            Events = events, Phones = tower.Phones.ToList(),
-            // Relayed reports are a little old by the time they arrive: here, a second for each step.
-            Status = tower.Status(steps)
+            Events = events, Phones = phones, Status = status,
+            EventSignatures = events.Select(tower.SignEvent).ToList(),
+            PhoneSignatures = phones.Select(tower.SignPhone).ToList(), StatusSignature = tower.SignStatus(status)
         };
     }
 

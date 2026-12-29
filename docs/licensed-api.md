@@ -46,6 +46,8 @@ ignore those you do not know, and treat an unknown word (a new alarm kind, say) 
 }
 ```
 
+- `status`, `health`, each active alarm and each event's `alarm` carry `verified`: whether the tower's own
+  signature backs it. No tower in service signs yet, so expect `false`; treat an unverified alarm as an alarm.
 - `location` and `status` need `status`; `health` needs `health`; `activeAlarms` needs `alarms`. Otherwise null.
 - `status.state`: `armed`, `disarmed`, `alarm` or `unknown`.
 - `health.overall`: `ok`, `warning`, `fault`, `incomplete` or `unknown`.

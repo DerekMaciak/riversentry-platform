@@ -81,6 +81,25 @@
         </div>
     </section>
 
+    <section class="card stack">
+        <h2>River Sentry technician</h2>
+        <p>@(user.IsPlatformTechnician
+                ? "May register, replace and revoke tower keys."
+                : "For River Sentry's own staff only: lets them register, replace and revoke tower keys. It gives no other access.")</p>
+        <div class="actions">
+            <button type="button" class="btn @(user.IsPlatformTechnician ? "danger" : "")" @onclick="() => _askTechnician = true">
+                @(user.IsPlatformTechnician ? "Remove technician role" : "Make River Sentry technician")
+            </button>
+        </div>
+    </section>
+
+    <ConfirmDialog Open="_askTechnician" Title="@(user.IsPlatformTechnician ? "Remove technician role?" : "Make technician?")"
+                   ConfirmLabel="@(user.IsPlatformTechnician ? "Remove role" : "Make technician")"
+                   OnCancel="() => _askTechnician = false" OnConfirm="SetTechnicianAsync">
+        <p>@(user.IsPlatformTechnician
+                ? $"{Name} can no longer register or revoke tower keys."
+                : $"{Name} will be able to register, replace and revoke the key of any tower, alone.")</p>
+    </ConfirmDialog>
     <ConfirmDialog Open="_removing is not null" Title="Remove access?" ConfirmLabel="Remove access"
                    OnCancel="() => _removing = null" OnConfirm="RemoveAsync">
         <p>@Name will lose the @_removing?.Role role on @_removing?.ScopeName. Access given some other way stays.</p>
@@ -105,6 +124,7 @@
     private AccessRole _role = AccessRole.Viewer;
     private GrantDto? _removing;
     private bool _askAdmin;
+    private bool _askTechnician;
 
     protected override string Title => "Access";
     protected override bool RequiresSignIn => true;
@@ -144,6 +164,14 @@
         var grant = _removing!;
         _removing = null;
         await ActAsync(() => Api.SendAsync(HttpMethod.Delete, $"api/v1/grants/{grant.Id}"), "Access removed.");
+    }
+
+    private async Task SetTechnicianAsync()
+    {
+        _askTechnician = false;
+        var make = !_user!.IsPlatformTechnician;
+        await ActAsync(() => Api.SendAsync(HttpMethod.Put, $"api/v1/users/{Id}/platform-technician",
+            new SetPlatformTechnicianRequest { IsPlatformTechnician = make }), make ? "Now a technician." : "Role removed.");
     }
 
     private async Task SetAdminAsync()

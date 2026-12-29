@@ -7,25 +7,26 @@ namespace RiverSentry.Contracts.DTOs.V1;
 /// <summary>The phone behind a session. For the family's administrators; the details are the phone's own claims.</summary>
 public sealed record PhoneDto(
     string Role, string? Person, string? Manufacturer, string? Model, string? Os, string? AppVersion,
-    string? InstallId, long BondId, DateTime? PhoneTime, double? Latitude, double? Longitude);
+    string? InstallId, long BondId, DateTime? PhoneTime, double? Latitude, double? Longitude, bool Verified = false);
 
 /// <param name="ReceivedAt">When the cloud got it, which may be long after it happened.</param>
 /// <param name="EndedByReport">No "off" event arrived; a later report says the tower is not alarming.</param>
 public sealed record IncidentTowerDto(
     Guid TowerId, string Name, bool Active, string Cause, int Hops, DateTime? StartedAt, DateTime ReceivedAt,
-    DateTime? EndedAt, bool EndedByReport, PhoneDto? Phone);
+    DateTime? EndedAt, bool EndedByReport, PhoneDto? Phone, bool Verified = false);
 
 /// <param name="Number">Starting tower and its number for the incident, as the towers name it.</param>
 /// <param name="NotHeardFrom">Family towers from which no record of this incident has arrived.</param>
 public sealed record IncidentDto(
     Guid Id, string Number, string Title, bool Drill, bool Active, DateTime StartedAt, DateTime? EndedAt,
     string? FamilyName, string Cause, Guid? OriginTowerId, IReadOnlyList<IncidentTowerDto> Towers,
-    IReadOnlyList<string> NotHeardFrom);
+    IReadOnlyList<string> NotHeardFrom, bool Verified = false);
 
 /// <param name="Health">fault, warning, incomplete, ok or unknown; null for the public.</param>
 /// <param name="LastReportAt">When the newest report was measured; null if none.</param>
 public sealed record TowerFlagsDto(
-    Guid TowerId, bool Simulated, bool Disarmed, bool WaterSensorFault, string? Health, DateTime? LastReportAt);
+    Guid TowerId, bool Simulated, bool Disarmed, bool WaterSensorFault, string? Health, DateTime? LastReportAt,
+    bool Verified = false);
 
 public sealed record LiveDto(
     DateTime ServerTime, IReadOnlyList<IncidentDto> Incidents, IReadOnlyList<TowerFlagsDto> Towers);
@@ -36,14 +37,18 @@ public sealed record HealthCheckDto(string Name, string Label, string Status, st
 public sealed record TowerHealthDto(
     DateTime MeasuredAt, bool Fresh, string State, string Overall, IReadOnlyList<HealthCheckDto> Checks,
     double? BatteryVolts, double? DcVolts, bool? Water1, bool? Water2, int? FullTestAgeMinutes,
-    string? FirmwareVersion, string? CarriedBy);
+    string? FirmwareVersion, string? CarriedBy, bool Verified = false, UnverifiedReportDto? Unverified = null);
+
+/// <summary>Something newer that arrived unverified, so it does not replace what the tower signed.</summary>
+public sealed record UnverifiedReportDto(DateTime MeasuredAt, string State, string? CarriedBy);
 
 /// <summary>The receipt: how much of the tower's own log the cloud holds.</summary>
 public sealed record TowerCloudDto(
     long SavedUpTo, long Newest, long Lost, int Reused, DateTime ReceivedAt, string? CarriedBy);
 
 public sealed record TowerLogEntryDto(
-    long Sequence, string What, string? Detail, DateTime? OccurredAt, DateTime ReceivedAt, string? CarriedBy);
+    long Sequence, string What, string? Detail, DateTime? OccurredAt, DateTime ReceivedAt, string? CarriedBy,
+    bool Verified = false, bool NeedsReview = false);
 
 public sealed record TowerLiveDto(
     TowerFlagsDto Flags, TowerHealthDto? Health, TowerCloudDto? Cloud, IReadOnlyList<TowerLogEntryDto> Events,
