@@ -16,3 +16,12 @@ Prefer additive changes: new routes, new DTO fields, `/api/v2/...`.
 ## Start here
 
 Requirements and current state: [docs/requirements.md](docs/requirements.md). Plan: [docs/implementation-plan.md](docs/implementation-plan.md).
+
+## Database
+
+- `SeedData.cs` is applied at startup by `DatabaseSeeder`; changing seed data needs no migration. Records a
+  person edited or deleted are skipped. Never add `HasData` back: a generated migration would overwrite edits.
+- Every change saved through `RiverSentryDbContext` is audited. Do not use `ExecuteUpdate`/`ExecuteDelete` or raw
+  SQL for writes: they skip the audit.
+- Anonymous routes return only publicly visible devices (`Device.IsPubliclyVisible`). Keep it so for new routes.
+- Signed-in access is worked out only by `IAccessQuery`.

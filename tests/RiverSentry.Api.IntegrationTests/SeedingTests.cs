@@ -1,0 +1,248 @@
+using Microsoft.EntityFrameworkCore;
+using RiverSentry.Domain.Entities;
+using RiverSentry.Domain.Enums;
+using RiverSentry.Infrastructure.Data;
+
+namespace RiverSentry.Api.IntegrationTests;
+
+/// <summary>Startup seeding updates what nobody has touched and leaves a person's changes alone.</summary>
+public sealed class SeedingTests : IAsyncLifetime
+{
+    private Database _db = null!;
+    private static readonly Device[] Seed = SeedData.GetDevices();
+    private static readonly Guid Retired = SeedData.GetRetiredDeviceIds()[0];
+
+    public async Task InitializeAsync() => _db = await Database.CreateAsync();
+    public async Task DisposeAsync() => await _db.DisposeAsync();
+
+    private Task<Device?> Find(Guid id) =>
+        _db.QueryAsync(db => db.Devices.AsNoTracking().SingleOrDefaultAsync(d => d.Id == id));
+
+    private Task Edit(Guid id, Action<Device> change) => _db.RunAsync(async db =>
+    {
+        change(await db.Devices.SingleAsync(d => d.Id == id));
+        await db.SaveChangesAsync();
+    });
+
+    /// <summary>Makes a record look as an older version of the seed data left it, untouched since.</summary>
+    private Task PretendOlderSeed(Guid id, string oldName) => _db.RunAsync(async db =>
+    {
+        var baseline = await db.SeedBaselines.SingleAsync(b => b.EntityKey == id.ToString());
+        var current = (await db.Devices.AsNoTracking().SingleAsync(d => d.Id == id)).Name;
+        baseline.Values = baseline.Values.Replace($"\"Name\":\"{current}\"", $"\"Name\":\"{oldName}\"");
+        await db.SaveChangesAsync();
+        await db.Database.ExecuteSqlAsync($"UPDATE Devices SET Name = {oldName} WHERE Id = {id}");
+    });
+
+    [Fact]
+    public async Task A_new_database_has_every_seed_record_and_none_marked_as_edited()
+    {
+        await _db.RunAsync(async db =>
+        {
+            Assert.Equal(Seed.Length, await db.Devices.CountAsync());
+            Assert.False(await db.Devices.AnyAsync(d => d.ManuallyEditedAt != null));
+            Assert.False(await db.Families.AnyAsync(f => f.ManuallyEditedAt != null));
+            Assert.False(await db.ProductTypes.AnyAsync(t => t.ManuallyEditedAt != null));
+            Assert.Equal(SeedData.GetFamilies().Length, await db.Families.CountAsync());
+        });
+    }
+
+    [Fact]
+    public async Task Restarting_changes_and_audits_nothing()
+    {
+        var before = await _db.QueryAsync(db => db.AuditEntries.CountAsync());
+
+        await _db.SeedAsync();
+        await _db.SeedAsync();
+
+        Assert.Equal(before, await _db.QueryAsync(db => db.AuditEntries.CountAsync()));
+    }
+
+    [Fact]
+    public async Task The_model_and_the_migrations_agree()
+        => Assert.False(await _db.QueryAsync(db => Task.FromResult(db.Database.HasPendingModelChanges())));
+
+    [Fact]
+    public async Task A_record_nobody_edited_follows_the_seed_data_and_the_change_is_audited()
+    {
+        var seed = Seed[0];
+        await PretendOlderSeed(seed.Id, "Old name");
+
+        await _db.SeedAsync();
+
+        var device = await Find(seed.Id);
+        Assert.Equal(seed.Name, device!.Name);
+        Assert.Null(device.ManuallyEditedAt);
+        var entry = (await _db.AuditAsync(seed.Id.ToString())).Last(a => a.Action == "Updated");
+        Assert.Equal(ActorType.Seed, entry.ActorType);
+        Assert.Contains("Old name", entry.OldValues);
+        Assert.Contains(seed.Name, entry.NewValues);
+    }
+
+    [Fact]
+    public async Task An_edit_through_the_application_survives_restarts()
+    {
+        var seed = Seed[1];
+        await Edit(seed.Id, d => { d.Name = "Renamed by owner"; d.FamilyId = null; });
+        Assert.NotNull((await Find(seed.Id))!.ManuallyEditedAt);
+
+        await _db.SeedAsync();
+
+        var device = await Find(seed.Id);
+        Assert.Equal("Renamed by owner", device!.Name);
+        Assert.Null(device.FamilyId);
+    }
+
+    [Fact]
+    public async Task An_edit_made_directly_in_the_database_survives_restarts()
+    {
+        var seed = Seed[2];
+        await _db.SqlAsync($"UPDATE Devices SET Latitude = 31.5 WHERE Id = {seed.Id}");
+
+        await _db.SeedAsync();
+
+        var device = await Find(seed.Id);
+        Assert.Equal(31.5, device!.Latitude);
+        Assert.NotNull(device.ManuallyEditedAt);
+    }
+
+    [Fact]
+    public async Task Runtime_changes_do_not_count_as_edits()
+    {
+        var seed = Seed[3];
+        await Edit(seed.Id, d => { d.State = DeviceState.Offline; d.LastStatusAt = DateTime.UtcNow; });
+
+        Assert.Null((await Find(seed.Id))!.ManuallyEditedAt);
+    }
+
+    [Fact]
+    public async Task A_device_a_person_deleted_is_not_added_again()
+    {
+        var seed = Seed[4];
+        await _db.RunAsync(async db =>
+        {
+            db.Devices.Remove(await db.Devices.SingleAsync(d => d.Id == seed.Id));
+            await db.SaveChangesAsync();
+        });
+
+        await _db.SeedAsync();
+
+        Assert.Null(await Find(seed.Id));
+    }
+
+    private static Device Former(Guid id, string mac)
+    {
+        var device = Database.NewDevice(mac);
+        device.Id = id;
+        return device;
+    }
+
+    [Fact]
+    public async Task A_retired_device_nobody_edited_is_removed()
+    {
+        await _db.SaveAsync(Former(Retired, "RETIRED00001"));
+
+        await _db.SeedAsync();
+
+        Assert.Null(await Find(Retired));
+        Assert.Contains(await _db.AuditAsync(Retired.ToString()),
+            a => a.Action == "Deleted" && a.ActorType == ActorType.Seed);
+    }
+
+    [Fact]
+    public async Task A_retired_device_somebody_edited_is_kept()
+    {
+        await _db.SaveAsync(Former(Retired, "RETIRED00001"));
+        await Edit(Retired, d => d.Name = "Still in the field");
+
+        await _db.SeedAsync();
+
+        Assert.Equal("Still in the field", (await Find(Retired))!.Name);
+    }
+
+    [Fact]
+    public async Task A_first_start_keeps_a_recorded_relocation_but_refreshes_other_devices()
+    {
+        var moved = Seed[5];
+        var stale = Seed[6];
+        await _db.SqlAsync($"DELETE FROM SeedBaselines");
+        await _db.SqlAsync($"UPDATE Devices SET Latitude = 31.25, Longitude = -98.5 WHERE Id = {moved.Id}");
+        await _db.SqlAsync($"UPDATE Devices SET Name = {"Stale"} WHERE Id = {stale.Id}");
+        await _db.SaveAsync(new MaintenanceRecord
+        {
+            Id = Guid.NewGuid(), DeviceId = moved.Id, ServiceType = ServiceType.Relocation,
+            PerformedAt = DateTime.UtcNow, NewLatitude = 31.25, NewLongitude = -98.5
+        });
+
+        await _db.SeedAsync();
+
+        Assert.Equal(31.25, (await Find(moved.Id))!.Latitude);
+        Assert.Equal(stale.Name, (await Find(stale.Id))!.Name);
+    }
+
+    [Fact]
+    public async Task Edited_families_and_device_types_are_left_alone()
+    {
+        var familyId = SeedData.GetFamilies()[0].Id;
+        await _db.RunAsync(async db =>
+        {
+            (await db.Families.SingleAsync(f => f.Id == familyId)).Name = "Family's own name";
+            (await db.ProductTypes.SingleAsync(t => t.Code == "CT-1A")).HasLights = true;
+            await db.SaveChangesAsync();
+        });
+        await _db.SqlAsync($"UPDATE ProductTypes SET Name = {"Edited by SQL"} WHERE Code = {"CS-1A"}");
+
+        await _db.SeedAsync();
+
+        await _db.RunAsync(async db =>
+        {
+            Assert.Equal("Family's own name", (await db.Families.SingleAsync(f => f.Id == familyId)).Name);
+            Assert.True((await db.ProductTypes.SingleAsync(t => t.Code == "CT-1A")).HasLights);
+            Assert.Equal("Edited by SQL", (await db.ProductTypes.SingleAsync(t => t.Code == "CS-1A")).Name);
+        });
+    }
+
+    [Fact]
+    public async Task A_website_a_family_added_is_not_cleared_by_seed_data_without_one()
+    {
+        var familyId = SeedData.GetFamilies()[1].Id;
+        await _db.SqlAsync($"UPDATE Families SET WebsiteUrl = {"https://example.test"} WHERE Id = {familyId}");
+
+        await _db.SeedAsync();
+
+        Assert.Equal("https://example.test", await _db.QueryAsync(db =>
+            db.Families.Where(f => f.Id == familyId).Select(f => f.WebsiteUrl).SingleAsync()));
+    }
+
+    [Fact]
+    public async Task A_seed_device_whose_mac_address_is_taken_is_skipped_without_stopping_startup()
+    {
+        var seed = Seed[7];
+        await _db.SqlAsync($"DELETE FROM SeedBaselines WHERE EntityKey = {seed.Id.ToString()}");
+        await _db.SqlAsync($"DELETE FROM Devices WHERE Id = {seed.Id}");
+        await _db.SaveAsync(Database.NewDevice(seed.MacAddress));
+
+        await _db.SeedAsync();
+
+        Assert.Null(await Find(seed.Id));
+    }
+
+    [Fact]
+    public async Task Device_types_carry_only_the_capabilities_the_design_states()
+    {
+        var types = await _db.QueryAsync(db => db.ProductTypes.AsNoTracking().ToDictionaryAsync(t => t.Code));
+
+        Assert.Equal(["CS-1A", "CT-1A", "CT-1B", "EW-1A", "RG-1A", "RS-1A", "RS-1B"], types.Keys.Order());
+        Assert.Equal(1, types["RS-1A"].Id);
+        Assert.Equal(2, types["RS-1B"].Id);
+        var house = types["RG-1A"];
+        Assert.False(house.HasWaterSensor);
+        Assert.True(house.HasLights);
+        Assert.True(house.HasSpeaker);
+        Assert.Null(house.HasBattery);
+        Assert.False(house.IsPublicByDefault);
+        Assert.True(types["EW-1A"].HasWaterSensor);
+        Assert.Null(types["RS-1B"].HasWaterSensor);
+        Assert.All(types.Values.Where(t => t.Code != "RG-1A"), t => Assert.True(t.IsPublicByDefault));
+    }
+}
