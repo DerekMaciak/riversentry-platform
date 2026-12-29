@@ -1,0 +1,64 @@
+name: Deploy to development
+
+# Every push to the dev branch is built, tested and deployed to
+# rg-riversentry-dev. Production has its own manual workflow (deploy.yml).
+# The ids below are not secrets: Azure accepts this sign-in only from this
+# repository's dev branch, and only for the dev resource group.
+
+on:
+  push:
+    branches: [dev]
+  workflow_dispatch:
+
+permissions:
+  id-token: write
+  contents: read
+
+concurrency:
+  group: deploy-dev
+  cancel-in-progress: false
+
+jobs:
+  deploy:
+    if: github.ref == 'refs/heads/dev'
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+
+      - uses: actions/setup-dotnet@v4
+        with:
+          dotnet-version: '10.0.x'
+
+      - name: Test
+        run: |
+          dotnet test tests/RiverSentry.Domain.Tests/RiverSentry.Domain.Tests.csproj --configuration Release
+          dotnet test tests/RiverSentry.Application.Tests/RiverSentry.Application.Tests.csproj --configuration Release
+          dotnet test tests/RiverSentry.Api.Tests/RiverSentry.Api.Tests.csproj --configuration Release
+
+      - name: Publish
+        run: |
+          dotnet publish src/RiverSentry.Api/RiverSentry.Api.csproj -c Release -o ./publish/api --self-contained -r linux-x64
+          dotnet publish src/RiverSentry.Web/RiverSentry.Web.csproj -c Release -o ./publish/web --self-contained -r linux-x64
+
+      - uses: azure/login@v2
+        with:
+          client-id: fea9976f-92f9-415e-a4f8-1cb504730052
+          tenant-id: 1c7cec92-34e2-4df2-84c6-42dd982047d0
+          subscription-id: 66c8b4d5-7fae-4472-a5fb-feda9221ab0f
+
+      - name: Deploy API
+        uses: azure/webapps-deploy@v3
+        with:
+          app-name: riversentry-api-dev
+          package: ./publish/api
+
+      - name: Deploy Web
+        uses: azure/webapps-deploy@v3
+        with:
+          app-name: riversentry-web-dev
+          package: ./publish/web
+
+      - name: Check both apps answer
+        run: |
+          curl -sf --retry 10 --retry-delay 15 --retry-all-errors https://riversentry-api-dev.azurewebsites.net/health
+          curl -sf --retry 10 --retry-delay 15 --retry-all-errors https://riversentry-web-dev.azurewebsites.net/health
