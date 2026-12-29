@@ -25,6 +25,7 @@ public static class NavItems
         if (me?.IsPlatformAdmin == true)
         {
             items.Add(new("device-types", "Device types", "types", true));
+            items.Add(new("api-clients", "Licensed API", "key", true));
             items.Add(new("audit", "Audit log", "log", true));
         }
         items.Add(new("account", "Account", "user", true));

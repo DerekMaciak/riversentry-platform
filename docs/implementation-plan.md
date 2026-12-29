@@ -23,7 +23,7 @@ in the firmware repo, `docs/alarm-event-mesh-design.md`.
 | 2 | **Sign-in and permissions in the API.** Token validation from configuration (Entra). One authorization service. `/api/v1` for me, towers, areas, families, grants, device types, maintenance, audit. Refused attempts audited. First admin from configuration. Rate limits. Account deletion. | every role and scope combination tested; no anonymous write | done 2026-12-29, except signing in with a real Entra token (needs a person). See notes below |
 | 3 | **Website.** Sign-in and out, responsive layout, command center, tower health, areas, users and grants, device types, maintenance, audit log. All pages usable with `?shell=mobile`. | Playwright passes at all sizes, signed out and per role | done 2026-12-29, except a real Entra sign-in and the store app on a phone (need a person). See notes below |
 | 4 | **Tower ingest and events.** Per-tower keys, idempotent event and health upload with receipts, incidents and cause, "unknown" when stale, live updates. | duplicate, out-of-order and gap tests pass; a simulated chain shows on screen | done 2026-12-29 against a local API with simulated towers; no real tower uploads yet. See notes below |
-| 5 | **Licensed API.** Clients, hashed keys, scopes, limits, expiry, revoke, polling and signed webhooks with retry. Admin screens. | a client sees only what it was granted | not started |
+| 5 | **Licensed API.** Clients, hashed keys, scopes, limits, expiry, revoke, polling and signed webhooks with retry. Admin screens. | a client sees only what it was granted | done 2026-12-29 against local tests; no real customer or receiver has used it. See notes below |
 | 6 | **Platform mobile app.** Every website page reachable in the app; development build points at dev. Store build settings unchanged. | the Windows or Android target builds | not started |
 | 7 | **Firmware groundwork** (branch `claude/alarm-incidents`, not merged, not flashed). Host test for a cleared alarm going off again; event log module with host tests. | host tests run and their results are recorded | not started |
 
@@ -113,6 +113,44 @@ Not built: silence notification, push for tower alarms, retention limits for eve
 Needs the owner: whether origin signatures are required before towers in service upload; whether tower
 alarms should reach the store app's alert list and push; privacy policy wording for phone details
 (name, phone, install id, location) and how long to keep them.
+
+## Phase 5 notes
+
+- Customer contract: [licensed-api.md](licensed-api.md). Routes under `/api/licensed/v1` (reads only, API key);
+  administration under `/api/v1/api-clients` and the website's `/api-clients` (River Sentry administrators).
+- What a client may see is decided only in `LicensedViews`: public, not simulated, in an active family granted
+  directly or through an active area. Private and simulated towers cannot be granted at all. So simulator data
+  on DEV does not show in the licensed API.
+- The event feed (`LicensedEvents`) is written by ingest in the same save as the incident change. The cursor is
+  the row version, read only below `MIN_ACTIVE_ROWVERSION()`, so a slow save delays events but none is skipped.
+- Webhooks: sent by a background loop in the API. No redirects, no proxy, and the address is resolved and
+  checked again at every connection. Signing secrets are encrypted with ASP.NET data protection keys kept on
+  the App Service's `/home`; if they are lost, webhooks turn off and must be added again.
+- A background loop per instance: with more than one API instance a delivery is claimed by a two-minute lease
+  only, so duplicates become more likely (customers are told to expect them).
+- Not built: editing a client's permissions (revoke and create instead), customers managing their own
+  webhooks, a test delivery button, retention limits for events and delivery logs, billing or plan checks,
+  licence terms.
+
+Not verified: a delivery to a real receiver over the internet; that the data protection keys survive a
+deployment on App Service; load; the screens signed in on DEV or on a real phone.
+
+Needs the owner: licence terms and pricing; whether a customer may ever see a private (residential) tower with
+its owner's consent; whether public towers' health is part of the paid licence (the public website shows it
+free today); how long to keep events and delivery logs.
+
+## Dev startup failures (2026-12-29)
+
+`ContainerStartupFailure` on `riversentry-api-dev`: App Service gave up before the API was listening. From the
+container logs: on the shared B1 plan the platform's own start-up (certificate update) took 26 to over 110
+seconds, and the API then took up to 140 seconds more, mostly retrying the database (first login "connection
+reset by peer", then the managed identity token request timing out, then success). Good starts needed up to
+218 of the 230 second limit; at 20:51 UTC the platform part alone used it up and the API never ran.
+
+Fixed by the app setting `WEBSITES_CONTAINER_START_TIME_LIMIT=600` on both dev apps (set by hand; it is not in
+the workflow). Not known: why the first database login is reset and the token request slow (most likely the
+small plan being busy while both apps restart, not proven); one segmentation fault of the API process at
+15:46 UTC (no dump kept). Production was not looked at or changed.
 
 ## Testing sign-in before Entra is set up
 

@@ -25,5 +25,7 @@ Requirements and current state: [docs/requirements.md](docs/requirements.md). Pl
   SQL for writes: they skip the audit.
 - Anonymous routes return only publicly visible devices (`Device.IsPubliclyVisible`). Keep it so for new routes.
 - Signed-in access is worked out only by `IAccessQuery`, and decided only by `PermissionService`.
+- Licensed clients (`/api/licensed`) see only what `LicensedViews` allows: never private or simulated towers,
+  never phone details, never old health as current. Their routes only read. [docs/licensed-api.md](docs/licensed-api.md).
 - No route may accept an anonymous write. `/api/v1` controllers derive from `V1Controller`.
 - Never show a tower as fine from old or missing data: use `ReportedState`.

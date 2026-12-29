@@ -124,7 +124,7 @@ public sealed class LiveViews(RiverSentryDbContext db)
         return r.HealthOverall == 1 && r.UnknownMask == 0 && r.PassMask != 0 ? "ok" : "incomplete";
     }
 
-    private static List<HealthCheckDto> Checks(TowerReport r)
+    public static List<HealthCheckDto> Checks(TowerReport r)
     {
         if (r.HealthFormat != 1) return [];
         var fresh = ReportedState.IsFresh(r.MeasuredAt);
@@ -274,7 +274,7 @@ public sealed class LiveViews(RiverSentryDbContext db)
         _ => "Unknown"
     };
 
-    private static string? FirmwareText(long v) => v == 0 ? null : $"{v >> 24}.{(v >> 16) & 0xFF}.{v & 0xFFFF}";
+    public static string? FirmwareText(long v) => v == 0 ? null : $"{v >> 24}.{(v >> 16) & 0xFF}.{v & 0xFFFF}";
 
     private static string EventWord(TowerEventType type) => type switch
     {

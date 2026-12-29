@@ -2,6 +2,7 @@ using Microsoft.AspNetCore.Authorization;
 using Microsoft.AspNetCore.HttpOverrides;
 using Microsoft.EntityFrameworkCore;
 using RiverSentry.Api.Hubs;
+using RiverSentry.Api.Licensing;
 using RiverSentry.Api.Security;
 using RiverSentry.Api.Services;
 using RiverSentry.Application.Interfaces;
@@ -29,6 +30,9 @@ builder.Services.AddSignalR();
 builder.Services.AddScoped<IAlertBroadcaster, SignalRAlertBroadcaster>();
 builder.Services.AddScoped<LiveViews>();
 builder.Services.AddMemoryCache();
+
+// Licensed API and its webhooks
+builder.AddRiverSentryLicensing();
 
 // API
 builder.Services.AddControllers();
@@ -86,6 +90,7 @@ app.UseRouting();
 app.UseCors("AllowClients");
 app.UseAuthentication();
 app.UseMiddleware<SignedInUserMiddleware>();
+app.UseMiddleware<ApiKeyMiddleware>();
 app.UseRateLimiter();
 app.UseAuthorization();
 

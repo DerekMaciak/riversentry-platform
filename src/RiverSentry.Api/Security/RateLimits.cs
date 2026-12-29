@@ -31,10 +31,11 @@ public static class RateLimits
     private static RateLimitPartition<string> Partition(HttpContext context)
     {
         var request = context.Request;
+        var licensed = request.Path.StartsWithSegments("/api/licensed");
         var write = !(HttpMethods.IsGet(request.Method) || HttpMethods.IsHead(request.Method)
             || HttpMethods.IsOptions(request.Method));
         // Public alarms are flood information, like the older reads; the answer is cached instead.
-        if (request.Path.StartsWithSegments("/api/v1/public/live") || request.Path.StartsWithSegments("/hubs") || (!write && !request.Path.StartsWithSegments("/api/v1")))
+        if (request.Path.StartsWithSegments("/api/v1/public/live") || request.Path.StartsWithSegments("/hubs") || (!write && !licensed && !request.Path.StartsWithSegments("/api/v1")))
             return RateLimitPartition.GetNoLimiter("unlimited");
 
         var configuration = context.RequestServices.GetRequiredService<IConfiguration>();
@@ -44,6 +45,15 @@ public static class RateLimits
                 _ => new FixedWindowRateLimiterOptions
                 {
                     PermitLimit = configuration.GetValue(IngestSetting, 600),
+                    Window = TimeSpan.FromMinutes(1),
+                    QueueLimit = 0
+                });
+        // A licensed client's own allowance, however many keys or addresses it uses.
+        if (context.Items[Licensing.ApiKeyMiddleware.CallerItem] is Licensing.LicensedCaller caller)
+            return RateLimitPartition.GetFixedWindowLimiter($"client:{caller.ClientId}",
+                _ => new FixedWindowRateLimiterOptions
+                {
+                    PermitLimit = caller.RequestsPerMinute,
                     Window = TimeSpan.FromMinutes(1),
                     QueueLimit = 0
                 });

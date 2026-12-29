@@ -143,6 +143,12 @@ public class IncidentTower
     public DateTime? EndedByReportAt { get; set; }
 
     public bool IsActive { get; set; }
+
+    /// <summary>The last <see cref="LicensedEvent"/> written for this part: its type, and the "on" it was about.</summary>
+    public byte PublishedState { get; set; }
+
+    public long? PublishedOnSequence { get; set; }
+
     public Incident Incident { get; set; } = null!;
     public Device Device { get; set; } = null!;
 }

@@ -105,6 +105,8 @@ needs the owner. Do not touch production or the store app without the owner.
   plan. A real Entra sign-in and the pages inside the store app on a phone have not been tried.
 - Phase 4 (tower uploads, incidents, health, live screens) is on `dev`; see "Phase 4 notes" in the plan.
   No tower firmware uploads yet: [tower-ingest-api.md](tower-ingest-api.md) is what it has to implement.
+- Phase 5 (licensed API: clients, keys, polling, signed webhooks, admin screens) is on `dev`; see
+  [licensed-api.md](licensed-api.md) and "Phase 5 notes" in the plan.
 - Plan phase status is in [implementation-plan.md](implementation-plan.md). Phases are run one at a
   time by agents; check `git log` on `dev` to see what landed before starting one.
 

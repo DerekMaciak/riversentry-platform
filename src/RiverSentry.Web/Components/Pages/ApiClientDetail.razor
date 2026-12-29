@@ -1,0 +1,213 @@
+@page "/api-clients/{Id:guid}"
+@inherits RsPage
+
+<PageTitle>Licensed client - River Sentry</PageTitle>
+
+<PageFrame Phase="Phase" Stale="Stale" LoadedAt="LoadedAt" OnRetry="ReloadAsync" NotFoundTitle="Client not found"
+           BackPath="api-clients" BackText="All clients">
+    @if (_detail is not null)
+    {
+        var client = _detail.Client;
+        var active = client.State == "Active";
+        <div class="pagehead">
+            <h1>@client.Name</h1>
+            <a class="btn" href="@Shell.Href("api-clients")"><Icon Name="back" />All clients</a>
+        </div>
+        <ActionNote Error="@ActionError" Done="@ActionDone" />
+
+        <section class="card">
+            <dl class="kv">
+                <div><dt>State</dt><dd>@client.State</dd></div>
+                <div><dt>May read</dt><dd>@string.Join(", ", client.Scopes)</dd></div>
+                <div><dt>Areas</dt><dd>@Names(client.Areas)</dd></div>
+                <div><dt>Families</dt><dd>@Names(client.Families)</dd></div>
+                <div><dt>Expires</dt><dd>@Clock.Date(client.ExpiresAt)</dd></div>
+                <div><dt>Requests per minute</dt><dd>@client.RequestsPerMinute</dd></div>
+            </dl>
+            @if (client.RevokedAt is null)
+            {
+                <div class="actions">
+                    <button type="button" class="btn danger" @onclick="() => _revoking = true">Revoke client</button>
+                </div>
+            }
+        </section>
+
+        <section class="card stack">
+            <h2>Keys</h2>
+            @if (_key is not null)
+            {
+                <label class="field" data-testid="issued-key"><span>New key: copy it now, it is shown only once</span><input readonly value="@_key" /></label>
+            }
+            <ul class="rows">
+                @foreach (var key in _detail.Keys)
+                {
+                    <li class="row" @key="key.Id">
+                        <span class="grow">
+                            <b>Issued @Clock.Date(key.CreatedAt)</b>
+                            <span class="small muted">@(key.RevokedAt is { } revoked ? $"Revoked {Clock.When(revoked)}" : key.LastUsedAt is { } used ? $"Last used {Clock.When(used)}" : "Never used")</span>
+                        </span>
+                        @if (key.RevokedAt is null)
+                        {
+                            <button type="button" class="btn danger" disabled="@Saving" @onclick="() => RevokeKeyAsync(key.Id)">@(_confirm == key.Id ? "Confirm revoke" : "Revoke")</button>
+                        }
+                    </li>
+                }
+            </ul>
+            @if (active)
+            {
+                <div class="actions"><button type="button" class="btn" disabled="@Saving" @onclick="IssueAsync">Issue another key</button></div>
+            }
+        </section>
+
+        <section class="card stack">
+            <h2>Webhooks</h2>
+            <p class="small muted">River Sentry sends each new alarm event to these addresses, signed.</p>
+            @if (_secret is not null)
+            {
+                <label class="field" data-testid="issued-secret"><span>Signing secret: copy it now, it is shown only once</span><input readonly value="@_secret" /></label>
+            }
+            @foreach (var hook in _detail.Webhooks)
+            {
+                <div class="stack webhook" @key="hook.Id">
+                    <p class="values">@hook.Url</p>
+                    <p class="small">
+                        @if (hook.Enabled)
+                        {
+                            <span>On@(hook.ConsecutiveFailures > 0 ? $" · {hook.ConsecutiveFailures} failed attempts in a row" : "")</span>
+                        }
+                        else
+                        {
+                            <span class="form-error">Off. @hook.DisabledReason</span>
+                        }
+                    </p>
+                    <div class="actions">
+                        <button type="button" class="btn" @onclick="() => ShowLogAsync(hook.Id)">@(_logOf == hook.Id ? "Hide log" : "Delivery log")</button>
+                        @if (!hook.Enabled && active)
+                        {
+                            <button type="button" class="btn" disabled="@Saving" @onclick="() => EnableAsync(hook.Id)">Turn on</button>
+                        }
+                        <button type="button" class="btn danger" disabled="@Saving" @onclick="() => RemoveAsync(hook.Id)">@(_confirm == hook.Id ? "Confirm remove" : "Remove")</button>
+                    </div>
+                    @if (_logOf == hook.Id)
+                    {
+                        @if (_log.Count == 0)
+                        {
+                            <p class="muted">Nothing has been sent yet.</p>
+                        }
+                        <ul class="rows">
+                            @foreach (var delivery in _log)
+                            {
+                                <li class="row" @key="delivery.Id">
+                                    <span class="grow">
+                                        <b>@delivery.Status · @delivery.EventType · @delivery.TowerName</b>
+                                        <span class="small muted">@Clock.When(delivery.CreatedAt) · @delivery.Attempts attempt(s)@(delivery.LastStatusCode is { } code ? $" · HTTP {code}" : "")@(delivery.LastError is { } error ? $" · {error}" : "")</span>
+                                    </span>
+                                </li>
+                            }
+                        </ul>
+                    }
+                </div>
+            }
+            @if (active && client.Scopes.Contains("alarms"))
+            {
+                <form class="stack" @onsubmit="AddAsync">
+                    <label class="field"><span>New webhook address (https)</span><input type="url" @bind="_url" maxlength="500" required placeholder="https://" /></label>
+                    <div class="actions"><button type="submit" class="btn" disabled="@Saving">Add webhook</button></div>
+                </form>
+            }
+        </section>
+
+        <ConfirmDialog Open="_revoking" Title="Revoke this client?" ConfirmLabel="Revoke" OnConfirm="RevokeAsync" OnCancel="() => _revoking = false">
+            <p>Its keys stop working at once and its webhooks send nothing more. This cannot be undone.</p>
+        </ConfirmDialog>
+    }
+</PageFrame>
+
+@code {
+    [Parameter] public Guid Id { get; set; }
+
+    private ApiClientDetailDto? _detail;
+    private IReadOnlyList<WebhookDeliveryDto> _log = [];
+    private Guid? _logOf;
+    private Guid? _confirm;
+    private bool _revoking;
+    private string? _key;
+    private string? _secret;
+    private string _url = "";
+
+    protected override string Title => "Licensed client";
+    protected override bool RequiresSignIn => true;
+    protected override string Key => Id.ToString();
+
+    private string Path => $"api/v1/api-clients/{Id}";
+
+    protected override async Task LoadAsync()
+    {
+        if ((await Session.MeAsync())?.IsPlatformAdmin != true) throw Refused();
+        _detail = await Api.GetAsync<ApiClientDetailDto>(Path);
+        if (_logOf is { } hook && _detail.Webhooks.Any(w => w.Id == hook))
+            _log = await Api.GetAsync<List<WebhookDeliveryDto>>($"{Path}/webhooks/{hook}/deliveries");
+    }
+
+    private static string Names(IReadOnlyList<ApiScopeDto> scopes) =>
+        scopes.Count == 0 ? "None" : string.Join(", ", scopes.Select(s => s.Name));
+
+    /// <summary>The first press asks; the second does it.</summary>
+    private bool Confirmed(Guid id)
+    {
+        if (_confirm == id)
+        {
+            _confirm = null;
+            return true;
+        }
+        _confirm = id;
+        return false;
+    }
+
+    private async Task RevokeAsync()
+    {
+        _revoking = false;
+        (_key, _secret) = (null, null);
+        await ActAsync(() => Api.SendAsync(HttpMethod.Post, $"{Path}/revoke"), "Client revoked.");
+    }
+
+    private Task IssueAsync() => ActAsync(async () =>
+        _key = (await Api.PostForAsync<IssuedApiKeyDto>($"{Path}/keys")).Key, "Key issued.");
+
+    private async Task RevokeKeyAsync(Guid id)
+    {
+        if (!Confirmed(id)) return;
+        _key = null;
+        await ActAsync(() => Api.SendAsync(HttpMethod.Delete, $"{Path}/keys/{id}"), "Key revoked.");
+    }
+
+    private async Task AddAsync()
+    {
+        _secret = null;
+        if (await ActAsync(async () => _secret = (await Api.SendAsync<IssuedWebhookDto>(
+                HttpMethod.Post, $"{Path}/webhooks", new CreateWebhookRequest { Url = _url })).SigningSecret,
+                "Webhook added."))
+            _url = "";
+    }
+
+    private Task EnableAsync(Guid hook) =>
+        ActAsync(() => Api.SendAsync(HttpMethod.Post, $"{Path}/webhooks/{hook}/enable"), "Webhook turned on.");
+
+    private async Task RemoveAsync(Guid hook)
+    {
+        if (!Confirmed(hook)) return;
+        _secret = null;
+        await ActAsync(() => Api.SendAsync(HttpMethod.Delete, $"{Path}/webhooks/{hook}"), "Webhook removed.");
+    }
+
+    private async Task ShowLogAsync(Guid hook)
+    {
+        if (_logOf == hook)
+        {
+            _logOf = null;
+            return;
+        }
+        (_logOf, _log) = (hook, []);
+        await ReloadAsync();
+    }
+}

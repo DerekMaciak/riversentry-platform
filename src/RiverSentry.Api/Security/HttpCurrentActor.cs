@@ -28,6 +28,9 @@ public sealed class HttpCurrentActor(IHttpContextAccessor http) : ICurrentActor
             if (context.Items[TowerItem] is Guid tower)
                 return new Actor(ActorType.Tower, tower.ToString(), source);
 
+            if (context.Items[Licensing.ApiKeyMiddleware.CallerItem] is Licensing.LicensedCaller client)
+                return new Actor(ActorType.Client, client.ClientId.ToString(), source);
+
             var type = context.Items.ContainsKey(RequireMaintenanceKeyAttribute.PassedItem)
                 ? ActorType.MaintenanceKey
                 : ActorType.Anonymous;

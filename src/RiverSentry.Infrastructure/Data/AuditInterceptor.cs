@@ -33,7 +33,12 @@ internal sealed class AuditInterceptor : SaveChangesInterceptor
         $"{nameof(Device)}.{nameof(Device.UpdatedAt)}",
         $"{nameof(AppUser)}.{nameof(AppUser.LastLoginAt)}",
         $"{nameof(Device)}.{nameof(Device.LastIngestAt)}",
-        $"{nameof(TowerKey)}.{nameof(TowerKey.LastUsedAt)}"
+        $"{nameof(TowerKey)}.{nameof(TowerKey.LastUsedAt)}",
+        $"{nameof(ApiClientKey)}.{nameof(ApiClientKey.LastUsedAt)}",
+        // Delivery bookkeeping; disabling and enabling a webhook are audited.
+        $"{nameof(Webhook)}.{nameof(Webhook.ConsecutiveFailures)}",
+        $"{nameof(Webhook)}.{nameof(Webhook.QueuedUpTo)}",
+        $"{nameof(Webhook)}.{nameof(Webhook.Version)}"
     ];
 
     /// <summary>Secrets are never written; nor is account data, which must be erasable.</summary>
@@ -114,7 +119,8 @@ internal sealed class AuditInterceptor : SaveChangesInterceptor
 
         // What towers measured and recorded is kept in its own tables, which are the history.
         return entries.Where(e => e.Entity is not (AuditEntry or SeedBaseline or DeviceStatus or TowerEvent
-            or TowerLog or TowerReport or Incident or IncidentTower or TowerPhone)).ToList();
+            or TowerLog or TowerReport or Incident or IncidentTower or TowerPhone or LicensedEvent
+            or WebhookDelivery)).ToList();
     }
 
     private static void Record(RiverSentryDbContext db, Dictionary<EntityEntry, PropertyValues?> changes)

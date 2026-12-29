@@ -78,7 +78,7 @@ public sealed class TowerIngestService(RiverSentryDbContext db, ILogger<TowerIng
         Guid deviceId, Guid gatewayId, TowerSection section, CancellationToken ct)
     {
         var now = DateTime.UtcNow;
-        var device = await db.Devices.SingleAsync(d => d.Id == deviceId, ct);
+        var device = await db.Devices.Include(d => d.ProductType).SingleAsync(d => d.Id == deviceId, ct);
         long logId = section.LogId;
         var changed = false;
 
@@ -218,7 +218,11 @@ public sealed class TowerIngestService(RiverSentryDbContext db, ILogger<TowerIng
                 && (t.IsActive || t.EndedByReportAt != null || t.OffSequence != null))
             .ToListAsync(ct);
         parts = parts.Union(db.IncidentTowers.Local.Where(t => t.DeviceId == deviceId)).ToList();
-        foreach (var part in parts) Resolve(part, latest);
+        foreach (var part in parts)
+        {
+            Resolve(part, latest);
+            Publish(device, part, now);
+        }
 
         changed |= Show(device, latest, parts, now);
 
@@ -318,6 +322,29 @@ public sealed class TowerIngestService(RiverSentryDbContext db, ILogger<TowerIng
             if (after) part.EndedByReportAt = latest.MeasuredAt;
         }
         part.IsActive = on && part.EndedByReportAt is null;
+    }
+
+    /// <summary>
+    /// Adds the change to the licensed clients' feed, in the same save as the change itself. Each entry says how
+    /// this tower's part stands now; an alarm that started and ended before the cloud heard of it is one "ended".
+    /// </summary>
+    private void Publish(Device device, IncidentTower part, DateTime now)
+    {
+        if (part.OnSequence is not { } on) return; // nothing is known of a start yet
+        var state = part.IsActive ? LicensedEvent.Started : LicensedEvent.Ended;
+        if (state == part.PublishedState && (state == LicensedEvent.Started || part.PublishedOnSequence == on)) return;
+
+        db.LicensedEvents.Add(new LicensedEvent
+        {
+            Id = Guid.CreateVersion7(), Type = state, IncidentId = part.IncidentId, DeviceId = device.Id,
+            FamilyId = device.FamilyId, WasPublic = device.IsPubliclyVisible, AlarmKind = part.AlarmKind,
+            Reality = part.Reality, Cause = part.Cause,
+            StartedAt = part.OnAt ?? part.OnReceivedAt ?? now, StartedByTowerClock = part.OnAt is not null,
+            EndedAt = part.IsActive ? null : part.EndedByReportAt ?? part.OffAt ?? part.OffReceivedAt,
+            EndedByReport = !part.IsActive && part.EndedByReportAt is not null, RecordedAt = now
+        });
+        part.PublishedState = state;
+        part.PublishedOnSequence = on;
     }
 
     /// <summary>The tower's row as the older screens and the store app read it.</summary>

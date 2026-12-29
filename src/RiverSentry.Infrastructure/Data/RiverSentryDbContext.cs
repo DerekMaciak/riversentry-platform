@@ -43,6 +43,13 @@ public class RiverSentryDbContext : DbContext
     public DbSet<IncidentTower> IncidentTowers => Set<IncidentTower>();
     public DbSet<TowerPhone> TowerPhones => Set<TowerPhone>();
 
+    public DbSet<ApiClient> ApiClients => Set<ApiClient>();
+    public DbSet<ApiClientKey> ApiClientKeys => Set<ApiClientKey>();
+    public DbSet<ApiClientGrant> ApiClientGrants => Set<ApiClientGrant>();
+    public DbSet<LicensedEvent> LicensedEvents => Set<LicensedEvent>();
+    public DbSet<Webhook> Webhooks => Set<Webhook>();
+    public DbSet<WebhookDelivery> WebhookDeliveries => Set<WebhookDelivery>();
+
     protected override void OnModelCreating(ModelBuilder modelBuilder)
     {
         base.OnModelCreating(modelBuilder);
@@ -318,6 +325,59 @@ public class RiverSentryDbContext : DbContext
                          nameof(TowerPhone.Person) })
                 e.Property<string>(name).HasMaxLength(255);
             e.HasOne(t => t.Device).WithMany().HasForeignKey(t => t.DeviceId).OnDelete(DeleteBehavior.Cascade);
+        });
+
+        // Licensed API
+        modelBuilder.Entity<ApiClient>(e =>
+        {
+            e.HasKey(c => c.Id);
+            e.Property(c => c.Name).HasMaxLength(200).IsRequired();
+        });
+        modelBuilder.Entity<ApiClientKey>(e =>
+        {
+            e.HasKey(k => k.Id);
+            e.HasIndex(k => k.ClientId);
+            e.Property(k => k.SecretHash).HasMaxLength(64).IsRequired();
+            e.HasOne(k => k.Client).WithMany(c => c.Keys).HasForeignKey(k => k.ClientId)
+                .OnDelete(DeleteBehavior.Restrict);
+        });
+        modelBuilder.Entity<ApiClientGrant>(e =>
+        {
+            e.ToTable(t => t.HasCheckConstraint("CK_ApiClientGrants_OneScope",
+                "([AreaId] IS NULL AND [FamilyId] IS NOT NULL) OR ([AreaId] IS NOT NULL AND [FamilyId] IS NULL)"));
+            e.HasKey(g => g.Id);
+            e.HasIndex(g => g.ClientId);
+            e.HasOne(g => g.Client).WithMany(c => c.Grants).HasForeignKey(g => g.ClientId)
+                .OnDelete(DeleteBehavior.Restrict);
+            e.HasOne(g => g.Area).WithMany().HasForeignKey(g => g.AreaId).OnDelete(DeleteBehavior.Restrict);
+            e.HasOne(g => g.Family).WithMany().HasForeignKey(g => g.FamilyId).OnDelete(DeleteBehavior.Restrict);
+        });
+        modelBuilder.Entity<LicensedEvent>(e =>
+        {
+            e.HasKey(v => v.Id);
+            e.Property(v => v.Version).IsRowVersion();
+            e.HasIndex(v => v.Version).IsUnique();
+            e.HasOne(v => v.Device).WithMany().HasForeignKey(v => v.DeviceId).OnDelete(DeleteBehavior.Cascade);
+        });
+        modelBuilder.Entity<Webhook>(e =>
+        {
+            e.HasKey(w => w.Id);
+            e.HasIndex(w => w.ClientId);
+            e.Property(w => w.Url).HasMaxLength(500).IsRequired();
+            e.Property(w => w.SecretProtected).HasMaxLength(1000).IsRequired();
+            e.Property(w => w.DisabledReason).HasMaxLength(200);
+            e.Property(w => w.Version).IsRowVersion();
+            e.HasOne(w => w.Client).WithMany().HasForeignKey(w => w.ClientId).OnDelete(DeleteBehavior.Restrict);
+        });
+        modelBuilder.Entity<WebhookDelivery>(e =>
+        {
+            e.HasKey(d => d.Id);
+            e.HasIndex(d => new { d.WebhookId, d.EventId }).IsUnique();
+            e.HasIndex(d => new { d.Status, d.NextAttemptAt });
+            e.HasIndex(d => new { d.WebhookId, d.CreatedAt });
+            e.Property(d => d.LastError).HasMaxLength(200);
+            e.HasOne(d => d.Webhook).WithMany().HasForeignKey(d => d.WebhookId).OnDelete(DeleteBehavior.Cascade);
+            e.HasOne(d => d.Event).WithMany().HasForeignKey(d => d.EventId).OnDelete(DeleteBehavior.Cascade);
         });
 
         // Reference and tower data is applied at startup by DatabaseSeeder, not by migrations:
