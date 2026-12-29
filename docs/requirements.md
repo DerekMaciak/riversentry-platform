@@ -1,0 +1,104 @@
+# River Sentry requirements and handoff
+
+Recorded from the owner's chat on 2026-12-29. **Read this first in a new session.** Designs and
+status: [implementation-plan.md](implementation-plan.md),
+[accounts-and-access-design.md](accounts-and-access-design.md),
+[mobile-app-compatibility.md](mobile-app-compatibility.md), and in `riversentry-firmware`,
+`docs/alarm-event-mesh-design.md`.
+
+This is life-safety equipment: never show success, "healthy" or "all clear" that was not measured.
+
+## Repositories
+
+`riversentry-firmware` (towers), `riversentry-controller` (technician/owner phone app, Bluetooth),
+`riversentry-platform` (API, website, store mobile app).
+
+## Environments and releases
+
+- Keep the current Azure environment as production; do not disturb the store app or the web pages
+  it uses.
+- `dev` deploys automatically to the dev environment. Production deploys only when the owner runs
+  the workflow by hand.
+
+## Platform
+
+- Everything lives in the API; the website, mobile apps and licensed customers call the same API.
+- Every website feature is reachable from the platform mobile app. Screens are responsive.
+- Public content needs no sign-in; other content does. Sign-up, sign-in, forgot and reset password.
+- Sign-in: Microsoft Entra External ID; email/password, Google, Apple; Facebook optional.
+- Anyone can sign up as a user; admins elevate people to River Sentry admin or owner.
+- Any combination of access: areas (for example Kerr County) contain families; a family can be in
+  several areas; a user can be granted any mix of areas and families.
+- Health and alarm APIs may be licensed to customers.
+- Full auditing: who changed what and when, including SQL auditing.
+- Database: Azure SQL Database.
+- GUID keys.
+- Tests with every change, including Playwright UI tests.
+
+## Plans (see [assets/plans-feature-comparison.jpg](assets/plans-feature-comparison.jpg); proposal)
+
+| Feature | Community (free; public, visitors) | Personal Alerts ($2.99/month; families, property owners) | Enterprise ($99/month, up to 5 towers; camps, RV parks) |
+|---|---|---|---|
+| Tower map, tower status, activation status, equipment maintenance history | yes | yes | yes |
+| Alert subscriptions, multiple locations, push notifications | no | yes | yes |
+| Manual activation for drills and non-flood emergencies, drill history and reporting | no | no | yes |
+| Multiple administrators, individual tower monitoring | no | no | yes |
+| Battery/charging health, communication/sensor health, remote diagnostics | no | no | yes |
+
+Maintenance history is publicly **readable**; adding and deleting is restricted. The key lock
+added on 2026-12-29 also blocks reading and must be opened as a public view without private details.
+
+## Command center
+
+[assets/monitoring-screen-mockup.webp](assets/monitoring-screen-mockup.webp) is an example, not a
+final design: county map, tower and River Guard counts by state, tower detail with component
+health, recent activity, alerts, reports, administration.
+
+## Device types
+
+Artwork: [RG-1A and RS-1B](assets/device-types-rg1a-rs1b.png),
+[CT-1A and CT-1B](assets/device-types-ct1a-ct1b.png),
+[CS-1A and EW-1A](assets/device-types-cs1a-ew1a.png). Each device shows its type's image in the
+controller, website and mobile apps. A technician picks the type from a list at setup. Every type
+uses LoRa and Bluetooth and may carry data and internet for its family. Lights and speaker are
+separate capabilities. Health checks and voltage limits differ by type. New types must be easy to
+add. RS-1B is the reference tower. RG-1A (River Guard) is a house unit with everything except a
+water sensor, and is a family member like a tower.
+
+## Towers, alarms and data
+
+- Log every alarm, test or real, with why: own water sensor, another tower, a phone, a test.
+- Log every detail of the phone that connected or triggered a test.
+- Alarms take LoRa priority; the website and command center update shortly after.
+- Towers may only reach neighbours (daisy chain); data must be relayed. Assume at least one tower
+  per family has internet. Know that data arrived in the cloud. Keep LoRa traffic low.
+- Health is sent to the cloud and stored.
+- Alarms travel as fast as possible; no tower-count limit.
+- Clearing an alarm clears the whole family; every alarm has an ID.
+
+## How the owner wants work done
+
+Work without waiting where possible, with agents, to completion of the plan. Ask only for what
+needs the owner. Do not touch production or the store app without the owner.
+
+## Handoff state (2026-12-29)
+
+- Dev environment `rg-riversentry-dev` is live. Entra dev tenant `riversentrydev.onmicrosoft.com`
+  (`0a1abd78-007e-4497-8348-fbb65917f32d`). App client ids (not secrets): API
+  `2d72be9d-1c0f-4d9e-86bb-d983193bb40a` (scope `access_as_user`), web
+  `e1f70dcb-9376-4deb-ac2d-40373c556f66`, mobile `4a16c48d-9ba5-4525-9129-c2a7b4cdfa80`. Email
+  sign-up flow exists. The owner switched on email codes for password reset (not yet tried).
+  Missing: website credential, Google, Apple, multi-factor policy.
+- `main` holds the maintenance lock and startup retry, **not yet released** to production.
+- `deploy.yml` does not run the integration or browser tests; add that before the next release.
+- Firmware branch `claude/alarm-incidents`: re-trigger finding, event log, update alarm guard fix,
+  incident ID and family clear. Not merged, not flashed, needs tests on two lab towers. **Until the
+  update guard fix is installed, do not send firmware updates to towers in service:** an alarm may
+  not hold or cancel the install.
+- Known bug: in mobile-app mode, the "Back to Devices" link on "Device not found" loses
+  `shell=mobile` behaviour.
+- Plan phase status is in [implementation-plan.md](implementation-plan.md). Phases are run one at a
+  time by agents; check `git log` on `dev` to see what landed before starting one.
+
+To continue in a new session: open the platform or firmware folder and say
+"Read docs/requirements.md in riversentry-platform and continue the plan."

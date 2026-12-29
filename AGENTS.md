@@ -12,3 +12,7 @@ must not break what that build uses. The full contract is in
 - the `app://` bridge URLs
 
 Prefer additive changes: new routes, new DTO fields, `/api/v2/...`.
+
+## Start here
+
+Requirements and current state: [docs/requirements.md](docs/requirements.md). Plan: [docs/implementation-plan.md](docs/implementation-plan.md).
