@@ -134,6 +134,24 @@ public class Device
 
     #endregion
 
+    #region Visibility & seeding
+
+    /// <summary>
+    /// Whether anonymous routes may return this device and its location.
+    /// Null follows the device type (<see cref="ProductType.IsPublicByDefault"/>).
+    /// </summary>
+    public bool? PublicVisibility { get; set; }
+
+    /// <summary>
+    /// Set once a person has changed this record. Startup seeding then leaves it alone.
+    /// </summary>
+    public DateTime? ManuallyEditedAt { get; set; }
+
+    /// <summary>Needs ProductType loaded when there is no override; unknown counts as private.</summary>
+    public bool IsPubliclyVisible => PublicVisibility ?? ProductType?.IsPublicByDefault ?? false;
+
+    #endregion
+
     #region Navigation Properties
 
     public ProductType ProductType { get; set; } = null!;

@@ -14,6 +14,7 @@ public sealed class RequireMaintenanceKeyAttribute : Attribute, IAuthorizationFi
 {
     public const string HeaderName = "X-Api-Key";
     public const string SettingName = "Maintenance:ApiKey";
+    public const string PassedItem = "RiverSentry.MaintenanceKeyPassed";
 
     public void OnAuthorization(AuthorizationFilterContext context)
     {
@@ -23,6 +24,8 @@ public sealed class RequireMaintenanceKeyAttribute : Attribute, IAuthorizationFi
 
         if (!IsValid(configured, supplied))
             context.Result = new UnauthorizedResult();
+        else
+            context.HttpContext.Items[PassedItem] = true;
     }
 
     public static bool IsValid(string? configured, string? supplied) =>

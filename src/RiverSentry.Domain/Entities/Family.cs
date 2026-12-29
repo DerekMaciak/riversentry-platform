@@ -34,6 +34,9 @@ public class Family
     /// <summary>Whether this family is active</summary>
     public bool IsActive { get; set; } = true;
 
+    /// <summary>Set once a person has changed this record. Startup seeding then leaves it alone.</summary>
+    public DateTime? ManuallyEditedAt { get; set; }
+
     // Navigation property
     public ICollection<Device> Devices { get; set; } = new List<Device>();
 }

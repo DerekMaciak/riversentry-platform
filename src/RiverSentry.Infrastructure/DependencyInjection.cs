@@ -1,6 +1,8 @@
 using Microsoft.EntityFrameworkCore;
 using Microsoft.EntityFrameworkCore.Diagnostics;
 using Microsoft.Extensions.DependencyInjection;
+using Microsoft.Extensions.DependencyInjection.Extensions;
+using RiverSentry.Infrastructure.Access;
 using RiverSentry.Application.Interfaces;
 using RiverSentry.Application.Services;
 using RiverSentry.Infrastructure.Data;
@@ -17,6 +19,11 @@ public static class DependencyInjection
         services.AddDbContext<RiverSentryDbContext>(options =>
             options.UseSqlServer(connectionString)
                 .ConfigureWarnings(w => w.Ignore(RelationalEventId.PendingModelChangesWarning)));
+
+        // Auditing and access. The host replaces ICurrentActor with one that knows the caller.
+        services.TryAddScoped<ICurrentActor, SystemActor>();
+        services.AddScoped<IAuditLog, AuditLog>();
+        services.AddScoped<IAccessQuery, AccessQuery>();
 
         // Repositories
         services.AddScoped<IDeviceRepository, DeviceRepository>();

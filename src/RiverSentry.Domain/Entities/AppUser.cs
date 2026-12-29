@@ -22,6 +22,9 @@ public class AppUser
     /// <summary>When the user last logged in</summary>
     public DateTime? LastLoginAt { get; set; }
 
+    /// <summary>River Sentry platform administrator: a platform-wide role, not a grant.</summary>
+    public bool IsPlatformAdmin { get; set; }
+
     // Navigation properties
     public ICollection<Subscription> Subscriptions { get; set; } = new List<Subscription>();
     public ICollection<DeviceRegistration> DeviceRegistrations { get; set; } = new List<DeviceRegistration>();

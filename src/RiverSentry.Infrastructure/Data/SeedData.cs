@@ -9,6 +9,16 @@ public static class SeedData
     [
         new() { Id = 1, Code = "RS-1A", Name = "River Sentry 1A", Description = "Standard flood warning unit", IsActive = true, DisplayOrder = 1 },
         new() { Id = 2, Code = "RS-1B", Name = "River Sentry 1B", Description = "Enhanced unit with upstream relay", IsActive = true, DisplayOrder = 2 },
+
+        // Types from docs/accounts-and-access-design.md. No Id: they are matched by code, and the
+        // database assigns the number. Only capabilities the design states are set; null is "not yet defined".
+        new() { Code = "RG-1A", Name = "River Guard residential flood warning", IsActive = true, DisplayOrder = 3,
+                HasWaterSensor = false, HasLights = true, HasSpeaker = true, IsPublicByDefault = false },
+        new() { Code = "CT-1A", Name = "Camp Tower", IsActive = true, DisplayOrder = 4 },
+        new() { Code = "CT-1B", Name = "City Tower", IsActive = true, DisplayOrder = 5 },
+        new() { Code = "CS-1A", Name = "Crossing Sentry low water warning", IsActive = true, DisplayOrder = 6 },
+        new() { Code = "EW-1A", Name = "Early Warning remote high water sensor", IsActive = true, DisplayOrder = 7,
+                HasWaterSensor = true },
     ];
 
     private static readonly DateTime FamilyCreatedDate = new(2024, 2, 1, 0, 0, 0, DateTimeKind.Utc);
@@ -44,7 +54,7 @@ public static class SeedData
         new() { Id = Guid.Parse("11111111-1111-1111-1111-111111111128"), Name = "Big Springs Youth Ranch", Description = "Big Springs Youth Ranch location", IsActive = true, CreatedAt = FamilyCreatedDate },
     ];
 
-    // Note: Seed data is applied via DbContext.OnModelCreating HasData()
+    // Applied at startup by DatabaseSeeder, which skips records a person has edited.
     // All values MUST be static/deterministic - no DateTime.Now, Guid.NewGuid(), Random, etc.
     // Base install date for most devices
     private static readonly DateTime InstallDate = new(2024, 3, 15, 10, 0, 0, DateTimeKind.Utc);

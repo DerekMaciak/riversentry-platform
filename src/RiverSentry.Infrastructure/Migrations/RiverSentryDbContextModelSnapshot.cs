@@ -22,6 +22,83 @@ namespace RiverSentry.Infrastructure.Migrations
 
             SqlServerModelBuilderExtensions.UseIdentityColumns(modelBuilder);
 
+            modelBuilder.Entity("RiverSentry.Domain.Entities.AccessGrant", b =>
+                {
+                    b.Property<Guid>("Id")
+                        .ValueGeneratedOnAdd()
+                        .HasColumnType("uniqueidentifier");
+
+                    b.Property<Guid?>("AreaId")
+                        .HasColumnType("uniqueidentifier");
+
+                    b.Property<Guid?>("FamilyId")
+                        .HasColumnType("uniqueidentifier");
+
+                    b.Property<DateTime>("GrantedAt")
+                        .HasColumnType("datetime2");
+
+                    b.Property<Guid?>("GrantedByUserId")
+                        .HasColumnType("uniqueidentifier");
+
+                    b.Property<DateTime>("PeriodEnd")
+                        .ValueGeneratedOnAddOrUpdate()
+                        .HasColumnType("datetime2")
+                        .HasColumnName("PeriodEnd");
+
+                    b.Property<DateTime>("PeriodStart")
+                        .ValueGeneratedOnAddOrUpdate()
+                        .HasColumnType("datetime2")
+                        .HasColumnName("PeriodStart");
+
+                    b.Property<DateTime?>("RevokedAt")
+                        .HasColumnType("datetime2");
+
+                    b.Property<Guid?>("RevokedByUserId")
+                        .HasColumnType("uniqueidentifier");
+
+                    b.Property<int>("Role")
+                        .HasColumnType("int");
+
+                    b.Property<Guid>("UserId")
+                        .HasColumnType("uniqueidentifier");
+
+                    b.HasKey("Id");
+
+                    b.HasIndex("AreaId");
+
+                    b.HasIndex("FamilyId");
+
+                    b.HasIndex("UserId");
+
+                    b.HasIndex(new[] { "UserId", "AreaId", "Role" }, "IX_AccessGrants_ActiveArea")
+                        .IsUnique()
+                        .HasFilter("[RevokedAt] IS NULL AND [AreaId] IS NOT NULL");
+
+                    b.HasIndex(new[] { "UserId", "FamilyId", "Role" }, "IX_AccessGrants_ActiveFamily")
+                        .IsUnique()
+                        .HasFilter("[RevokedAt] IS NULL AND [FamilyId] IS NOT NULL");
+
+                    b.ToTable("AccessGrants", t =>
+                        {
+                            t.HasCheckConstraint("CK_AccessGrants_OneScope", "([AreaId] IS NULL AND [FamilyId] IS NOT NULL) OR ([AreaId] IS NOT NULL AND [FamilyId] IS NULL)");
+
+                            t.HasCheckConstraint("CK_AccessGrants_Revocation", "[RevokedByUserId] IS NULL OR [RevokedAt] IS NOT NULL");
+
+                            t.HasCheckConstraint("CK_AccessGrants_Role", "[Role] IN (1, 2, 3)");
+                        });
+
+                    b.ToTable(tb => tb.IsTemporal(ttb =>
+                            {
+                                ttb.UseHistoryTable("AccessGrantsHistory");
+                                ttb
+                                    .HasPeriodStart("PeriodStart")
+                                    .HasColumnName("PeriodStart");
+                                ttb
+                                    .HasPeriodEnd("PeriodEnd")
+                                    .HasColumnName("PeriodEnd");
+                            }));
+                });
+
             modelBuilder.Entity("RiverSentry.Domain.Entities.AlertEvent", b =>
                 {
                     b.Property<Guid>("Id")
@@ -79,6 +156,9 @@ namespace RiverSentry.Infrastructure.Migrations
                         .HasMaxLength(128)
                         .HasColumnType("nvarchar(128)");
 
+                    b.Property<bool>("IsPlatformAdmin")
+                        .HasColumnType("bit");
+
                     b.Property<DateTime?>("LastLoginAt")
                         .HasColumnType("datetime2");
 
@@ -91,6 +171,161 @@ namespace RiverSentry.Infrastructure.Migrations
                         .IsUnique();
 
                     b.ToTable("Users");
+                });
+
+            modelBuilder.Entity("RiverSentry.Domain.Entities.Area", b =>
+                {
+                    b.Property<Guid>("Id")
+                        .ValueGeneratedOnAdd()
+                        .HasColumnType("uniqueidentifier");
+
+                    b.Property<DateTime>("CreatedAt")
+                        .HasColumnType("datetime2");
+
+                    b.Property<string>("Description")
+                        .HasMaxLength(1000)
+                        .HasColumnType("nvarchar(1000)");
+
+                    b.Property<bool>("IsActive")
+                        .HasColumnType("bit");
+
+                    b.Property<string>("Name")
+                        .IsRequired()
+                        .HasMaxLength(200)
+                        .HasColumnType("nvarchar(200)");
+
+                    b.Property<DateTime>("PeriodEnd")
+                        .ValueGeneratedOnAddOrUpdate()
+                        .HasColumnType("datetime2")
+                        .HasColumnName("PeriodEnd");
+
+                    b.Property<DateTime>("PeriodStart")
+                        .ValueGeneratedOnAddOrUpdate()
+                        .HasColumnType("datetime2")
+                        .HasColumnName("PeriodStart");
+
+                    b.HasKey("Id");
+
+                    b.ToTable("Areas");
+
+                    b.ToTable(tb => tb.IsTemporal(ttb =>
+                            {
+                                ttb.UseHistoryTable("AreasHistory");
+                                ttb
+                                    .HasPeriodStart("PeriodStart")
+                                    .HasColumnName("PeriodStart");
+                                ttb
+                                    .HasPeriodEnd("PeriodEnd")
+                                    .HasColumnName("PeriodEnd");
+                            }));
+                });
+
+            modelBuilder.Entity("RiverSentry.Domain.Entities.AreaFamily", b =>
+                {
+                    b.Property<Guid>("Id")
+                        .ValueGeneratedOnAdd()
+                        .HasColumnType("uniqueidentifier");
+
+                    b.Property<Guid>("AreaId")
+                        .HasColumnType("uniqueidentifier");
+
+                    b.Property<DateTime>("CreatedAt")
+                        .HasColumnType("datetime2");
+
+                    b.Property<Guid>("FamilyId")
+                        .HasColumnType("uniqueidentifier");
+
+                    b.Property<DateTime>("PeriodEnd")
+                        .ValueGeneratedOnAddOrUpdate()
+                        .HasColumnType("datetime2")
+                        .HasColumnName("PeriodEnd");
+
+                    b.Property<DateTime>("PeriodStart")
+                        .ValueGeneratedOnAddOrUpdate()
+                        .HasColumnType("datetime2")
+                        .HasColumnName("PeriodStart");
+
+                    b.HasKey("Id");
+
+                    b.HasIndex("FamilyId");
+
+                    b.HasIndex("AreaId", "FamilyId")
+                        .IsUnique();
+
+                    b.ToTable("AreaFamilies");
+
+                    b.ToTable(tb => tb.IsTemporal(ttb =>
+                            {
+                                ttb.UseHistoryTable("AreaFamiliesHistory");
+                                ttb
+                                    .HasPeriodStart("PeriodStart")
+                                    .HasColumnName("PeriodStart");
+                                ttb
+                                    .HasPeriodEnd("PeriodEnd")
+                                    .HasColumnName("PeriodEnd");
+                            }));
+                });
+
+            modelBuilder.Entity("RiverSentry.Domain.Entities.AuditEntry", b =>
+                {
+                    b.Property<Guid>("Id")
+                        .ValueGeneratedOnAdd()
+                        .HasColumnType("uniqueidentifier");
+
+                    b.Property<string>("Action")
+                        .IsRequired()
+                        .HasMaxLength(100)
+                        .HasColumnType("nvarchar(100)");
+
+                    b.Property<string>("ActorId")
+                        .HasMaxLength(128)
+                        .HasColumnType("nvarchar(128)");
+
+                    b.Property<int>("ActorType")
+                        .HasColumnType("int");
+
+                    b.Property<string>("EntityKey")
+                        .HasMaxLength(200)
+                        .HasColumnType("nvarchar(200)");
+
+                    b.Property<string>("EntityType")
+                        .IsRequired()
+                        .HasMaxLength(100)
+                        .HasColumnType("nvarchar(100)");
+
+                    b.Property<string>("NewValues")
+                        .HasColumnType("nvarchar(max)");
+
+                    b.Property<DateTime>("OccurredAtUtc")
+                        .HasColumnType("datetime2");
+
+                    b.Property<string>("OldValues")
+                        .HasColumnType("nvarchar(max)");
+
+                    b.Property<int>("Outcome")
+                        .HasColumnType("int");
+
+                    b.Property<string>("Reason")
+                        .HasMaxLength(500)
+                        .HasColumnType("nvarchar(500)");
+
+                    b.Property<string>("Source")
+                        .IsRequired()
+                        .HasMaxLength(300)
+                        .HasColumnType("nvarchar(300)");
+
+                    b.HasKey("Id");
+
+                    b.HasIndex("OccurredAtUtc");
+
+                    b.HasIndex("EntityType", "EntityKey");
+
+                    b.ToTable("AuditEntries", t =>
+                        {
+                            t.HasTrigger("TR_AuditEntries_AppendOnly");
+                        });
+
+                    b.HasAnnotation("SqlServer:UseSqlOutputClause", false);
                 });
 
             modelBuilder.Entity("RiverSentry.Domain.Entities.Device", b =>
@@ -157,6 +392,9 @@ namespace RiverSentry.Infrastructure.Migrations
                         .HasMaxLength(12)
                         .HasColumnType("nvarchar(12)");
 
+                    b.Property<DateTime?>("ManuallyEditedAt")
+                        .HasColumnType("datetime2");
+
                     b.Property<string>("Name")
                         .IsRequired()
                         .HasMaxLength(200)
@@ -198,8 +436,21 @@ namespace RiverSentry.Infrastructure.Migrations
                         .HasMaxLength(20)
                         .HasColumnType("nvarchar(20)");
 
+                    b.Property<DateTime>("PeriodEnd")
+                        .ValueGeneratedOnAddOrUpdate()
+                        .HasColumnType("datetime2")
+                        .HasColumnName("PeriodEnd");
+
+                    b.Property<DateTime>("PeriodStart")
+                        .ValueGeneratedOnAddOrUpdate()
+                        .HasColumnType("datetime2")
+                        .HasColumnName("PeriodStart");
+
                     b.Property<int>("ProductTypeId")
                         .HasColumnType("int");
+
+                    b.Property<bool?>("PublicVisibility")
+                        .HasColumnType("bit");
 
                     b.Property<int>("State")
                         .HasColumnType("int");
@@ -234,6 +485,17 @@ namespace RiverSentry.Infrastructure.Migrations
                     b.HasIndex("ProductTypeId");
 
                     b.ToTable("Devices");
+
+                    b.ToTable(tb => tb.IsTemporal(ttb =>
+                            {
+                                ttb.UseHistoryTable("DevicesHistory");
+                                ttb
+                                    .HasPeriodStart("PeriodStart")
+                                    .HasColumnName("PeriodStart");
+                                ttb
+                                    .HasPeriodEnd("PeriodEnd")
+                                    .HasColumnName("PeriodEnd");
+                            }));
                 });
 
             modelBuilder.Entity("RiverSentry.Domain.Entities.DeviceRegistration", b =>
@@ -340,10 +602,23 @@ namespace RiverSentry.Infrastructure.Migrations
                     b.Property<string>("LogoUrl")
                         .HasColumnType("nvarchar(max)");
 
+                    b.Property<DateTime?>("ManuallyEditedAt")
+                        .HasColumnType("datetime2");
+
                     b.Property<string>("Name")
                         .IsRequired()
                         .HasMaxLength(200)
                         .HasColumnType("nvarchar(200)");
+
+                    b.Property<DateTime>("PeriodEnd")
+                        .ValueGeneratedOnAddOrUpdate()
+                        .HasColumnType("datetime2")
+                        .HasColumnName("PeriodEnd");
+
+                    b.Property<DateTime>("PeriodStart")
+                        .ValueGeneratedOnAddOrUpdate()
+                        .HasColumnType("datetime2")
+                        .HasColumnName("PeriodStart");
 
                     b.Property<string>("WebsiteUrl")
                         .HasColumnType("nvarchar(max)");
@@ -352,223 +627,16 @@ namespace RiverSentry.Infrastructure.Migrations
 
                     b.ToTable("Families");
 
-                    b.HasData(
-                        new
-                        {
-                            Id = new Guid("11111111-1111-1111-1111-111111111101"),
-                            CreatedAt = new DateTime(2024, 2, 1, 0, 0, 0, 0, DateTimeKind.Utc),
-                            Description = "Main campus on the Guadalupe River",
-                            IsActive = true,
-                            Name = "Camp Mystic Guadalupe"
-                        },
-                        new
-                        {
-                            Id = new Guid("11111111-1111-1111-1111-111111111102"),
-                            CreatedAt = new DateTime(2024, 2, 1, 0, 0, 0, 0, DateTimeKind.Utc),
-                            Description = "River Run location",
-                            IsActive = true,
-                            Name = "River Run"
-                        },
-                        new
-                        {
-                            Id = new Guid("11111111-1111-1111-1111-111111111103"),
-                            CreatedAt = new DateTime(2024, 2, 1, 0, 0, 0, 0, DateTimeKind.Utc),
-                            Description = "Howdy's Bar and Chill location",
-                            IsActive = true,
-                            Name = "Howdy's Bar and Chill"
-                        },
-                        new
-                        {
-                            Id = new Guid("11111111-1111-1111-1111-111111111104"),
-                            CreatedAt = new DateTime(2024, 2, 1, 0, 0, 0, 0, DateTimeKind.Utc),
-                            Description = "Camp Kickapoo on the Guadalupe",
-                            IsActive = true,
-                            Name = "Camp Kickapoo"
-                        },
-                        new
-                        {
-                            Id = new Guid("11111111-1111-1111-1111-111111111105"),
-                            CreatedAt = new DateTime(2024, 2, 1, 0, 0, 0, 0, DateTimeKind.Utc),
-                            Description = "Camp Mystic Cypress Lake location",
-                            IsActive = true,
-                            Name = "Camp Mystic Cypress Lake"
-                        },
-                        new
-                        {
-                            Id = new Guid("11111111-1111-1111-1111-111111111106"),
-                            CreatedAt = new DateTime(2024, 2, 1, 0, 0, 0, 0, DateTimeKind.Utc),
-                            Description = "Camp Chrysalis location",
-                            IsActive = true,
-                            Name = "Camp Chrysalis"
-                        },
-                        new
-                        {
-                            Id = new Guid("11111111-1111-1111-1111-111111111107"),
-                            CreatedAt = new DateTime(2024, 2, 1, 0, 0, 0, 0, DateTimeKind.Utc),
-                            Description = "Mo Ranch on the Guadalupe",
-                            IsActive = true,
-                            Name = "Mo Ranch"
-                        },
-                        new
-                        {
-                            Id = new Guid("11111111-1111-1111-1111-111111111108"),
-                            CreatedAt = new DateTime(2024, 2, 1, 0, 0, 0, 0, DateTimeKind.Utc),
-                            Description = "Bear Creek Scout Ranch",
-                            IsActive = true,
-                            Name = "Bear Creek Scout Ranch"
-                        },
-                        new
-                        {
-                            Id = new Guid("11111111-1111-1111-1111-111111111109"),
-                            CreatedAt = new DateTime(2024, 2, 1, 0, 0, 0, 0, DateTimeKind.Utc),
-                            Description = "Camp Waldemar on the Guadalupe",
-                            IsActive = true,
-                            Name = "Camp Waldemar"
-                        },
-                        new
-                        {
-                            Id = new Guid("11111111-1111-1111-1111-111111111110"),
-                            CreatedAt = new DateTime(2024, 2, 1, 0, 0, 0, 0, DateTimeKind.Utc),
-                            Description = "Heart O' The Hills camp",
-                            IsActive = true,
-                            Name = "Heart O' The Hills"
-                        },
-                        new
-                        {
-                            Id = new Guid("11111111-1111-1111-1111-111111111111"),
-                            CreatedAt = new DateTime(2024, 2, 1, 0, 0, 0, 0, DateTimeKind.Utc),
-                            Description = "Camp Stewart for Boys",
-                            IsActive = true,
-                            Name = "Camp Stewart"
-                        },
-                        new
-                        {
-                            Id = new Guid("11111111-1111-1111-1111-111111111112"),
-                            CreatedAt = new DateTime(2024, 2, 1, 0, 0, 0, 0, DateTimeKind.Utc),
-                            Description = "Camp Honey Creek location",
-                            IsActive = true,
-                            Name = "Camp Honey Creek"
-                        },
-                        new
-                        {
-                            Id = new Guid("11111111-1111-1111-1111-111111111113"),
-                            CreatedAt = new DateTime(2024, 2, 1, 0, 0, 0, 0, DateTimeKind.Utc),
-                            Description = "River Inn location",
-                            IsActive = true,
-                            Name = "River Inn"
-                        },
-                        new
-                        {
-                            Id = new Guid("11111111-1111-1111-1111-111111111114"),
-                            CreatedAt = new DateTime(2024, 2, 1, 0, 0, 0, 0, DateTimeKind.Utc),
-                            Description = "Vista Camps location",
-                            IsActive = true,
-                            Name = "Vista Camps"
-                        },
-                        new
-                        {
-                            Id = new Guid("11111111-1111-1111-1111-111111111115"),
-                            CreatedAt = new DateTime(2024, 2, 1, 0, 0, 0, 0, DateTimeKind.Utc),
-                            Description = "Criders Rodeo and Dancehall location",
-                            IsActive = true,
-                            Name = "Criders Rodeo and Dancehall"
-                        },
-                        new
-                        {
-                            Id = new Guid("11111111-1111-1111-1111-111111111116"),
-                            CreatedAt = new DateTime(2024, 2, 1, 0, 0, 0, 0, DateTimeKind.Utc),
-                            Description = "Cypress Point location",
-                            IsActive = true,
-                            Name = "Cypress Point"
-                        },
-                        new
-                        {
-                            Id = new Guid("11111111-1111-1111-1111-111111111117"),
-                            CreatedAt = new DateTime(2024, 2, 1, 0, 0, 0, 0, DateTimeKind.Utc),
-                            Description = "Camp La Junta location",
-                            IsActive = true,
-                            Name = "Camp La Junta"
-                        },
-                        new
-                        {
-                            Id = new Guid("11111111-1111-1111-1111-111111111118"),
-                            CreatedAt = new DateTime(2024, 2, 1, 0, 0, 0, 0, DateTimeKind.Utc),
-                            Description = "Camp Mystic location",
-                            IsActive = true,
-                            Name = "Camp Mystic"
-                        },
-                        new
-                        {
-                            Id = new Guid("11111111-1111-1111-1111-111111111119"),
-                            CreatedAt = new DateTime(2024, 2, 1, 0, 0, 0, 0, DateTimeKind.Utc),
-                            Description = "Waltonia location",
-                            IsActive = true,
-                            Name = "Waltonia"
-                        },
-                        new
-                        {
-                            Id = new Guid("11111111-1111-1111-1111-111111111127"),
-                            CreatedAt = new DateTime(2024, 2, 1, 0, 0, 0, 0, DateTimeKind.Utc),
-                            Description = "Sandy Creek location",
-                            IsActive = true,
-                            Name = "Sandy Creek"
-                        },
-                        new
-                        {
-                            Id = new Guid("11111111-1111-1111-1111-111111111121"),
-                            CreatedAt = new DateTime(2024, 2, 1, 0, 0, 0, 0, DateTimeKind.Utc),
-                            Description = "Casa Bonita location",
-                            IsActive = true,
-                            Name = "Casa Bonita"
-                        },
-                        new
-                        {
-                            Id = new Guid("11111111-1111-1111-1111-111111111122"),
-                            CreatedAt = new DateTime(2024, 2, 1, 0, 0, 0, 0, DateTimeKind.Utc),
-                            Description = "Pawnee Path Tower location",
-                            IsActive = true,
-                            Name = "Pawnee Path Tower"
-                        },
-                        new
-                        {
-                            Id = new Guid("11111111-1111-1111-1111-111111111123"),
-                            CreatedAt = new DateTime(2024, 2, 1, 0, 0, 0, 0, DateTimeKind.Utc),
-                            Description = "El Tambo location",
-                            IsActive = true,
-                            Name = "El Tambo"
-                        },
-                        new
-                        {
-                            Id = new Guid("11111111-1111-1111-1111-111111111124"),
-                            CreatedAt = new DateTime(2024, 2, 1, 0, 0, 0, 0, DateTimeKind.Utc),
-                            Description = "Sherman Mills Neighborhood location",
-                            IsActive = true,
-                            Name = "Sherman Mills Neighborhood"
-                        },
-                        new
-                        {
-                            Id = new Guid("11111111-1111-1111-1111-111111111125"),
-                            CreatedAt = new DateTime(2024, 2, 1, 0, 0, 0, 0, DateTimeKind.Utc),
-                            Description = "Texas Lions Camp location",
-                            IsActive = true,
-                            Name = "Texas Lions Camp"
-                        },
-                        new
-                        {
-                            Id = new Guid("11111111-1111-1111-1111-111111111126"),
-                            CreatedAt = new DateTime(2024, 2, 1, 0, 0, 0, 0, DateTimeKind.Utc),
-                            Description = "Hope House location",
-                            IsActive = true,
-                            Name = "Hope House"
-                        },
-                        new
-                        {
-                            Id = new Guid("11111111-1111-1111-1111-111111111128"),
-                            CreatedAt = new DateTime(2024, 2, 1, 0, 0, 0, 0, DateTimeKind.Utc),
-                            Description = "Big Springs Youth Ranch location",
-                            IsActive = true,
-                            Name = "Big Springs Youth Ranch"
-                        });
+                    b.ToTable(tb => tb.IsTemporal(ttb =>
+                            {
+                                ttb.UseHistoryTable("FamiliesHistory");
+                                ttb
+                                    .HasPeriodStart("PeriodStart")
+                                    .HasColumnName("PeriodStart");
+                                ttb
+                                    .HasPeriodEnd("PeriodEnd")
+                                    .HasColumnName("PeriodEnd");
+                            }));
                 });
 
             modelBuilder.Entity("RiverSentry.Domain.Entities.MaintenanceRecord", b =>
@@ -640,13 +708,54 @@ namespace RiverSentry.Infrastructure.Migrations
                     b.Property<int>("DisplayOrder")
                         .HasColumnType("int");
 
+                    b.Property<bool?>("HasBattery")
+                        .HasColumnType("bit");
+
+                    b.Property<bool?>("HasCellular")
+                        .HasColumnType("bit");
+
+                    b.Property<bool?>("HasCharger")
+                        .HasColumnType("bit");
+
+                    b.Property<bool?>("HasLights")
+                        .HasColumnType("bit");
+
+                    b.Property<bool?>("HasSpeaker")
+                        .HasColumnType("bit");
+
+                    b.Property<bool?>("HasWaterSensor")
+                        .HasColumnType("bit");
+
+                    b.Property<bool?>("HasWifi")
+                        .HasColumnType("bit");
+
+                    b.Property<string>("ImageRef")
+                        .HasMaxLength(500)
+                        .HasColumnType("nvarchar(500)");
+
                     b.Property<bool>("IsActive")
                         .HasColumnType("bit");
+
+                    b.Property<bool>("IsPublicByDefault")
+                        .HasColumnType("bit");
+
+                    b.Property<DateTime?>("ManuallyEditedAt")
+                        .HasColumnType("datetime2");
 
                     b.Property<string>("Name")
                         .IsRequired()
                         .HasMaxLength(100)
                         .HasColumnType("nvarchar(100)");
+
+                    b.Property<DateTime>("PeriodEnd")
+                        .ValueGeneratedOnAddOrUpdate()
+                        .HasColumnType("datetime2")
+                        .HasColumnName("PeriodEnd");
+
+                    b.Property<DateTime>("PeriodStart")
+                        .ValueGeneratedOnAddOrUpdate()
+                        .HasColumnType("datetime2")
+                        .HasColumnName("PeriodStart");
 
                     b.HasKey("Id");
 
@@ -655,25 +764,47 @@ namespace RiverSentry.Infrastructure.Migrations
 
                     b.ToTable("ProductTypes");
 
-                    b.HasData(
-                        new
-                        {
-                            Id = 1,
-                            Code = "RS-1A",
-                            Description = "Standard flood warning unit",
-                            DisplayOrder = 1,
-                            IsActive = true,
-                            Name = "River Sentry 1A"
-                        },
-                        new
-                        {
-                            Id = 2,
-                            Code = "RS-1B",
-                            Description = "Enhanced unit with upstream relay",
-                            DisplayOrder = 2,
-                            IsActive = true,
-                            Name = "River Sentry 1B"
-                        });
+                    b.ToTable(tb => tb.IsTemporal(ttb =>
+                            {
+                                ttb.UseHistoryTable("ProductTypesHistory");
+                                ttb
+                                    .HasPeriodStart("PeriodStart")
+                                    .HasColumnName("PeriodStart");
+                                ttb
+                                    .HasPeriodEnd("PeriodEnd")
+                                    .HasColumnName("PeriodEnd");
+                            }));
+                });
+
+            modelBuilder.Entity("RiverSentry.Domain.Entities.SeedBaseline", b =>
+                {
+                    b.Property<Guid>("Id")
+                        .ValueGeneratedOnAdd()
+                        .HasColumnType("uniqueidentifier");
+
+                    b.Property<string>("EntityKey")
+                        .IsRequired()
+                        .HasMaxLength(100)
+                        .HasColumnType("nvarchar(100)");
+
+                    b.Property<string>("EntityType")
+                        .IsRequired()
+                        .HasMaxLength(50)
+                        .HasColumnType("nvarchar(50)");
+
+                    b.Property<DateTime>("UpdatedAt")
+                        .HasColumnType("datetime2");
+
+                    b.Property<string>("Values")
+                        .IsRequired()
+                        .HasColumnType("nvarchar(max)");
+
+                    b.HasKey("Id");
+
+                    b.HasIndex("EntityType", "EntityKey")
+                        .IsUnique();
+
+                    b.ToTable("SeedBaselines");
                 });
 
             modelBuilder.Entity("RiverSentry.Domain.Entities.Subscription", b =>
@@ -707,6 +838,31 @@ namespace RiverSentry.Infrastructure.Migrations
                     b.ToTable("Subscriptions");
                 });
 
+            modelBuilder.Entity("RiverSentry.Domain.Entities.AccessGrant", b =>
+                {
+                    b.HasOne("RiverSentry.Domain.Entities.Area", "Area")
+                        .WithMany()
+                        .HasForeignKey("AreaId")
+                        .OnDelete(DeleteBehavior.Restrict);
+
+                    b.HasOne("RiverSentry.Domain.Entities.Family", "Family")
+                        .WithMany()
+                        .HasForeignKey("FamilyId")
+                        .OnDelete(DeleteBehavior.Restrict);
+
+                    b.HasOne("RiverSentry.Domain.Entities.AppUser", "User")
+                        .WithMany()
+                        .HasForeignKey("UserId")
+                        .OnDelete(DeleteBehavior.Restrict)
+                        .IsRequired();
+
+                    b.Navigation("Area");
+
+                    b.Navigation("Family");
+
+                    b.Navigation("User");
+                });
+
             modelBuilder.Entity("RiverSentry.Domain.Entities.AlertEvent", b =>
                 {
                     b.HasOne("RiverSentry.Domain.Entities.Device", "Device")
@@ -716,6 +872,25 @@ namespace RiverSentry.Infrastructure.Migrations
                         .IsRequired();
 
                     b.Navigation("Device");
+                });
+
+            modelBuilder.Entity("RiverSentry.Domain.Entities.AreaFamily", b =>
+                {
+                    b.HasOne("RiverSentry.Domain.Entities.Area", "Area")
+                        .WithMany("Families")
+                        .HasForeignKey("AreaId")
+                        .OnDelete(DeleteBehavior.Cascade)
+                        .IsRequired();
+
+                    b.HasOne("RiverSentry.Domain.Entities.Family", "Family")
+                        .WithMany()
+                        .HasForeignKey("FamilyId")
+                        .OnDelete(DeleteBehavior.Cascade)
+                        .IsRequired();
+
+                    b.Navigation("Area");
+
+                    b.Navigation("Family");
                 });
 
             modelBuilder.Entity("RiverSentry.Domain.Entities.Device", b =>
@@ -793,6 +968,11 @@ namespace RiverSentry.Infrastructure.Migrations
                     b.Navigation("DeviceRegistrations");
 
                     b.Navigation("Subscriptions");
+                });
+
+            modelBuilder.Entity("RiverSentry.Domain.Entities.Area", b =>
+                {
+                    b.Navigation("Families");
                 });
 
             modelBuilder.Entity("RiverSentry.Domain.Entities.Device", b =>

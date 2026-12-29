@@ -1,5 +1,6 @@
 using Microsoft.EntityFrameworkCore;
 using RiverSentry.Api.Hubs;
+using RiverSentry.Api.Security;
 using RiverSentry.Api.Services;
 using RiverSentry.Application.Interfaces;
 using RiverSentry.Infrastructure;
@@ -11,6 +12,10 @@ var builder = WebApplication.CreateBuilder(args);
 var connectionString = builder.Configuration.GetConnectionString("DefaultConnection")
     ?? "Server=(localdb)\\mssqllocaldb;Database=RiverSentry;Trusted_Connection=True;";
 builder.Services.AddInfrastructure(connectionString);
+
+// Who made a change, for the audit log
+builder.Services.AddHttpContextAccessor();
+builder.Services.AddScoped<ICurrentActor, HttpCurrentActor>();
 
 // SignalR
 builder.Services.AddSignalR();
@@ -45,7 +50,7 @@ await StartupRetry.RunAsync(async () =>
     using var scope = app.Services.CreateScope();
     var db = scope.ServiceProvider.GetRequiredService<RiverSentryDbContext>();
     await db.Database.MigrateAsync();
-    await db.SeedDevicesAsync();
+    await DatabaseSeeder.SeedAsync(db, app.Logger);
 }, StartupRetry.DefaultDelays, app.Logger);
 
 if (app.Environment.IsDevelopment())

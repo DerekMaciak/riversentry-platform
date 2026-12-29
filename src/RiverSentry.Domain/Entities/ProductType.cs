@@ -22,6 +22,25 @@ public class ProductType
     /// <summary>Display order for UI lists</summary>
     public int DisplayOrder { get; set; }
 
+    // Capabilities: true fitted, false not fitted, null not yet defined for this type.
+    // Every device has LoRa and Bluetooth, so those are not listed.
+    public bool? HasWaterSensor { get; set; }
+    public bool? HasLights { get; set; }
+    public bool? HasSpeaker { get; set; }
+    public bool? HasBattery { get; set; }
+    public bool? HasCharger { get; set; }
+    public bool? HasWifi { get; set; }
+    public bool? HasCellular { get; set; }
+
+    /// <summary>Picture of this type, as a path or URL. Null until one is published.</summary>
+    public string? ImageRef { get; set; }
+
+    /// <summary>False for residential types: their devices are left out of anonymous routes.</summary>
+    public bool IsPublicByDefault { get; set; } = true;
+
+    /// <summary>Set once a person has changed this record. Startup seeding then leaves it alone.</summary>
+    public DateTime? ManuallyEditedAt { get; set; }
+
     // Navigation property
     public ICollection<Device> Devices { get; set; } = new List<Device>();
 }

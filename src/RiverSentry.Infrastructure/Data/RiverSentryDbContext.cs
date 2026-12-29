@@ -1,11 +1,25 @@
 using Microsoft.EntityFrameworkCore;
+using RiverSentry.Application.Interfaces;
 using RiverSentry.Domain.Entities;
 
 namespace RiverSentry.Infrastructure.Data;
 
 public class RiverSentryDbContext : DbContext
 {
-    public RiverSentryDbContext(DbContextOptions<RiverSentryDbContext> options) : base(options) { }
+    private readonly ICurrentActor _actor;
+
+    public RiverSentryDbContext(DbContextOptions<RiverSentryDbContext> options, ICurrentActor? actor = null)
+        : base(options) => _actor = actor ?? new SystemActor();
+
+    internal Actor? ActorOverride { get; set; }
+    internal Actor CurrentActor => ActorOverride ?? _actor.Current;
+
+    /// <summary>Audit entries added for the save in progress.</summary>
+    internal List<AuditEntry> PendingAudit { get; } = [];
+
+    // Added here so that every context is audited, however it was built.
+    protected override void OnConfiguring(DbContextOptionsBuilder optionsBuilder) =>
+        optionsBuilder.AddInterceptors(AuditInterceptor.Instance);
 
     public DbSet<ProductType> ProductTypes => Set<ProductType>();
     public DbSet<Family> Families => Set<Family>();
@@ -16,6 +30,11 @@ public class RiverSentryDbContext : DbContext
     public DbSet<AppUser> Users => Set<AppUser>();
     public DbSet<Subscription> Subscriptions => Set<Subscription>();
     public DbSet<DeviceRegistration> DeviceRegistrations => Set<DeviceRegistration>();
+    public DbSet<Area> Areas => Set<Area>();
+    public DbSet<AreaFamily> AreaFamilies => Set<AreaFamily>();
+    public DbSet<AccessGrant> AccessGrants => Set<AccessGrant>();
+    public DbSet<AuditEntry> AuditEntries => Set<AuditEntry>();
+    public DbSet<SeedBaseline> SeedBaselines => Set<SeedBaseline>();
 
     protected override void OnModelCreating(ModelBuilder modelBuilder)
     {
@@ -24,8 +43,10 @@ public class RiverSentryDbContext : DbContext
         // ProductType
         modelBuilder.Entity<ProductType>(e =>
         {
+            e.ToTable(t => t.IsTemporal());
             e.HasKey(p => p.Id);
             e.HasIndex(p => p.Code).IsUnique();
+            e.Property(p => p.ImageRef).HasMaxLength(500);
             e.Property(p => p.Code).HasMaxLength(20).IsRequired();
             e.Property(p => p.Name).HasMaxLength(100).IsRequired();
             e.Property(p => p.Description).HasMaxLength(500);
@@ -34,6 +55,7 @@ public class RiverSentryDbContext : DbContext
         // Family
         modelBuilder.Entity<Family>(e =>
         {
+            e.ToTable(t => t.IsTemporal());
             e.HasKey(f => f.Id);
             e.Property(f => f.Name).HasMaxLength(200).IsRequired();
             e.Property(f => f.Description).HasMaxLength(1000);
@@ -45,6 +67,7 @@ public class RiverSentryDbContext : DbContext
         // Device
         modelBuilder.Entity<Device>(e =>
         {
+            e.ToTable(t => t.IsTemporal());
             e.HasKey(d => d.Id);
             e.HasIndex(d => d.MacAddress).IsUnique();
 
@@ -78,6 +101,7 @@ public class RiverSentryDbContext : DbContext
             // Ignore computed properties
             e.Ignore(d => d.IsAlarming);
             e.Ignore(d => d.WifiSignalBars);
+            e.Ignore(d => d.IsPubliclyVisible);
 
             // Relationships
             e.HasOne(d => d.ProductType)
@@ -168,55 +192,72 @@ public class RiverSentryDbContext : DbContext
                 .OnDelete(DeleteBehavior.Cascade);
         });
 
-        // Seed data
-        modelBuilder.Entity<ProductType>().HasData(SeedData.GetProductTypes());
-        modelBuilder.Entity<Family>().HasData(SeedData.GetFamilies());
-    }
-
-    /// <summary>
-    /// Seeds devices after database is created (must be called after SaveChanges for ProductTypes/Families).
-    /// Inserts missing seed devices, deletes retired seed devices, and refreshes stable seed-managed fields.
-    /// </summary>
-    public async Task SeedDevicesAsync()
-    {
-        var seedDevices = SeedData.GetDevices();
-        var retiredDeviceIds = SeedData.GetRetiredDeviceIds();
-
-        var retiredDevices = await Devices
-            .Where(d => retiredDeviceIds.Contains(d.Id))
-            .ToListAsync();
-
-        if (retiredDevices.Count > 0)
+        // Area
+        modelBuilder.Entity<Area>(e =>
         {
-            Devices.RemoveRange(retiredDevices);
-        }
+            e.ToTable(t => t.IsTemporal());
+            e.HasKey(a => a.Id);
+            e.Property(a => a.Name).HasMaxLength(200).IsRequired();
+            e.Property(a => a.Description).HasMaxLength(1000);
+        });
 
-        var existingDevices = await Devices.ToDictionaryAsync(d => d.Id);
-
-        foreach (var seedDevice in seedDevices)
+        modelBuilder.Entity<AreaFamily>(e =>
         {
-            if (!existingDevices.TryGetValue(seedDevice.Id, out var device))
+            e.ToTable(t => t.IsTemporal());
+            e.HasKey(l => l.Id);
+            e.HasIndex(l => new { l.AreaId, l.FamilyId }).IsUnique();
+            e.HasOne(l => l.Area).WithMany(a => a.Families).HasForeignKey(l => l.AreaId)
+                .OnDelete(DeleteBehavior.Cascade);
+            e.HasOne(l => l.Family).WithMany().HasForeignKey(l => l.FamilyId)
+                .OnDelete(DeleteBehavior.Cascade);
+        });
+
+        // AccessGrant. Restrict everywhere: grant history must outlive a mistaken delete.
+        modelBuilder.Entity<AccessGrant>(e =>
+        {
+            e.ToTable(t =>
             {
-                Devices.Add(seedDevice);
-                continue;
-            }
+                t.IsTemporal();
+                t.HasCheckConstraint("CK_AccessGrants_OneScope",
+                    "([AreaId] IS NULL AND [FamilyId] IS NOT NULL) OR ([AreaId] IS NOT NULL AND [FamilyId] IS NULL)");
+                t.HasCheckConstraint("CK_AccessGrants_Role", "[Role] IN (1, 2, 3)");
+                t.HasCheckConstraint("CK_AccessGrants_Revocation", "[RevokedByUserId] IS NULL OR [RevokedAt] IS NOT NULL");
+            });
+            e.HasKey(g => g.Id);
+            e.HasIndex(g => new { g.UserId, g.AreaId, g.Role }, "IX_AccessGrants_ActiveArea").IsUnique()
+                .HasFilter("[RevokedAt] IS NULL AND [AreaId] IS NOT NULL");
+            e.HasIndex(g => new { g.UserId, g.FamilyId, g.Role }, "IX_AccessGrants_ActiveFamily").IsUnique()
+                .HasFilter("[RevokedAt] IS NULL AND [FamilyId] IS NOT NULL");
+            e.HasIndex(g => g.UserId);
+            e.HasOne(g => g.User).WithMany().HasForeignKey(g => g.UserId).OnDelete(DeleteBehavior.Restrict);
+            e.HasOne(g => g.Area).WithMany().HasForeignKey(g => g.AreaId).OnDelete(DeleteBehavior.Restrict);
+            e.HasOne(g => g.Family).WithMany().HasForeignKey(g => g.FamilyId).OnDelete(DeleteBehavior.Restrict);
+        });
 
-            // Refresh fields that are managed by seed data while preserving runtime state,
-            // subscriptions, status history, API keys, communication timestamps, etc.
-            device.Name = seedDevice.Name;
-            device.MacAddress = seedDevice.MacAddress;
-            device.ProductTypeId = seedDevice.ProductTypeId;
-            device.FamilyId = seedDevice.FamilyId;
-            device.Latitude = seedDevice.Latitude;
-            device.Longitude = seedDevice.Longitude;
-            device.Altitude = seedDevice.Altitude;
-            device.Elevation = seedDevice.Elevation;
-            device.WaterElevation = seedDevice.WaterElevation;
-            device.HeightAboveWater = seedDevice.HeightAboveWater;
-            device.LocationDescription = seedDevice.LocationDescription;
-            device.InstalledAt = seedDevice.InstalledAt;
-        }
+        // Audit log: a trigger (see the migration) refuses updates and deletes.
+        modelBuilder.Entity<AuditEntry>(e =>
+        {
+            e.ToTable(t => t.HasTrigger("TR_AuditEntries_AppendOnly"));
+            e.HasKey(a => a.Id);
+            e.HasIndex(a => a.OccurredAtUtc);
+            e.HasIndex(a => new { a.EntityType, a.EntityKey });
+            e.Property(a => a.ActorId).HasMaxLength(128);
+            e.Property(a => a.Action).HasMaxLength(100).IsRequired();
+            e.Property(a => a.EntityType).HasMaxLength(100).IsRequired();
+            e.Property(a => a.EntityKey).HasMaxLength(200);
+            e.Property(a => a.Source).HasMaxLength(300).IsRequired();
+            e.Property(a => a.Reason).HasMaxLength(500);
+        });
 
-        await SaveChangesAsync();
+        modelBuilder.Entity<SeedBaseline>(e =>
+        {
+            e.HasKey(b => b.Id);
+            e.HasIndex(b => new { b.EntityType, b.EntityKey }).IsUnique();
+            e.Property(b => b.EntityType).HasMaxLength(50).IsRequired();
+            e.Property(b => b.EntityKey).HasMaxLength(100).IsRequired();
+        });
+
+        // Reference and tower data is applied at startup by DatabaseSeeder, not by migrations:
+        // a generated migration would overwrite what people have edited.
     }
 }
