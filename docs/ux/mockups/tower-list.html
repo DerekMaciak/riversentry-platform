@@ -1,0 +1,144 @@
+<!DOCTYPE html>
+<html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
+<title>Towers - River Sentry (mockup)</title><style>
+:root{color-scheme:dark;--bg:#0d1117;--surface:#161b22;--surface2:#21262d;--line:#30363d;--control:#7d8590;--text:#f0f6fc;--text2:#b6bfca;--accent:#79c0ff;--on-accent:#04121f;
+--alarm:#ff9a94;--alarm-fill:#c4161c;--alarm-tint:#3a1416;--drill:#cbb2ff;--drill-fill:#6639ba;--drill-tint:#231a3d;--ok:#6fdd8b;--ok-tint:#12261a;--fault:#f0c14b;--fault-tint:#2e2410;--unknown:#d0d7de;--unknown-tint:#262c34;--on-fill:#ffffff}
+:root[data-theme=light]{color-scheme:light;--bg:#f3f5f8;--surface:#ffffff;--surface2:#eaeef2;--line:#d0d7de;--control:#6e7781;--text:#1f2328;--text2:#48515c;--accent:#0a53be;--on-accent:#ffffff;
+--alarm:#a50e15;--alarm-fill:#b3141d;--alarm-tint:#ffebe9;--drill:#512a97;--drill-fill:#5a2ea6;--drill-tint:#f3edff;--ok:#116329;--ok-tint:#e6f6ea;--fault:#744a00;--fault-tint:#fff4d1;--unknown:#3d444d;--unknown-tint:#e6e9ed}
+*{box-sizing:border-box}
+html,body{margin:0;background:var(--bg);color:var(--text);font:16px/1.45 system-ui,-apple-system,"Segoe UI",Roboto,sans-serif;-webkit-text-size-adjust:100%}
+a{color:var(--accent)} h1{font-size:1.375rem;margin:0;line-height:1.25} h2{font-size:1.0625rem;margin:0} h3{font-size:1rem;margin:0}
+p{margin:0}.muted{color:var(--text2)}.small{font-size:.875rem}
+.ic{width:20px;height:20px;flex:none;fill:none;stroke:currentColor;stroke-width:2;stroke-linecap:round;stroke-linejoin:round}
+:focus-visible{outline:3px solid var(--accent);outline-offset:2px}
+.skip{position:absolute;left:-999px}.skip:focus{left:8px;top:8px;background:var(--surface);padding:12px;z-index:99}
+.btn,.chip,input,select{min-height:48px;border-radius:8px;border:1px solid var(--control);background:var(--surface);color:var(--text);font:inherit;padding:0 14px}
+.btn{display:inline-flex;align-items:center;justify-content:center;gap:8px;text-decoration:none;cursor:pointer;font-weight:600}
+.btn.primary{background:var(--accent);border-color:var(--accent);color:var(--on-accent)}
+.btn.danger{color:var(--alarm);border-color:var(--alarm)}
+/* shell */
+.top{display:flex;align-items:center;gap:12px;min-height:56px;padding:env(safe-area-inset-top) max(16px,env(safe-area-inset-right)) 0 max(16px,env(safe-area-inset-left));background:var(--surface);border-bottom:1px solid var(--line);position:sticky;top:0;z-index:20}
+.brand{font-weight:800;letter-spacing:.04em;white-space:nowrap}
+.top .grow{flex:1;min-width:0}.titles{display:none}.crumb,.upd{display:block;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}.upd{color:var(--text2);font-size:.75rem}
+.top .brand{margin-right:auto}.shell .titles{display:block}.shell .live{display:none}
+.live>span{display:flex;gap:6px;align-items:center}
+.u-off,.u-err,.live>.u-off,.live>.u-err{display:none}.st-offline .u-ok,.st-error .u-ok,.st-loading .u-ok,.st-offline .live>.u-ok,.st-error .live>.u-ok,.st-loading .live>.u-ok{display:none}
+.st-offline .u-off,.st-offline .live>.u-off{display:flex;color:var(--fault)}.st-error .u-err,.st-error .live>.u-err{display:flex;color:var(--fault)}
+.iconbtn{min-width:48px;min-height:48px;display:inline-flex;align-items:center;justify-content:center;gap:6px;background:none;border:0;color:var(--text);border-radius:8px;text-decoration:none;font:inherit}
+.live{display:flex;gap:6px;align-items:center;font-size:.875rem;color:var(--text2);white-space:nowrap}
+.rail,.tabs{display:flex}
+.rail{position:fixed;top:56px;bottom:0;left:0;width:232px;flex-direction:column;background:var(--surface);border-right:1px solid var(--line);padding:8px;overflow:auto;gap:2px}
+.rail a,.tabs a{display:flex;align-items:center;gap:12px;color:var(--text);text-decoration:none;border-radius:8px;min-height:48px;padding:0 12px}
+.rail a[aria-current],.tabs a[aria-current]{background:var(--surface2);color:var(--accent);font-weight:700;box-shadow:inset 3px 0 var(--accent)}
+.rail .group{font-size:.75rem;text-transform:uppercase;letter-spacing:.08em;color:var(--text2);padding:14px 12px 4px}
+.tabs{display:none;position:fixed;bottom:0;left:0;right:0;background:var(--surface);border-top:1px solid var(--line);padding:4px 4px calc(4px + env(safe-area-inset-bottom));z-index:20}
+.tabs a{min-width:0;flex:1 1 0;flex-direction:column;gap:2px;justify-content:center;font-size:.75rem;padding:4px 0;min-height:56px}
+.tabs a[aria-current]{box-shadow:inset 0 3px var(--accent)}
+main{margin-left:232px;padding:16px max(16px,env(safe-area-inset-right)) 32px 16px;max-width:1500px}
+.stack{display:flex;flex-direction:column;gap:12px;min-width:0}
+.card{background:var(--surface);border:1px solid var(--line);border-radius:12px;padding:16px;min-width:0}
+.cardhead{display:flex;justify-content:space-between;align-items:center;gap:8px;flex-wrap:wrap;margin-bottom:8px}
+/* status */
+.badge{display:inline-flex;align-items:center;gap:6px;border-radius:999px;padding:3px 10px 3px 8px;font-size:.875rem;font-weight:700;border:1.5px solid currentColor;white-space:nowrap}
+.badge .ic{width:16px;height:16px}
+.badge.alarm{background:var(--alarm-fill);color:var(--on-fill);border-color:var(--alarm-fill)}
+.badge.drill{color:var(--drill);background:var(--drill-tint);border-style:dashed}
+.badge.ok{color:var(--ok);background:var(--ok-tint)}.badge.fault{color:var(--fault);background:var(--fault-tint)}
+.badge.unknown{color:var(--unknown);background:var(--unknown-tint);border-style:dotted}
+.badge.offline{color:var(--unknown);background:var(--unknown-tint)}
+.badge.nofit{color:var(--text2);border-color:var(--line);font-weight:500}
+.alert{display:flex;gap:12px;align-items:flex-start;border-radius:12px;padding:14px 16px}
+.alert .ic{width:32px;height:32px}
+.alert.real{background:var(--alarm-fill);color:var(--on-fill)}
+.alert.test{color:var(--text);border:3px dashed var(--drill);background:repeating-linear-gradient(135deg,var(--drill-tint) 0 14px,var(--surface) 14px 28px)}
+.alert.test .ic{color:var(--drill)}
+.alert.warn{border:2px solid var(--fault);background:var(--fault-tint)}.alert.warn .ic{color:var(--fault)}
+.alert strong.head{display:block;font-size:1.25rem;line-height:1.2;margin-bottom:2px}
+.alert .body{flex:1;min-width:0}.alert .btn{margin-top:10px;background:var(--surface);color:var(--text);border-color:var(--surface)}
+.alert.test .btn{border-color:var(--control)}
+.netbanner,.statebox{display:none}
+.counts{display:grid;grid-template-columns:repeat(5,minmax(0,1fr));gap:8px}
+.count{display:flex;flex-direction:column;align-items:flex-start;gap:2px;padding:10px 12px;min-height:72px;border-radius:10px;border:1px solid var(--line);background:var(--surface);color:var(--text);text-decoration:none}
+.count b{font-size:1.75rem;line-height:1}.count span{display:flex;gap:6px;align-items:center;font-size:.875rem;font-weight:600}
+.count.alarm{background:var(--alarm-fill);color:var(--on-fill);border-color:var(--alarm-fill)}.count.drill{border:2px dashed var(--drill)}.count.drill span{color:var(--drill)}
+.count.ok span{color:var(--ok)}.count.offline span,.count.unknown span{color:var(--unknown)}.count.unknown{border:2px dotted var(--unknown)}
+.rows{list-style:none;margin:0;padding:0}
+.rows li{border-top:1px solid var(--line)}.rows li:first-child{border-top:0}
+.row{display:flex;gap:12px;align-items:center;min-height:64px;padding:8px 0;color:var(--text);text-decoration:none}
+.row .grow{flex:1;min-width:0}.row b{display:block}
+.sample{font-size:.75rem;color:var(--text2);margin-top:16px}
+/* tablet */
+@media (max-width:1099px){
+ .rail{width:88px}.rail a{flex-direction:column;gap:2px;justify-content:center;font-size:.75rem;text-align:center;padding:6px 2px;min-height:60px}
+ .rail .group{display:none}.rail a[aria-current]{box-shadow:inset 3px 0 var(--accent)}
+ main{margin-left:88px}
+}
+/* phone */
+@media (max-width:699px){
+ .rail{display:none}.tabs{display:flex}
+ main{margin-left:0;padding:12px max(12px,env(safe-area-inset-right)) calc(88px + env(safe-area-inset-bottom)) max(12px,env(safe-area-inset-left))}
+ .counts{grid-template-columns:repeat(2,minmax(0,1fr))}.counts .count:first-child{grid-column:1/-1}
+ .live{font-size:.75rem}.live .long{display:none}.top{gap:8px}.top .brand{font-size:.875rem}.hide-phone{display:none!important}
+ h1{font-size:1.25rem}
+}
+/* inside the platform app: the app supplies the bottom tabs */
+.shell .tabs,.shell .rail{display:none}
+.shell main{margin-left:0;padding-bottom:calc(24px + env(safe-area-inset-bottom))}
+.menu-btn{display:none}.shell .menu-btn{display:inline-flex}.shell .web-only{display:none!important}
+.back-shell{display:none}.shell .back-shell{display:inline-flex}
+.shell.in-modal .top{padding-right:60px} /* app draws its own close button top right */
+.sheet{display:none;position:fixed;inset:0;background:var(--bg);z-index:40;overflow:auto;padding:calc(8px + env(safe-area-inset-top)) 16px 32px}
+.sheet.open{display:block}
+.sheet a{display:flex;gap:14px;align-items:center;min-height:52px;border-bottom:1px solid var(--line);color:var(--text);text-decoration:none}
+.st-offline .netbanner{display:flex;margin-bottom:12px}
+.st-loading .content,.st-error .content,.st-empty .content{display:none}
+.st-loading .statebox.loading,.st-error .statebox.error,.st-empty .statebox.empty{display:block;text-align:center;padding:40px 16px}
+
+.filters{display:flex;gap:8px;flex-wrap:wrap}.chip{display:inline-flex;align-items:center;gap:6px;cursor:pointer;border-radius:999px}
+.chip[aria-pressed=true]{background:var(--accent);color:var(--on-accent);border-color:var(--accent);font-weight:700}
+.tools{display:flex;gap:8px;flex-wrap:wrap}.tools input{flex:1;min-width:200px}
+@media (max-width:699px){.tools input,.tools select{flex:1 1 100%}}
+.cols{display:grid;grid-template-columns:minmax(200px,1.6fr) 150px minmax(140px,1.2fr) 140px 150px;gap:12px;align-items:center}
+.th{font-size:.8125rem;color:var(--text2);padding:4px 0;border-bottom:1px solid var(--line)}
+a.cols{min-height:64px;color:var(--text);text-decoration:none;padding:8px 0}
+a.cols b{display:block}
+@media (max-width:1099px){
+ .th{display:none}
+ a.cols{grid-template-columns:minmax(0,1fr) auto;gap:4px 12px}
+ a.cols>.c-name{grid-area:1/1}a.cols>.c-state{grid-area:1/2;justify-self:end;align-self:start}
+ a.cols>.c-why{grid-area:2/1/auto/3}a.cols>.c-heard{grid-area:3/1}a.cols>.c-batt{grid-area:3/2;justify-self:end}
+}
+</style>
+<script>(()=>{const q=new URLSearchParams(location.search),r=document.documentElement;if(q.get('theme')==='light')r.dataset.theme='light';if(q.get('shell')==='mobile')r.classList.add('shell');if(q.get('state'))r.classList.add('st-'+q.get('state'));})()</script></head><body>
+<a class="skip" href="#main">Skip to content</a>
+<header class="top">
+ 
+ <span class="brand web-only">RIVER SENTRY</span><span class="grow titles"><b class="crumb">Towers</b><small class="upd"><span class="u-ok">Updated 10:42 AM CT</span><span class="u-off">Not updating since 10:42 AM CT</span><span class="u-err">No data</span></small></span>
+ <span class="live"><span class="u-ok"><svg class="ic " viewBox="0 0 24 24" aria-hidden="true"><circle cx="12" cy="12" r="9"/><path d="m8 12 3 3 5-6"/></svg> <span class="long">Updating · </span>10:42 AM CT</span><span class="u-off"><svg class="ic " viewBox="0 0 24 24" aria-hidden="true"><circle cx="12" cy="12" r="9"/><path d="M5.6 5.6 18.4 18.4"/></svg> Not updating</span><span class="u-err"><svg class="ic " viewBox="0 0 24 24" aria-hidden="true"><path d="M12 2 22 12 12 22 2 12z"/><path d="M12 7v6M12 16v.5"/></svg> No data</span></span>
+ <button class="iconbtn menu-btn" aria-label="Menu" aria-expanded="false" onclick="document.querySelector('.sheet').classList.add('open')"><svg class="ic " viewBox="0 0 24 24" aria-hidden="true"><path d="M4 6h16M4 12h16M4 18h16"/></svg></button>
+ <a class="iconbtn web-only" href="#" aria-label="Account"><svg class="ic " viewBox="0 0 24 24" aria-hidden="true"><circle cx="12" cy="8" r="4"/><path d="M4 21c0-5 4-7 8-7s8 2 8 7"/></svg></a>
+</header>
+<div class="sheet" role="dialog" aria-label="Menu"><div class="cardhead"><h2>Menu</h2><button class="btn" onclick="document.querySelector('.sheet').classList.remove('open')">Close</button></div>
+ <a href="command-center.html" ><svg class="ic " viewBox="0 0 24 24" aria-hidden="true"><path d="m3 11 9-8 9 8M5 10v11h14V10"/></svg><span>Overview</span></a><a href="tower-list.html" aria-current="page"><svg class="ic " viewBox="0 0 24 24" aria-hidden="true"><path d="M12 10 7 21M12 10l5 11M9 17h6"/><circle cx="12" cy="8" r="2"/><path d="M7 13a7 7 0 0 1 0-10M17 3a7 7 0 0 1 0 10"/></svg><span>Towers</span></a><a href="command-center.html#map" ><svg class="ic " viewBox="0 0 24 24" aria-hidden="true"><path d="M3 6l6-3 6 3 6-3v15l-6 3-6-3-6 3zM9 3v15M15 6v15"/></svg><span>Map</span></a><a href="command-center.html#activity" ><svg class="ic " viewBox="0 0 24 24" aria-hidden="true"><path d="M18 16V10a6 6 0 0 0-12 0v6l-2 2h16zM10 21h4"/></svg><span>Alarms</span></a><a href="#" ><svg class="ic " viewBox="0 0 24 24" aria-hidden="true"><path d="M3 21V9l5-4 5 4v12M13 21v-8h8v8M2 21h20M7 12h2M7 16h2"/></svg><span>Areas</span></a><a href="#" ><svg class="ic " viewBox="0 0 24 24" aria-hidden="true"><path d="m3 11 9-8 9 8M5 10v11h14V10"/></svg><span>Families</span></a><a href="#" ><svg class="ic " viewBox="0 0 24 24" aria-hidden="true"><path d="M14 6a4 4 0 0 0 5 5L10 20a2.8 2.8 0 0 1-4-4l9-9"/></svg><span>Maintenance</span></a><a href="users-grants.html" ><svg class="ic " viewBox="0 0 24 24" aria-hidden="true"><circle cx="9" cy="8" r="3.5"/><path d="M2 20c0-4 3-6 7-6s7 2 7 6M16 4.5a3.5 3.5 0 0 1 0 7M18 14c2.5.6 4 2.6 4 6"/></svg><span>Users & access</span></a><a href="#" ><svg class="ic " viewBox="0 0 24 24" aria-hidden="true"><path d="M12 10 7 21M12 10l5 11M9 17h6"/><circle cx="12" cy="8" r="2"/><path d="M7 13a7 7 0 0 1 0-10M17 3a7 7 0 0 1 0 10"/></svg><span>Device types</span></a><a href="#" ><svg class="ic " viewBox="0 0 24 24" aria-hidden="true"><circle cx="8" cy="14" r="4"/><path d="m11 11 9-9M17 5l3 3"/></svg><span>API clients</span></a><a href="#" ><svg class="ic " viewBox="0 0 24 24" aria-hidden="true"><path d="M8 6h13M8 12h13M8 18h13M3 6h.5M3 12h.5M3 18h.5"/></svg><span>Audit log</span></a><a href="#" ><svg class="ic " viewBox="0 0 24 24" aria-hidden="true"><circle cx="12" cy="8" r="4"/><path d="M4 21c0-5 4-7 8-7s8 2 8 7"/></svg><span>Account</span></a></div>
+<nav class="rail" aria-label="Main"><a href="command-center.html" ><svg class="ic " viewBox="0 0 24 24" aria-hidden="true"><path d="m3 11 9-8 9 8M5 10v11h14V10"/></svg><span>Overview</span></a><a href="tower-list.html" aria-current="page"><svg class="ic " viewBox="0 0 24 24" aria-hidden="true"><path d="M12 10 7 21M12 10l5 11M9 17h6"/><circle cx="12" cy="8" r="2"/><path d="M7 13a7 7 0 0 1 0-10M17 3a7 7 0 0 1 0 10"/></svg><span>Towers</span></a><a href="command-center.html#map" ><svg class="ic " viewBox="0 0 24 24" aria-hidden="true"><path d="M3 6l6-3 6 3 6-3v15l-6 3-6-3-6 3zM9 3v15M15 6v15"/></svg><span>Map</span></a><a href="command-center.html#activity" ><svg class="ic " viewBox="0 0 24 24" aria-hidden="true"><path d="M18 16V10a6 6 0 0 0-12 0v6l-2 2h16zM10 21h4"/></svg><span>Alarms</span></a><span class="group">Manage</span><a href="#" ><svg class="ic " viewBox="0 0 24 24" aria-hidden="true"><path d="M3 21V9l5-4 5 4v12M13 21v-8h8v8M2 21h20M7 12h2M7 16h2"/></svg><span>Areas</span></a><a href="#" ><svg class="ic " viewBox="0 0 24 24" aria-hidden="true"><path d="m3 11 9-8 9 8M5 10v11h14V10"/></svg><span>Families</span></a><a href="#" ><svg class="ic " viewBox="0 0 24 24" aria-hidden="true"><path d="M14 6a4 4 0 0 0 5 5L10 20a2.8 2.8 0 0 1-4-4l9-9"/></svg><span>Maintenance</span></a><a href="users-grants.html" ><svg class="ic " viewBox="0 0 24 24" aria-hidden="true"><circle cx="9" cy="8" r="3.5"/><path d="M2 20c0-4 3-6 7-6s7 2 7 6M16 4.5a3.5 3.5 0 0 1 0 7M18 14c2.5.6 4 2.6 4 6"/></svg><span>Users & access</span></a><a href="#" ><svg class="ic " viewBox="0 0 24 24" aria-hidden="true"><path d="M12 10 7 21M12 10l5 11M9 17h6"/><circle cx="12" cy="8" r="2"/><path d="M7 13a7 7 0 0 1 0-10M17 3a7 7 0 0 1 0 10"/></svg><span>Device types</span></a><a href="#" ><svg class="ic " viewBox="0 0 24 24" aria-hidden="true"><circle cx="8" cy="14" r="4"/><path d="m11 11 9-9M17 5l3 3"/></svg><span>API clients</span></a><a href="#" ><svg class="ic " viewBox="0 0 24 24" aria-hidden="true"><path d="M8 6h13M8 12h13M8 18h13M3 6h.5M3 12h.5M3 18h.5"/></svg><span>Audit log</span></a><a href="#" ><svg class="ic " viewBox="0 0 24 24" aria-hidden="true"><circle cx="12" cy="8" r="4"/><path d="M4 21c0-5 4-7 8-7s8 2 8 7"/></svg><span>Account</span></a></nav>
+<main id="main">
+<div class="alert warn netbanner" role="alert"><svg class="ic " viewBox="0 0 24 24" aria-hidden="true"><circle cx="12" cy="12" r="9"/><path d="M5.6 5.6 18.4 18.4"/></svg><div class="body"><strong class="head">Not connected. This screen is not updating.</strong>Last update 10:42 AM CT. Alarms after that time are not shown. Towers still warn on their own.<br><button class="btn">Try again</button></div></div>
+<div class="stack">
+<h1>Towers</h1>
+<div class="content stack"><div class="tools"><input type="search" aria-label="Search towers" placeholder="Search towers"><select aria-label="Area"><option>All my areas</option><option>Kerr County</option></select></div>
+<div class="filters" role="group" aria-label="Filter by state">
+ <button class="chip" aria-pressed="true">All 10</button><button class="chip" aria-pressed="false"><svg class="ic " viewBox="0 0 24 24" aria-hidden="true"><path d="M12 3 2 20h20L12 3z"/><path d="M12 10v4M12 17v.5"/></svg>Alarm 3</button><button class="chip" aria-pressed="false"><svg class="ic " viewBox="0 0 24 24" aria-hidden="true"><path d="M9 3h6v4H9zM7 5H5v16h14V5h-2"/><path d="m9 14 2 2 4-4"/></svg>Drill 2</button><button class="chip" aria-pressed="false"><svg class="ic " viewBox="0 0 24 24" aria-hidden="true"><circle cx="12" cy="12" r="9" stroke-dasharray="3.5 2.5"/><path d="M9.5 9.5a2.5 2.5 0 1 1 3.5 2.3c-.7.3-1 .9-1 1.7M12 16.5v.5"/></svg>Unknown or offline 2</button><button class="chip" aria-pressed="false"><svg class="ic " viewBox="0 0 24 24" aria-hidden="true"><path d="M12 2 22 12 12 22 2 12z"/><path d="M12 7v6M12 16v.5"/></svg>Fault 1</button></div>
+<section class="card"><div class="cardhead"><h2>Camp Cedar Bend</h2><span class="small muted">7 devices · alarms first</span></div>
+<div class="cols th" aria-hidden="true"><span>Tower</span><span>State</span><span>Why</span><span>Last heard</span><span>Battery</span></div>
+<ul class="rows"><li><a class="cols" href="tower-detail.html"><span class="c-name"><b>RS-014 Hunt Crossing</b><span class="small muted">RS-1B</span></span><span class="c-state"><span class="badge alarm"><svg class="ic " viewBox="0 0 24 24" aria-hidden="true"><path d="M12 3 2 20h20L12 3z"/><path d="M12 10v4M12 17v.5"/></svg><span>Flood alarm</span></span></span><span class="c-why">Water at tower</span><span class="c-heard small muted">Heard 1 min ago</span><span class="c-batt"><span class="small">Battery 12.7 V</span></span></a></li><li><a class="cols" href="tower-detail.html"><span class="c-name"><b>RS-021 Ingram Bend</b><span class="small muted">RS-1B</span></span><span class="c-state"><span class="badge alarm"><svg class="ic " viewBox="0 0 24 24" aria-hidden="true"><path d="M12 3 2 20h20L12 3z"/><path d="M12 10v4M12 17v.5"/></svg><span>Flood alarm</span></span></span><span class="c-why">Triggered by RS-014</span><span class="c-heard small muted">Heard 1 min ago</span><span class="c-batt"><span class="small">Battery 12.6 V</span></span></a></li><li><a class="cols" href="tower-detail.html"><span class="c-name"><b>RS-022 Low Road</b><span class="small muted">RS-1B</span></span><span class="c-state"><span class="badge alarm"><svg class="ic " viewBox="0 0 24 24" aria-hidden="true"><path d="M12 3 2 20h20L12 3z"/><path d="M12 10v4M12 17v.5"/></svg><span>Flood alarm</span></span></span><span class="c-why">Triggered by RS-014</span><span class="c-heard small muted">Heard 1 min ago</span><span class="c-batt"><span class="small">Battery 12.8 V</span></span></a></li><li><a class="cols" href="tower-detail.html"><span class="c-name"><b>RS-012 Bee Bluff</b><span class="small muted">RS-1B</span></span><span class="c-state"><span class="badge unknown"><svg class="ic " viewBox="0 0 24 24" aria-hidden="true"><circle cx="12" cy="12" r="9" stroke-dasharray="3.5 2.5"/><path d="M9.5 9.5a2.5 2.5 0 1 1 3.5 2.3c-.7.3-1 .9-1 1.7M12 16.5v.5"/></svg><span>Unknown</span></span></span><span class="c-why">State not known</span><span class="c-heard small muted">Heard 47 min ago</span><span class="c-batt"><span class="badge unknown"><svg class="ic " viewBox="0 0 24 24" aria-hidden="true"><circle cx="12" cy="12" r="9" stroke-dasharray="3.5 2.5"/><path d="M9.5 9.5a2.5 2.5 0 1 1 3.5 2.3c-.7.3-1 .9-1 1.7M12 16.5v.5"/></svg><span>Battery ?</span></span></span></a></li><li><a class="cols" href="tower-detail.html"><span class="c-name"><b>RS-025 Mill Dam</b><span class="small muted">EW-1A</span></span><span class="c-state"><span class="badge offline"><svg class="ic " viewBox="0 0 24 24" aria-hidden="true"><circle cx="12" cy="12" r="9"/><path d="M5.6 5.6 18.4 18.4"/></svg><span>Offline</span></span></span><span class="c-why">State not known</span><span class="c-heard small muted">Heard Yesterday 6:03 PM</span><span class="c-batt"><span class="badge unknown"><svg class="ic " viewBox="0 0 24 24" aria-hidden="true"><circle cx="12" cy="12" r="9" stroke-dasharray="3.5 2.5"/><path d="M9.5 9.5a2.5 2.5 0 1 1 3.5 2.3c-.7.3-1 .9-1 1.7M12 16.5v.5"/></svg><span>Battery ?</span></span></span></a></li><li><a class="cols" href="tower-detail.html"><span class="c-name"><b>RS-008 North Fork</b><span class="small muted">RS-1B</span></span><span class="c-state"><span class="badge ok"><svg class="ic " viewBox="0 0 24 24" aria-hidden="true"><circle cx="12" cy="12" r="9"/><path d="m8 12 3 3 5-6"/></svg><span>Armed</span></span></span><span class="c-why">No alarm reported</span><span class="c-heard small muted">Heard 4 min ago</span><span class="c-batt"><span class="badge fault"><svg class="ic " viewBox="0 0 24 24" aria-hidden="true"><path d="M12 2 22 12 12 22 2 12z"/><path d="M12 7v6M12 16v.5"/></svg><span>Battery 11.6 V low</span></span></span></a></li><li><a class="cols" href="tower-detail.html"><span class="c-name"><b>Cedar house</b><span class="small muted">RG-1A</span></span><span class="c-state"><span class="badge ok"><svg class="ic " viewBox="0 0 24 24" aria-hidden="true"><circle cx="12" cy="12" r="9"/><path d="m8 12 3 3 5-6"/></svg><span>Armed</span></span></span><span class="c-why">No water sensor on this type</span><span class="c-heard small muted">Heard 2 min ago</span><span class="c-batt"><span class="badge nofit"><svg class="ic " viewBox="0 0 24 24" aria-hidden="true"><path d="M6 12h12"/></svg><span>No battery</span></span></span></a></li></ul></section><section class="card"><div class="cardhead"><h2>Oak Hollow RV Park</h2><span class="small muted">3 devices · alarms first</span></div>
+<div class="cols th" aria-hidden="true"><span>Tower</span><span>State</span><span>Why</span><span>Last heard</span><span>Battery</span></div>
+<ul class="rows"><li><a class="cols" href="tower-detail.html"><span class="c-name"><b>Gate</b><span class="small muted">CT-1A</span></span><span class="c-state"><span class="badge drill"><svg class="ic " viewBox="0 0 24 24" aria-hidden="true"><path d="M9 3h6v4H9zM7 5H5v16h14V5h-2"/><path d="m9 14 2 2 4-4"/></svg><span>Drill</span></span></span><span class="c-why">Started from a phone</span><span class="c-heard small muted">Heard just now</span><span class="c-batt"><span class="small">Battery 12.9 V</span></span></a></li><li><a class="cols" href="tower-detail.html"><span class="c-name"><b>Office</b><span class="small muted">CT-1A</span></span><span class="c-state"><span class="badge drill"><svg class="ic " viewBox="0 0 24 24" aria-hidden="true"><path d="M9 3h6v4H9zM7 5H5v16h14V5h-2"/><path d="m9 14 2 2 4-4"/></svg><span>Drill</span></span></span><span class="c-why">Started from a phone</span><span class="c-heard small muted">Heard just now</span><span class="c-batt"><span class="badge unknown"><svg class="ic " viewBox="0 0 24 24" aria-hidden="true"><circle cx="12" cy="12" r="9" stroke-dasharray="3.5 2.5"/><path d="M9.5 9.5a2.5 2.5 0 1 1 3.5 2.3c-.7.3-1 .9-1 1.7M12 16.5v.5"/></svg><span>Battery ?</span></span></span></a></li><li><a class="cols" href="tower-detail.html"><span class="c-name"><b>Crossing</b><span class="small muted">CS-1A</span></span><span class="c-state"><span class="badge ok"><svg class="ic " viewBox="0 0 24 24" aria-hidden="true"><circle cx="12" cy="12" r="9"/><path d="m8 12 3 3 5-6"/></svg><span>Armed</span></span></span><span class="c-why">No alarm reported</span><span class="c-heard small muted">Heard 6 min ago</span><span class="c-batt"><span class="small">Battery 12.5 V</span></span></a></li></ul></section>
+</div>
+<div class="card statebox loading" role="status"><h2>Loading tower status…</h2><p class="muted">Status is not known yet.</p></div>
+<div class="card statebox error" role="alert"><svg class="ic " viewBox="0 0 24 24" aria-hidden="true"><path d="M12 2 22 12 12 22 2 12z"/><path d="M12 7v6M12 16v.5"/></svg><h2>Could not load tower status</h2><p class="muted">This does not mean there are no alarms. Towers still warn on their own.</p><p style="margin-top:12px"><button class="btn primary">Try again</button></p></div>
+<div class="card statebox empty"><h2>No towers to show</h2><p class="muted">Ask a River Sentry administrator to give you access, or view the public map.</p><p style="margin-top:12px"><a class="btn" href="#">View public map</a></p></div></div>
+<p class="sample">Design mockup with invented sample data.</p>
+</main>
+<script>if(document.documentElement.classList.contains('shell'))document.querySelectorAll('a[href*=".html"]').forEach(a=>a.setAttribute('href',a.getAttribute('href').replace('.html','.html?shell=mobile')))</script>
+<nav class="tabs" aria-label="Main"><a href="command-center.html" ><svg class="ic " viewBox="0 0 24 24" aria-hidden="true"><path d="m3 11 9-8 9 8M5 10v11h14V10"/></svg><span>Overview</span></a><a href="tower-list.html" aria-current="page"><svg class="ic " viewBox="0 0 24 24" aria-hidden="true"><path d="M12 10 7 21M12 10l5 11M9 17h6"/><circle cx="12" cy="8" r="2"/><path d="M7 13a7 7 0 0 1 0-10M17 3a7 7 0 0 1 0 10"/></svg><span>Towers</span></a><a href="command-center.html#map" ><svg class="ic " viewBox="0 0 24 24" aria-hidden="true"><path d="M3 6l6-3 6 3 6-3v15l-6 3-6-3-6 3zM9 3v15M15 6v15"/></svg><span>Map</span></a><a href="command-center.html#activity" ><svg class="ic " viewBox="0 0 24 24" aria-hidden="true"><path d="M18 16V10a6 6 0 0 0-12 0v6l-2 2h16zM10 21h4"/></svg><span>Alarms</span></a><a href="#" onclick="document.querySelector('.sheet').classList.add('open');return false"><svg class="ic " viewBox="0 0 24 24" aria-hidden="true"><path d="M4 6h16M4 12h16M4 18h16"/></svg><span>More</span></a></nav>
+</body></html>
