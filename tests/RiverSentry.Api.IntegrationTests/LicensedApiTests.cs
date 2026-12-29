@@ -487,12 +487,16 @@ public sealed class LicensedApiTests : IAsyncLifetime
     public async Task A_webhook_is_sent_what_the_client_may_see_signed()
     {
         var (client, _) = await ClientAsync();
+        var dispatcher = _host.Factory.Services.GetRequiredService<WebhookDispatcher>();
+        await RunWebhooksAsync();
+        Assert.Equal(WebhookDispatcher.Idle, dispatcher.NextWait); // nothing to poll the database for
         await AlarmAsync(); // before the webhook: not sent
         _chain.Clear();
         var hook = await WebhookAsync(client);
         Assert.True(await _chain.UploadAsync());
 
         Assert.Equal(3, await RunWebhooksAsync());
+        Assert.Equal(WebhookDispatcher.Busy, dispatcher.NextWait);
         Assert.Equal(0, await RunWebhooksAsync());
 
         Assert.Equal(3, _receiver.Received.Count);

@@ -14,7 +14,7 @@ namespace RiverSentry.Api.Controllers.V1;
 [Route("api/v1/api-clients")]
 public sealed class ApiClientsController(
     RiverSentryDbContext db, PermissionService permissions, IHostResolver resolver, WebhookDispatcher dispatcher,
-    LicensedViews views)
+    LicensedViews views, WebhookSignal signal)
     : V1Controller(db, permissions)
 {
     private const int MaxLiveKeys = 2; // one in use and one being put in its place
@@ -156,6 +156,7 @@ public sealed class ApiClientsController(
         };
         Db.Webhooks.Add(hook);
         await Db.SaveChangesAsync(ct);
+        signal.Nudge();
         Response.Headers.CacheControl = "no-store";
         return StatusCode(StatusCodes.Status201Created, new IssuedWebhookDto(hook.Id, url, secret));
     }
@@ -172,6 +173,7 @@ public sealed class ApiClientsController(
         hook.DisabledReason = null;
         hook.ConsecutiveFailures = 0;
         await Db.SaveChangesAsync(ct);
+        signal.Nudge();
         return NoContent();
     }
 

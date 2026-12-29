@@ -60,7 +60,19 @@ public sealed class WebhookDispatcher(
     private static readonly TimeSpan SendTimeout = TimeSpan.FromSeconds(10);
     private static readonly JsonSerializerOptions Json = new(JsonSerializerDefaults.Web);
 
+    /// <summary>How often to look while a webhook is on: retries fall due, and slow saves finish.</summary>
+    public static readonly TimeSpan Busy = TimeSpan.FromSeconds(10);
+
+    /// <summary>
+    /// With no webhook on, the database is left alone (a serverless one can then pause). An upload or a
+    /// webhook change wakes the loop at once.
+    /// </summary>
+    public static readonly TimeSpan Idle = TimeSpan.FromHours(1);
+
     private readonly SemaphoreSlim _running = new(1, 1);
+
+    /// <summary>How long the loop may sleep after the last pass.</summary>
+    public TimeSpan NextWait { get; private set; } = Busy;
 
     public string Protect(string secret) => protection.CreateProtector(Purpose).Protect(secret);
 
@@ -89,6 +101,7 @@ public sealed class WebhookDispatcher(
         var ids = await db.Webhooks.AsNoTracking()
             .Where(w => w.Enabled && w.DeletedAt == null && w.Client.RevokedAt == null && w.Client.ExpiresAt > now)
             .Select(w => w.Id).ToListAsync(ct);
+        NextWait = ids.Count == 0 ? Idle : Busy;
         if (ids.Count == 0) return;
 
         foreach (var id in ids)
@@ -290,8 +303,6 @@ public sealed class WebhookDispatcher(
 public sealed class WebhookWorker(WebhookDispatcher dispatcher, WebhookSignal signal, ILogger<WebhookWorker> logger)
     : BackgroundService
 {
-    private static readonly TimeSpan Every = TimeSpan.FromSeconds(10);
-
     protected override async Task ExecuteAsync(CancellationToken stoppingToken)
     {
         await Task.Yield();
@@ -299,8 +310,8 @@ public sealed class WebhookWorker(WebhookDispatcher dispatcher, WebhookSignal si
         {
             try
             {
-                await signal.WaitAsync(Every, stoppingToken);
                 await dispatcher.RunOnceAsync(stoppingToken);
+                await signal.WaitAsync(dispatcher.NextWait, stoppingToken);
             }
             catch (OperationCanceledException) when (stoppingToken.IsCancellationRequested)
             {
@@ -308,6 +319,7 @@ public sealed class WebhookWorker(WebhookDispatcher dispatcher, WebhookSignal si
             catch (Exception ex)
             {
                 logger.LogError(ex, "Webhook deliveries could not be run; trying again.");
+                await Task.Delay(WebhookDispatcher.Busy, stoppingToken);
             }
         }
     }

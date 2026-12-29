@@ -126,6 +126,8 @@ alarms should reach the store app's alert list and push; privacy policy wording 
 - Webhooks: sent by a background loop in the API. No redirects, no proxy, and the address is resolved and
   checked again at every connection. Signing secrets are encrypted with ASP.NET data protection keys kept on
   the App Service's `/home`; if they are lost, webhooks turn off and must be added again.
+- The delivery loop looks every 10 seconds only while a webhook is on; otherwise it waits for an upload or a
+  webhook change (at most an hour), so it does not keep the database awake.
 - A background loop per instance: with more than one API instance a delivery is claimed by a two-minute lease
   only, so duplicates become more likely (customers are told to expect them).
 - Not built: editing a client's permissions (revoke and create instead), customers managing their own
@@ -148,7 +150,9 @@ reset by peer", then the managed identity token request timing out, then success
 218 of the 230 second limit; at 20:51 UTC the platform part alone used it up and the API never ran.
 
 Fixed by the app setting `WEBSITES_CONTAINER_START_TIME_LIMIT=600` on both dev apps (set by hand; it is not in
-the workflow). Not known: why the first database login is reset and the token request slow (most likely the
+the workflow). The first
+start after phase 5 (it applied a migration) took 311 seconds and succeeded, so the old limit would have
+failed it. A deploy still leaves dev answering 502 for about five minutes. Not known: why the first database login is reset and the token request slow (most likely the
 small plan being busy while both apps restart, not proven); one segmentation fault of the API process at
 15:46 UTC (no dump kept). Production was not looked at or changed.
 
