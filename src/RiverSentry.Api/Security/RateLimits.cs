@@ -1,0 +1,52 @@
+using System.Globalization;
+using System.Threading.RateLimiting;
+using Microsoft.AspNetCore.RateLimiting;
+
+namespace RiverSentry.Api.Security;
+
+/// <summary>
+/// Limits /api/v1 and every write. The older public reads are not limited: the store app uses them, and the
+/// website calls them for all its visitors from one address, so a limit could hide flood information.
+/// </summary>
+public static class RateLimits
+{
+    public const string PerUserSetting = "RateLimits:SignedInPerMinute";
+    public const string AnonymousSetting = "RateLimits:AnonymousPerMinute";
+
+    public static void AddRiverSentryRateLimits(this IServiceCollection services) =>
+        services.AddRateLimiter(options =>
+        {
+            options.RejectionStatusCode = StatusCodes.Status429TooManyRequests;
+            options.OnRejected = (context, _) =>
+            {
+                if (context.Lease.TryGetMetadata(MetadataName.RetryAfter, out var wait))
+                    context.HttpContext.Response.Headers.RetryAfter =
+                        ((int)Math.Ceiling(wait.TotalSeconds)).ToString(CultureInfo.InvariantCulture);
+                return ValueTask.CompletedTask;
+            };
+            options.GlobalLimiter = PartitionedRateLimiter.Create<HttpContext, string>(Partition);
+        });
+
+    private static RateLimitPartition<string> Partition(HttpContext context)
+    {
+        var request = context.Request;
+        var write = !(HttpMethods.IsGet(request.Method) || HttpMethods.IsHead(request.Method)
+            || HttpMethods.IsOptions(request.Method));
+        if (request.Path.StartsWithSegments("/hubs") || (!write && !request.Path.StartsWithSegments("/api/v1")))
+            return RateLimitPartition.GetNoLimiter("unlimited");
+
+        var configuration = context.RequestServices.GetRequiredService<IConfiguration>();
+        var user = SignedInUserMiddleware.UserIdOf(context);
+        var limit = user is null
+            ? configuration.GetValue(AnonymousSetting, 60)
+            : configuration.GetValue(PerUserSetting, 300);
+        var key = user is null ? "ip:" + context.Connection.RemoteIpAddress : "user:" + user;
+
+        return RateLimitPartition.GetFixedWindowLimiter(key, _ => new FixedWindowRateLimiterOptions
+        {
+            PermitLimit = limit,
+            Window = TimeSpan.FromMinutes(1),
+            QueueLimit = 0
+        });
+    }
+}

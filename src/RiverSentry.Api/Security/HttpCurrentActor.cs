@@ -4,8 +4,7 @@ using RiverSentry.Domain.Enums;
 namespace RiverSentry.Api.Security;
 
 /// <summary>
-/// The caller of the current request, for the audit log. Sign-in (phase 2) adds users here.
-/// Outside a request it is the program itself.
+/// The caller of the current request, for the audit log: a signed-in user by our own id. Outside a request it is the program itself.
 /// </summary>
 public sealed class HttpCurrentActor(IHttpContextAccessor http) : ICurrentActor
 {
@@ -19,6 +18,9 @@ public sealed class HttpCurrentActor(IHttpContextAccessor http) : ICurrentActor
             // The path only: query strings can carry values that must not be logged.
             var source = $"{context.Request.Method} {context.Request.Path}";
             if (source.Length > 300) source = source[..300];
+
+            if (SignedInUserMiddleware.UserIdOf(context) is { } user)
+                return new Actor(ActorType.User, user.ToString(), source);
 
             var type = context.Items.ContainsKey(RequireMaintenanceKeyAttribute.PassedItem)
                 ? ActorType.MaintenanceKey

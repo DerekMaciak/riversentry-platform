@@ -10,20 +10,23 @@ namespace RiverSentry.Api.Security;
 /// With no key configured, every request is refused.
 /// </summary>
 [AttributeUsage(AttributeTargets.Class | AttributeTargets.Method)]
-public sealed class RequireMaintenanceKeyAttribute : Attribute, IAuthorizationFilter
+public sealed class RequireMaintenanceKeyAttribute : Attribute, IAsyncAuthorizationFilter
 {
     public const string HeaderName = "X-Api-Key";
     public const string SettingName = "Maintenance:ApiKey";
     public const string PassedItem = "RiverSentry.MaintenanceKeyPassed";
 
-    public void OnAuthorization(AuthorizationFilterContext context)
+    public async Task OnAuthorizationAsync(AuthorizationFilterContext context)
     {
         var configured = context.HttpContext.RequestServices
             .GetRequiredService<IConfiguration>()[SettingName];
         var supplied = context.HttpContext.Request.Headers[HeaderName].ToString();
 
         if (!IsValid(configured, supplied))
+        {
+            await Refusals.RecordAsync(context.HttpContext, "MaintenanceRecord", null, "No valid maintenance key");
             context.Result = new UnauthorizedResult();
+        }
         else
             context.HttpContext.Items[PassedItem] = true;
     }

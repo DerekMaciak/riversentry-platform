@@ -1,0 +1,100 @@
+using Microsoft.AspNetCore.Mvc;
+using Microsoft.EntityFrameworkCore;
+using RiverSentry.Application.Interfaces;
+using RiverSentry.Application.Services;
+using RiverSentry.Contracts.DTOs.V1;
+using RiverSentry.Domain;
+using RiverSentry.Domain.Entities;
+using RiverSentry.Domain.Enums;
+using RiverSentry.Infrastructure.Data;
+
+namespace RiverSentry.Api.Controllers.V1;
+
+[Route("api/v1/towers")]
+public sealed class TowersController(RiverSentryDbContext db, PermissionService permissions)
+    : V1Controller(db, permissions)
+{
+    /// <summary>The towers the caller has been given access to (all of them for River Sentry).</summary>
+    [HttpGet]
+    public async Task<ActionResult<IReadOnlyList<TowerDto>>> List(Guid? familyId, CancellationToken ct)
+    {
+        var access = await AccessAsync();
+        var ids = access.Devices.Keys.ToList();
+        var towers = Db.Devices.AsNoTracking().Include(d => d.ProductType).Include(d => d.Family)
+            .Where(d => ids.Contains(d.Id));
+        if (familyId is not null) towers = towers.Where(d => d.FamilyId == familyId);
+
+        return (await towers.OrderBy(d => d.Name).ToListAsync(ct)).Select(d => ToDto(d, access)).ToList();
+    }
+
+    [HttpGet("{id:guid}")]
+    public async Task<ActionResult<TowerDto>> Get(Guid id, CancellationToken ct)
+    {
+        var access = await AccessAsync();
+        if (await RefuseAsync(PermissionService.Tower(access, id, AccessRole.Viewer), "Device", id) is { } refused)
+            return refused;
+
+        var tower = await FindAsync(id, ct);
+        return tower is null ? NotFound() : ToDto(tower, access);
+    }
+
+    [HttpPatch("{id:guid}")]
+    public async Task<ActionResult<TowerDto>> Update(Guid id, UpdateTowerRequest request, CancellationToken ct)
+    {
+        var access = await AccessAsync();
+        if (await RefuseAsync(PermissionService.Tower(access, id, AccessRole.Administrator), "Device", id) is { } refused)
+            return refused;
+
+        var tower = await FindAsync(id, ct);
+        if (tower is null) return NotFound();
+
+        if ((request.FamilyId is not null || request.TypeCode is not null)
+            && await RefuseAsync(PermissionService.Platform(access), "Device", id) is { } moveRefused)
+            return moveRefused;
+        if (request.IsPublic is { } wanted && wanted != tower.IsPubliclyVisible
+            && await RefuseAsync(PermissionService.Visibility(access, id), "Device", id) is { } hideRefused)
+            return hideRefused;
+
+        if (request.Name is not null)
+        {
+            if (Blank(request.Name) is not { } name) return Invalid("The name cannot be empty.");
+            tower.Name = name;
+        }
+        if (request.LocationDescription is not null) tower.LocationDescription = Blank(request.LocationDescription);
+        if (request.Notes is not null) tower.Notes = Blank(request.Notes);
+        if (request.IsPublic is { } isPublic && isPublic != tower.IsPubliclyVisible) tower.PublicVisibility = isPublic;
+
+        if (request.FamilyId is { } familyId)
+        {
+            var family = await Db.Families.SingleOrDefaultAsync(f => f.Id == familyId, ct);
+            if (family is null) return Invalid("No such family.");
+            tower.Family = family;
+            tower.FamilyId = familyId;
+        }
+
+        if (request.TypeCode is { } code)
+        {
+            var type = await Db.ProductTypes.SingleOrDefaultAsync(t => t.Code == code, ct);
+            if (type is null) return Invalid("No such device type.");
+            tower.ProductType = type;
+            tower.ProductTypeId = type.Id;
+        }
+
+        tower.UpdatedAt = DateTime.UtcNow;
+        await Db.SaveChangesAsync(ct);
+        return ToDto(tower, access);
+    }
+
+    private Task<Device?> FindAsync(Guid id, CancellationToken ct) =>
+        Db.Devices.Include(d => d.ProductType).Include(d => d.Family).SingleOrDefaultAsync(d => d.Id == id, ct);
+
+    private static TowerDto ToDto(Device d, EffectiveAccess access)
+    {
+        var role = access.Devices.TryGetValue(d.Id, out var tower) ? tower.Role : AccessRole.Owner;
+
+        return new TowerDto(d.Id, d.Name, d.FamilyId, d.Family?.Name, d.ProductType.Code, d.ProductType.Name,
+            Capabilities(d.ProductType), d.Latitude, d.Longitude, d.LocationDescription, d.Notes,
+            ReportedState.Shown(d.State, d.LastStatusAt), d.LastStatusAt, d.IsPubliclyVisible, role,
+            role >= AccessRole.Administrator ? new TowerOwnerDto(d.OwnerName, d.OwnerPhone, d.OwnerEmail) : null);
+    }
+}

@@ -34,6 +34,12 @@ public class Family
     /// <summary>Whether this family is active</summary>
     public bool IsActive { get; set; } = true;
 
+    /// <summary>
+    /// Kept off anonymous routes while it has no devices. Set for families made by hand, which may turn out
+    /// to be a residence; seeded families are listed as before.
+    /// </summary>
+    public bool HiddenWhileEmpty { get; set; }
+
     /// <summary>Set once a person has changed this record. Startup seeding then leaves it alone.</summary>
     public DateTime? ManuallyEditedAt { get; set; }
 

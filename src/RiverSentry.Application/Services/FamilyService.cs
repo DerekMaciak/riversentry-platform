@@ -19,7 +19,7 @@ public class FamilyService
     public static int? PublicDeviceCount(Family family)
     {
         var count = family.Devices.Count(d => d.IsPubliclyVisible);
-        return count == 0 && family.Devices.Count > 0 ? null : count;
+        return count == 0 && (family.Devices.Count > 0 || family.HiddenWhileEmpty) ? null : count;
     }
 
     public async Task<IReadOnlyList<Family>> GetAllFamiliesAsync(CancellationToken ct = default)

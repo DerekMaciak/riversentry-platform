@@ -23,10 +23,12 @@ public sealed record EffectiveAccess(
     Guid UserId,
     bool IsPlatformAdmin,
     IReadOnlyDictionary<Guid, FamilyAccess> Families,
-    IReadOnlyDictionary<Guid, DeviceAccess> Devices)
+    IReadOnlyDictionary<Guid, DeviceAccess> Devices,
+    IReadOnlyDictionary<Guid, AccessRole> Areas)
 {
     public static EffectiveAccess None(Guid userId) =>
-        new(userId, false, new Dictionary<Guid, FamilyAccess>(), new Dictionary<Guid, DeviceAccess>());
+        new(userId, false, new Dictionary<Guid, FamilyAccess>(), new Dictionary<Guid, DeviceAccess>(),
+            new Dictionary<Guid, AccessRole>());
 }
 
 public static class AccessRules

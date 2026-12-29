@@ -35,6 +35,14 @@ internal sealed class AccessQuery(RiverSentryDbContext db) : IAccessQuery
             .ToDictionary(g => g.Key, g => g.Max(x => x.Role));
 
         var admin = user.IsPlatformAdmin;
+        var areas = admin
+            ? await db.Areas.AsNoTracking().ToDictionaryAsync(a => a.Id, _ => AccessRole.Owner, ct)
+            : (await grants
+                    .Where(g => g.AreaId != null && g.Area!.IsActive)
+                    .Select(g => new { AreaId = g.AreaId!.Value, g.Role })
+                    .ToListAsync(ct))
+                .GroupBy(g => g.AreaId)
+                .ToDictionary(g => g.Key, g => g.Max(x => x.Role));
         var familyIds = admin
             ? await db.Families.AsNoTracking().Select(f => f.Id).ToListAsync(ct)
             : direct.Keys.Union(viaArea.Keys).ToList();
@@ -47,6 +55,12 @@ internal sealed class AccessQuery(RiverSentryDbContext db) : IAccessQuery
         var privateFamilies = deviceRows.Where(d => !d.IsPublic && d.FamilyId != null)
             .Select(d => d.FamilyId!.Value)
             .ToHashSet();
+
+        // A hand-made family with nothing in it yet may turn out to be a residence.
+        privateFamilies.UnionWith(await db.Families.AsNoTracking()
+            .Where(f => familyIds.Contains(f.Id) && f.HiddenWhileEmpty && !f.Devices.Any())
+            .Select(f => f.Id)
+            .ToListAsync(ct));
 
         AccessRole? Direct(Guid? family) => family is { } f && direct.TryGetValue(f, out var r) ? r : null;
         AccessRole? Area(Guid? family) => family is { } f && viaArea.TryGetValue(f, out var r) ? r : null;
@@ -62,6 +76,7 @@ internal sealed class AccessQuery(RiverSentryDbContext db) : IAccessQuery
                 id => new FamilyAccess(id, Role(id, privateFamilies.Contains(id)), Direct(id), Area(id))),
             deviceRows.ToDictionary(d => d.Id,
                 d => new DeviceAccess(d.Id, d.FamilyId, d.IsPublic, Role(d.FamilyId, !d.IsPublic),
-                    Direct(d.FamilyId), Area(d.FamilyId))));
+                    Direct(d.FamilyId), Area(d.FamilyId))),
+            areas);
     }
 }

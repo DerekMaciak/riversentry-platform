@@ -30,7 +30,8 @@ internal sealed class AuditInterceptor : SaveChangesInterceptor
         $"{nameof(Device)}.{nameof(Device.LastStatusAt)}",
         $"{nameof(Device)}.{nameof(Device.LastCommunicationCheckAt)}",
         $"{nameof(Device)}.{nameof(Device.WifiRssi)}",
-        $"{nameof(Device)}.{nameof(Device.UpdatedAt)}"
+        $"{nameof(Device)}.{nameof(Device.UpdatedAt)}",
+        $"{nameof(AppUser)}.{nameof(AppUser.LastLoginAt)}"
     ];
 
     /// <summary>Secrets are never written; nor is account data, which must be erasable.</summary>
@@ -42,7 +43,7 @@ internal sealed class AuditInterceptor : SaveChangesInterceptor
         || property.Contains("ApiKey", StringComparison.OrdinalIgnoreCase)
         || property == nameof(DeviceRegistration.PushHandle)
         || (entity == typeof(AppUser)
-            && property is nameof(AppUser.Email) or nameof(AppUser.DisplayName));
+            && property is nameof(AppUser.Email) or nameof(AppUser.DisplayName) or nameof(AppUser.ExternalId));
 
     public override InterceptionResult<int> SavingChanges(DbContextEventData eventData, InterceptionResult<int> result)
     {

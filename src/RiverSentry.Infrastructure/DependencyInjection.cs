@@ -1,4 +1,4 @@
-using Microsoft.EntityFrameworkCore;
+﻿using Microsoft.EntityFrameworkCore;
 using Microsoft.EntityFrameworkCore.Diagnostics;
 using Microsoft.Extensions.DependencyInjection;
 using Microsoft.Extensions.DependencyInjection.Extensions;
@@ -17,7 +17,8 @@ public static class DependencyInjection
     {
         // Database
         services.AddDbContext<RiverSentryDbContext>(options =>
-            options.UseSqlServer(connectionString)
+            // Azure SQL drops connections, and the first query on a cold Basic database can be slow.
+            options.UseSqlServer(connectionString, sql => sql.EnableRetryOnFailure().CommandTimeout(60))
                 .ConfigureWarnings(w => w.Ignore(RelationalEventId.PendingModelChangesWarning)));
 
         // Auditing and access. The host replaces ICurrentActor with one that knows the caller.
@@ -38,6 +39,7 @@ public static class DependencyInjection
         services.AddScoped<AlertService>();
         services.AddScoped<MaintenanceService>();
         services.AddScoped<FamilyService>();
+        services.AddScoped<PermissionService>();
 
         // Notification (stub — replace with Azure Notification Hubs in Phase 3)
         services.AddScoped<INotificationDispatcher, StubNotificationDispatcher>();

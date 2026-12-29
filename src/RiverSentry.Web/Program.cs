@@ -1,9 +1,13 @@
-using Microsoft.AspNetCore.ResponseCompression;
+﻿using Microsoft.AspNetCore.ResponseCompression;
 using RiverSentry.UI.Shared.Services;
 using RiverSentry.Web.Components;
 using RiverSentry.Web.Services;
 
 var builder = WebApplication.CreateBuilder(args);
+
+// The made-up identity is for tests only. The website has no sign-in yet, and must not start with it.
+if (builder.Configuration.GetValue<bool>("Authentication:Test:Enabled") && !builder.Environment.IsEnvironment("Testing"))
+    throw new InvalidOperationException("Authentication:Test:Enabled is only allowed in the Testing environment.");
 
 // Razor Components with tuned SignalR circuit settings for mobile stability
 builder.Services.AddRazorComponents()

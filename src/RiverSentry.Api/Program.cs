@@ -1,3 +1,5 @@
+using Microsoft.AspNetCore.Authorization;
+using Microsoft.AspNetCore.HttpOverrides;
 using Microsoft.EntityFrameworkCore;
 using RiverSentry.Api.Hubs;
 using RiverSentry.Api.Security;
@@ -16,6 +18,11 @@ builder.Services.AddInfrastructure(connectionString);
 // Who made a change, for the audit log
 builder.Services.AddHttpContextAccessor();
 builder.Services.AddScoped<ICurrentActor, HttpCurrentActor>();
+
+// Sign-in (Entra External ID), permissions and limits
+builder.AddRiverSentryAuthentication();
+builder.Services.AddSingleton<IAuthorizationMiddlewareResultHandler, AuditingAuthorizationResultHandler>();
+builder.Services.AddRiverSentryRateLimits();
 
 // SignalR
 builder.Services.AddSignalR();
@@ -53,13 +60,30 @@ await StartupRetry.RunAsync(async () =>
     await DatabaseSeeder.SeedAsync(db, app.Logger);
 }, StartupRetry.DefaultDelays, app.Logger);
 
+// The first query on a cold database can take longer than a request may: make it here.
+await StartupWarmUp.RunAsync(app.Services, app.Logger);
+
 if (app.Environment.IsDevelopment())
 {
     app.MapOpenApi();
 }
 
+// App Service puts the caller's address in X-Forwarded-For; rate limits need it. Elsewhere the header
+// is whatever the caller says it is, so it is ignored.
+if (app.Configuration["WEBSITE_SITE_NAME"] is not null)
+{
+    var forwarded = new ForwardedHeadersOptions { ForwardedHeaders = ForwardedHeaders.XForwardedFor, ForwardLimit = 1 };
+    forwarded.KnownIPNetworks.Clear();
+    forwarded.KnownProxies.Clear();
+    app.UseForwardedHeaders(forwarded);
+}
+
 app.UseHttpsRedirection();
+app.UseRouting();
 app.UseCors("AllowClients");
+app.UseAuthentication();
+app.UseMiddleware<SignedInUserMiddleware>();
+app.UseRateLimiter();
 app.UseAuthorization();
 
 app.MapControllers();
