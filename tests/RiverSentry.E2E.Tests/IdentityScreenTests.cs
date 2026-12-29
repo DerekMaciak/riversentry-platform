@@ -63,9 +63,11 @@ public class IdentityScreenTests(SiteFixture site) : IClassFixture<SiteFixture>
         {
             await page.GotoAsync(path);
             await RoleScreenTests.Settled(page);
-            await Expect(page.GetByText(expected).First).ToBeVisibleAsync();
+            // Per-tower labels sit inside each incident's list of towers.
+            await Expect(page.GetByText(expected).First).ToBeAttachedAsync();
             foreach (var details in await page.Locator(".incident details > summary").AllAsync())
                 await details.ClickAsync();
+            await Expect(page.GetByText(expected).Filter(new() { Visible = true }).First).ToBeVisibleAsync();
             problems.AddRange(await ProblemsAsync(page, path));
             await admin.AssertHealthyAsync();
         }

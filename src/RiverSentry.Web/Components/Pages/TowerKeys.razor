@@ -17,13 +17,14 @@
         <ul class="rows">
             @foreach (var tower in list.Towers)
             {
-                <li class="row" @key="tower.TowerId">
-                    <a class="btn grow" href="@Shell.Href($"tower-keys/{tower.TowerId}")">@tower.Name · @tower.PermanentId</a>
-                    @if (tower.Simulated)
-                    {
-                        <span class="badge plain">SIMULATED</span>
-                    }
-                    <span class="badge @(tower.Registered ? "ok" : "fault")">@(tower.Registered ? "Key in use" : "No key in use")</span>
+                <li @key="tower.TowerId">
+                    <a class="row" href="@Shell.Href($"tower-keys/{tower.TowerId}")">
+                        <span class="grow">
+                            <b>@tower.Name</b>
+                            <span class="small muted">@tower.PermanentId@(tower.Simulated ? " · SIMULATED" : "")</span>
+                        </span>
+                        <span class="badge @(tower.Registered ? "ok" : "fault")">@(tower.Registered ? "Key in use" : "No key in use")</span>
+                    </a>
                 </li>
             }
         </ul>
