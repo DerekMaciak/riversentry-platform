@@ -17,6 +17,7 @@ public class DeviceServiceTests
             {
                 Id = deviceId,
                 Name = "Tower 1",
+                ProductType = new ProductType { Id = 1, Code = "RS-1A" },
                 Latitude = 30.1,
                 Longitude = -99.2,
                 State = DeviceState.Armed,

@@ -26,13 +26,13 @@ public class AlertService
 
     public async Task<IReadOnlyList<AlertEventDto>> GetRecentAlertsAsync(int count = 50, CancellationToken ct = default)
     {
-        var alerts = await _alertRepo.GetRecentAsync(count, ct);
+        var alerts = await _alertRepo.GetRecentPublicAsync(count, ct);
         return alerts.Select(a => MapToDto(a)).ToList();
     }
 
     public async Task<IReadOnlyList<AlertEventDto>> GetActiveAlertsAsync(CancellationToken ct = default)
     {
-        var alerts = await _alertRepo.GetActiveAsync(ct);
+        var alerts = await _alertRepo.GetActivePublicAsync(ct);
         return alerts.Select(a => MapToDto(a)).ToList();
     }
 
@@ -65,7 +65,8 @@ public class AlertService
         var dto = MapToDto(alert, device.Name);
 
         // Broadcast to connected clients and send push notifications
-        await _alertBroadcaster.BroadcastAlertAsync(dto, ct);
+        // The hub is anonymous, so a private device is not announced on it.
+        if (device.IsPubliclyVisible) await _alertBroadcaster.BroadcastAlertAsync(dto, ct);
         await _notificationDispatcher.SendAlertNotificationAsync(alert, device, ct);
 
         return dto;

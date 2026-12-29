@@ -26,7 +26,7 @@ public class DashboardController : ControllerBase
         return Ok(new DashboardStats
         {
             TotalDevices = devices.Count,
-            TotalFamilies = families.Count,
+            TotalFamilies = families.Count(f => FamilyService.PublicDeviceCount(f) is not null),
             OnlineDevices = 0, // RS-1B
             OfflineDevices = 0, // RS-1B
             ActiveAlerts = 0 // RS-1B

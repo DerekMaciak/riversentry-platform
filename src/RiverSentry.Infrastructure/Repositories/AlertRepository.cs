@@ -11,19 +11,21 @@ public class AlertRepository : IAlertRepository
 
     public AlertRepository(RiverSentryDbContext db) => _db = db;
 
-    public async Task<IReadOnlyList<AlertEvent>> GetRecentAsync(int count = 50, CancellationToken ct = default)
+    public async Task<IReadOnlyList<AlertEvent>> GetRecentPublicAsync(int count = 50, CancellationToken ct = default)
         => await _db.AlertEvents
             .AsNoTracking()
             .Include(a => a.Device)
+            .Where(a => a.Device.PublicVisibility ?? a.Device.ProductType.IsPublicByDefault)
             .OrderByDescending(a => a.TriggeredAt)
             .Take(count)
             .ToListAsync(ct);
 
-    public async Task<IReadOnlyList<AlertEvent>> GetActiveAsync(CancellationToken ct = default)
+    public async Task<IReadOnlyList<AlertEvent>> GetActivePublicAsync(CancellationToken ct = default)
         => await _db.AlertEvents
             .AsNoTracking()
             .Include(a => a.Device)
             .Where(a => a.ResolvedAt == null)
+            .Where(a => a.Device.PublicVisibility ?? a.Device.ProductType.IsPublicByDefault)
             .OrderByDescending(a => a.TriggeredAt)
             .ToListAsync(ct);
 

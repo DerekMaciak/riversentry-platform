@@ -4,6 +4,10 @@ using RiverSentry.Domain.Entities;
 
 namespace RiverSentry.Application.Services;
 
+/// <summary>
+/// Serves the anonymous routes, so it only ever returns publicly visible devices. Signed-in and
+/// maintenance callers that may see private devices must not go through here.
+/// </summary>
 public class DeviceService
 {
     private readonly IDeviceRepository _deviceRepo;
@@ -18,21 +22,21 @@ public class DeviceService
     public async Task<IReadOnlyList<DeviceDto>> GetAllDevicesAsync(CancellationToken ct = default)
     {
         var devices = await _deviceRepo.GetAllAsync(ct);
-        return devices.Select(MapToDto).ToList();
+        return devices.Where(d => d.IsPubliclyVisible).Select(MapToDto).ToList();
     }
 
     public async Task<DeviceDto?> GetDeviceByIdAsync(Guid id, CancellationToken ct = default)
     {
-        var device = await _deviceRepo.GetByIdAsync(id, ct);
+        var device = await GetPublicAsync(id, ct);
         return device is null ? null : MapToDto(device);
     }
 
     public async Task<DeviceDetailDto?> GetDeviceDetailAsync(Guid id, CancellationToken ct = default)
     {
-        var device = await _deviceRepo.GetByIdAsync(id, ct);
+        var device = await GetPublicAsync(id, ct);
         if (device is null) return null;
 
-        var status = await GetLatestStatusAsync(id, ct);
+        var status = await ReadLatestStatusAsync(id, ct);
         return new DeviceDetailDto
         {
             Device = MapToDto(device),
@@ -43,7 +47,7 @@ public class DeviceService
     public async Task<IReadOnlyList<MapMarkerDto>> GetMapMarkersAsync(CancellationToken ct = default)
     {
         var devices = await _deviceRepo.GetAllAsync(ct);
-        return devices.Select(d => new MapMarkerDto
+        return devices.Where(d => d.IsPubliclyVisible).Select(d => new MapMarkerDto
         {
             DeviceId = d.Id,
             Name = d.Name,
@@ -57,6 +61,15 @@ public class DeviceService
     }
 
     public async Task<DeviceStatusDto?> GetLatestStatusAsync(Guid deviceId, CancellationToken ct = default)
+        => await GetPublicAsync(deviceId, ct) is null ? null : await ReadLatestStatusAsync(deviceId, ct);
+
+    private async Task<Device?> GetPublicAsync(Guid id, CancellationToken ct)
+    {
+        var device = await _deviceRepo.GetByIdAsync(id, ct);
+        return device is { IsPubliclyVisible: true } ? device : null;
+    }
+
+    private async Task<DeviceStatusDto?> ReadLatestStatusAsync(Guid deviceId, CancellationToken ct)
     {
         var status = await _statusRepo.GetLatestAsync(deviceId, ct);
         if (status is null) return null;

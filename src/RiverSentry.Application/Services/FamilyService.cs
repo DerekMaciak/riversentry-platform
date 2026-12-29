@@ -12,6 +12,16 @@ public class FamilyService
         _familyRepo = familyRepo;
     }
 
+    /// <summary>
+    /// How many towers of this family anonymous callers may know about, or null when the family
+    /// itself must be hidden because everything in it is private (a residence, with its address).
+    /// </summary>
+    public static int? PublicDeviceCount(Family family)
+    {
+        var count = family.Devices.Count(d => d.IsPubliclyVisible);
+        return count == 0 && family.Devices.Count > 0 ? null : count;
+    }
+
     public async Task<IReadOnlyList<Family>> GetAllFamiliesAsync(CancellationToken ct = default)
     {
         return await _familyRepo.GetAllAsync(ct);

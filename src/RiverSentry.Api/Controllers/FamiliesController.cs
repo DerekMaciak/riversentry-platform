@@ -20,7 +20,9 @@ public class FamiliesController : ControllerBase
     {
         var families = await _familyService.GetAllFamiliesAsync(ct);
 
-        var dtos = families.Select(f => new DeviceFamilyDto
+        var dtos = families
+            .Where(f => FamilyService.PublicDeviceCount(f) is not null)
+            .Select(f => new DeviceFamilyDto
         {
             Id = f.Id,
             Name = f.Name,
@@ -29,7 +31,7 @@ public class FamiliesController : ControllerBase
             LogoUrl = f.LogoUrl,
             Address = f.Address,
             ContactEmail = f.ContactEmail,
-            DeviceCount = f.Devices?.Count ?? 0,
+            DeviceCount = FamilyService.PublicDeviceCount(f)!.Value,
             OnlineCount = 0, // RS-1B
             OfflineCount = 0 // RS-1B
         }).OrderBy(f => f.Name).ToList();
@@ -42,7 +44,7 @@ public class FamiliesController : ControllerBase
     {
         var family = await _familyService.GetFamilyByIdAsync(id, ct);
 
-        if (family == null)
+        if (family == null || FamilyService.PublicDeviceCount(family) is not { } deviceCount)
             return NotFound();
 
         return Ok(new DeviceFamilyDto
@@ -54,7 +56,7 @@ public class FamiliesController : ControllerBase
             LogoUrl = family.LogoUrl,
             Address = family.Address,
             ContactEmail = family.ContactEmail,
-            DeviceCount = family.Devices?.Count ?? 0,
+            DeviceCount = deviceCount,
             OnlineCount = 0,
             OfflineCount = 0
         });

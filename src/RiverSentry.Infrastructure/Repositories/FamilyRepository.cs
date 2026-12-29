@@ -14,13 +14,13 @@ public class FamilyRepository : IFamilyRepository
     public async Task<IReadOnlyList<Family>> GetAllAsync(CancellationToken ct = default)
         => await _db.Families
             .AsNoTracking()
-            .Include(f => f.Devices)
+            .Include(f => f.Devices).ThenInclude(d => d.ProductType)
             .OrderBy(f => f.Name)
             .ToListAsync(ct);
 
     public async Task<Family?> GetByIdAsync(Guid id, CancellationToken ct = default)
         => await _db.Families
-            .Include(f => f.Devices)
+            .Include(f => f.Devices).ThenInclude(d => d.ProductType)
             .FirstOrDefaultAsync(f => f.Id == id, ct);
 
     public async Task AddAsync(Family family, CancellationToken ct = default)
