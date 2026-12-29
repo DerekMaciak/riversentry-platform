@@ -61,6 +61,9 @@ in the firmware repo, `docs/alarm-event-mesh-design.md`.
 - `GET /api/devices` still sends the stored state (seeded towers say Armed although none has reported). The
   website and `/api/v1` show Unknown. Changing the old route recolours the store app's map: owner decision.
 - Not done: multi-factor for privileged roles, account linking, subscriptions under `/me`.
+- For phase 3, `riversentry-web-dev` already has `Authentication__Entra__TenantId`, `__ClientId` (the web app
+  registration) and `__ClientSecret` (created 2026-12-29, expires after one year). The website does not read
+  them yet.
 
 ## Testing sign-in before Entra is set up
 
