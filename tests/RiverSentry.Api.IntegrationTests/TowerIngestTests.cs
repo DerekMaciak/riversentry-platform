@@ -425,6 +425,33 @@ public sealed class TowerIngestTests : IAsyncLifetime
         Assert.Equal(0, await database.QueryAsync(db => db.TowerKeys.CountAsync()));
     }
 
+    [Fact]
+    public async Task Removing_the_setting_also_removes_everything_the_simulated_towers_uploaded()
+    {
+        var log = Microsoft.Extensions.Logging.Abstractions.NullLogger.Instance;
+        var keys = Enumerable.Range(1, 3).Select(n => TowerKeyText.Create(Infrastructure.Data.SimulatedTowers.KeyId(n))).ToList();
+        await _host.DbAsync(async db =>
+        {
+            await Infrastructure.Data.SimulatedTowers.ApplyAsync(db, string.Join(",", keys.Select(k => k.SecretHash)), log);
+            return 0;
+        });
+        var chain = new SimulatedChain(keys.Select((k, i) =>
+            new SimTower(Infrastructure.Data.SimulatedTowers.Mac(i + 1), k.Text, i == 0, 500u + (uint)i)).ToList(), _host.Anonymous());
+        chain.Phone(1, TowerAlarmKind.Fire, false, Cli.DemoPhone(1));
+        Assert.True(await chain.UploadAsync());
+
+        await _host.DbAsync(async db =>
+        {
+            await Infrastructure.Data.SimulatedTowers.ApplyAsync(db, "", log);
+            return 0;
+        });
+
+        Assert.Equal(0, await _host.DbAsync(db => db.Devices.CountAsync(d => d.IsSimulated)));
+        Assert.Equal(0, await EventCountAsync());
+        Assert.Equal(0, await _host.DbAsync(db => db.Incidents.CountAsync()));
+        Assert.Equal(0, await _host.DbAsync(db => db.TowerReports.CountAsync()));
+    }
+
     /// <summary>The example bytes firmware can test against.</summary>
     [Fact]
     public void The_wire_format_is_what_the_specification_says()
