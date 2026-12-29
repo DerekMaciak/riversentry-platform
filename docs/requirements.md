@@ -99,8 +99,8 @@ needs the owner. Do not touch production or the store app without the owner.
   migrations and skips records a person edited. Open questions are under "Phase 1 notes" in the plan.
   To confirm with the owner: which capabilities each device type has (the notes above say RG-1A has
   everything except a water sensor; only lights, speaker and no water sensor are set so far).
-- Known bug: in mobile-app mode, the "Back to Devices" link on "Device not found" loses
-  `shell=mobile` behaviour.
+- Phase 2 (sign-in and permissions in the API, and honest status on the website) is on `dev`; see "Phase 2
+  notes" in the plan. Still missing for sign-in: the website's use of it (phase 3), Google, Apple, multi-factor.
 - Plan phase status is in [implementation-plan.md](implementation-plan.md). Phases are run one at a
   time by agents; check `git log` on `dev` to see what landed before starting one.
 

@@ -24,4 +24,6 @@ Requirements and current state: [docs/requirements.md](docs/requirements.md). Pl
 - Every change saved through `RiverSentryDbContext` is audited. Do not use `ExecuteUpdate`/`ExecuteDelete` or raw
   SQL for writes: they skip the audit.
 - Anonymous routes return only publicly visible devices (`Device.IsPubliclyVisible`). Keep it so for new routes.
-- Signed-in access is worked out only by `IAccessQuery`.
+- Signed-in access is worked out only by `IAccessQuery`, and decided only by `PermissionService`.
+- No route may accept an anonymous write. `/api/v1` controllers derive from `V1Controller`.
+- Never show a tower as fine from old or missing data: use `ReportedState`.
