@@ -2,6 +2,7 @@ using Microsoft.AspNetCore.Mvc;
 using Microsoft.EntityFrameworkCore;
 using RiverSentry.Application.Interfaces;
 using RiverSentry.Application.Services;
+using RiverSentry.Contracts.DTOs;
 using RiverSentry.Contracts.DTOs.V1;
 using RiverSentry.Domain;
 using RiverSentry.Domain.Entities;
@@ -36,6 +37,27 @@ public sealed class TowersController(RiverSentryDbContext db, PermissionService 
 
         var tower = await FindAsync(id, ct);
         return tower is null ? NotFound() : ToDto(tower, access);
+    }
+
+    /// <summary>The newest report of a tower the caller may see, private ones too. 204 when there is none.</summary>
+    [HttpGet("{id:guid}/status")]
+    public async Task<ActionResult<DeviceStatusDto>> Status(Guid id, CancellationToken ct)
+    {
+        var access = await AccessAsync();
+        if (await RefuseAsync(PermissionService.Tower(access, id, AccessRole.Viewer), "Device", id) is { } refused)
+            return refused;
+
+        var latest = await Db.DeviceStatuses.AsNoTracking().Where(s => s.DeviceId == id)
+            .OrderByDescending(s => s.ReceivedAt).FirstOrDefaultAsync(ct);
+        if (latest is null) return NoContent();
+
+        return new DeviceStatusDto
+        {
+            DeviceId = latest.DeviceId, State = latest.State, MainVolts = latest.MainVolts,
+            BatteryVolts = latest.BatteryVolts, WaterWitch1 = latest.WaterWitch1, WaterWitch2 = latest.WaterWitch2,
+            WifiConnected = latest.WifiConnected,
+            ReceivedAt = DateTime.SpecifyKind(latest.ReceivedAt, DateTimeKind.Utc)
+        };
     }
 
     [HttpPatch("{id:guid}")]

@@ -29,6 +29,31 @@ public sealed class UsersController(RiverSentryDbContext db, PermissionService p
             u.IsPlatformAdmin, u.CreatedAt)).ToList();
     }
 
+    [HttpGet("{id:guid}")]
+    public async Task<ActionResult<UserDto>> Get(Guid id, CancellationToken ct)
+    {
+        if (await RefuseAsync(PermissionService.Platform(await AccessAsync()), "AppUser", id) is { } refused)
+            return refused;
+
+        var user = await Db.Users.AsNoTracking()
+            .SingleOrDefaultAsync(u => u.Id == id && !u.ExternalId.StartsWith("deleted:"), ct);
+        return user is null
+            ? NotFound()
+            : new UserDto(user.Id, SignedInUserMiddleware.RealEmail(user.Email), user.DisplayName,
+                user.IsPlatformAdmin, user.CreatedAt);
+    }
+
+    /// <summary>Everything one person currently has been given.</summary>
+    [HttpGet("{id:guid}/grants")]
+    public async Task<ActionResult<IReadOnlyList<GrantDto>>> Grants(Guid id, CancellationToken ct)
+    {
+        if (await RefuseAsync(PermissionService.Platform(await AccessAsync()), "AppUser", id) is { } refused)
+            return refused;
+
+        return Ok(await GrantsController.ToDtosAsync(
+            Db.AccessGrants.Where(g => g.UserId == id && g.RevokedAt == null), ct));
+    }
+
     [HttpPut("{id:guid}/platform-admin")]
     public async Task<IActionResult> SetPlatformAdmin(Guid id, SetPlatformAdminRequest request, CancellationToken ct)
     {

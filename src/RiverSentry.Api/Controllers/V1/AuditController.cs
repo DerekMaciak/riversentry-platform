@@ -15,7 +15,7 @@ public sealed class AuditController(RiverSentryDbContext db, PermissionService p
     [HttpGet]
     public async Task<ActionResult<IReadOnlyList<AuditEntryDto>>> List(
         string? entityType, string? entityKey, string? actorId, AuditOutcome? outcome,
-        DateTime? from, DateTime? to, int skip, int take = 50, CancellationToken ct = default)
+        DateTime? from, DateTime? to, string? action, int skip, int take = 50, CancellationToken ct = default)
     {
         if (await RefuseAsync(PermissionService.Platform(await AccessAsync()), "AuditEntry", null) is { } refused)
             return refused;
@@ -24,6 +24,7 @@ public sealed class AuditController(RiverSentryDbContext db, PermissionService p
         if (entityType is not null) entries = entries.Where(a => a.EntityType == entityType);
         if (entityKey is not null) entries = entries.Where(a => a.EntityKey == entityKey);
         if (actorId is not null) entries = entries.Where(a => a.ActorId == actorId);
+        if (action is not null) entries = entries.Where(a => a.Action == action);
         if (outcome is not null) entries = entries.Where(a => a.Outcome == outcome);
         if (from is not null) entries = entries.Where(a => a.OccurredAtUtc >= from.Value.ToUniversalTime());
         if (to is not null) entries = entries.Where(a => a.OccurredAtUtc <= to.Value.ToUniversalTime());

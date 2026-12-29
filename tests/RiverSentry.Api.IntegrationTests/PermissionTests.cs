@@ -97,6 +97,9 @@ public sealed class PermissionTests : IAsyncLifetime
             var family = scope.Family.Id;
 
             await Check(client, HttpMethod.Get, $"/api/v1/towers/{tower}", null, Expected(role, 1, HttpStatusCode.OK), who);
+            // No report yet: 204 for those who may see the tower.
+            await Check(client, HttpMethod.Get, $"/api/v1/towers/{tower}/status", null,
+                Expected(role, 1, HttpStatusCode.NoContent), who);
             await Check(client, HttpMethod.Get, $"/api/v1/families/{family}", null, Expected(role, 1, HttpStatusCode.OK), who);
             await Check(client, HttpMethod.Get, $"/api/v1/maintenance?deviceId={tower}", null,
                 Expected(role, 1, HttpStatusCode.OK), who);
@@ -236,6 +239,8 @@ public sealed class PermissionTests : IAsyncLifetime
             (HttpMethod.Get, "/api/v1/users", null, HttpStatusCode.OK),
             (HttpMethod.Put, $"/api/v1/users/{_someone.Id}/platform-admin", new { isPlatformAdmin = false }, HttpStatusCode.NoContent),
             (HttpMethod.Get, "/api/v1/audit", null, HttpStatusCode.OK),
+            (HttpMethod.Get, $"/api/v1/users/{_someone.Id}", null, HttpStatusCode.OK),
+            (HttpMethod.Get, $"/api/v1/users/{_someone.Id}/grants", null, HttpStatusCode.OK),
             (HttpMethod.Post, "/api/v1/areas", new { name = "New area" }, HttpStatusCode.Created),
             (HttpMethod.Patch, $"/api/v1/areas/{area}", new { description = "x" }, HttpStatusCode.OK),
             (HttpMethod.Put, $"/api/v1/areas/{area}/families/{family}", null, HttpStatusCode.NoContent),
