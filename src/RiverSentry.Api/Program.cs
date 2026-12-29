@@ -38,13 +38,15 @@ builder.Services.AddCors(options =>
 
 var app = builder.Build();
 
-// Ensure database is created and seeded
-using (var scope = app.Services.CreateScope())
+// Ensure database is created and seeded. A fresh scope per attempt, so a failed
+// attempt leaves no half-tracked changes behind.
+await StartupRetry.RunAsync(async () =>
 {
+    using var scope = app.Services.CreateScope();
     var db = scope.ServiceProvider.GetRequiredService<RiverSentryDbContext>();
     await db.Database.MigrateAsync();
     await db.SeedDevicesAsync();
-}
+}, StartupRetry.DefaultDelays, app.Logger);
 
 if (app.Environment.IsDevelopment())
 {

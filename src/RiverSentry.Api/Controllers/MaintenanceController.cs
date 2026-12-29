@@ -1,4 +1,5 @@
 using Microsoft.AspNetCore.Mvc;
+using RiverSentry.Api.Security;
 using RiverSentry.Application.Services;
 using RiverSentry.Contracts.Requests;
 
@@ -6,6 +7,7 @@ namespace RiverSentry.Api.Controllers;
 
 [ApiController]
 [Route("api/[controller]")]
+[RequireMaintenanceKey]
 public class MaintenanceController : ControllerBase
 {
     private readonly MaintenanceService _maintenanceService;
