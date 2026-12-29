@@ -34,7 +34,10 @@ public static class DatabaseSeeder
                 }
                 else
                 {
-                    run.Update(existing, seed, seed.Code);
+                    // Types made by the old migrations have no capabilities and no baseline: filling those
+                    // in overwrites nobody's work.
+                    run.Update(existing, seed, seed.Code, trustWithoutBaseline:
+                        !run.HasBaseline<ProductType>(seed.Code) && OnlyAddsCapabilities(existing, seed));
                 }
             }
 
@@ -66,6 +69,14 @@ public static class DatabaseSeeder
             db.ActorOverride = null;
         }
     }
+
+    private static bool OnlyAddsCapabilities(ProductType existing, ProductType seed) =>
+        SeedFields.For(typeof(ProductType)).All(field =>
+        {
+            var property = typeof(ProductType).GetProperty(field)!;
+            var current = property.GetValue(existing);
+            return Equals(current, property.GetValue(seed)) || (current is null && property.PropertyType == typeof(bool?));
+        });
 
     private static async Task SeedDevicesAsync(
         RiverSentryDbContext db, Run run, HashSet<Guid> familyIds, CancellationToken ct)

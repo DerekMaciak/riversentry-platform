@@ -228,7 +228,7 @@ public sealed class SeedingTests : IAsyncLifetime
     }
 
     [Fact]
-    public async Task Device_types_carry_only_the_capabilities_the_design_states()
+    public async Task Device_types_carry_only_the_capabilities_the_owner_stated()
     {
         var types = await _db.QueryAsync(db => db.ProductTypes.AsNoTracking().ToDictionaryAsync(t => t.Code));
 
@@ -239,10 +239,17 @@ public sealed class SeedingTests : IAsyncLifetime
         Assert.False(house.HasWaterSensor);
         Assert.True(house.HasLights);
         Assert.True(house.HasSpeaker);
-        Assert.Null(house.HasBattery);
+        Assert.True(house.HasBattery);
+        Assert.True(house.HasCharger);
+        Assert.True(house.HasWifi);
+        Assert.Null(house.HasCellular);
         Assert.False(house.IsPublicByDefault);
         Assert.True(types["EW-1A"].HasWaterSensor);
-        Assert.Null(types["RS-1B"].HasWaterSensor);
+        var tower = types["RS-1B"];
+        Assert.All(new[] { tower.HasWaterSensor, tower.HasLights, tower.HasSpeaker, tower.HasBattery,
+            tower.HasCharger, tower.HasWifi, tower.HasCellular }, has => Assert.True(has));
+        foreach (var code in new[] { "RS-1A", "CT-1A", "CT-1B", "CS-1A" })
+            Assert.Null(types[code].HasLights);
         Assert.All(types.Values.Where(t => t.Code != "RG-1A"), t => Assert.True(t.IsPublicByDefault));
     }
 }

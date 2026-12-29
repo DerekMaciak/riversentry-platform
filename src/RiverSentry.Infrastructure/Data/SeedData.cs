@@ -8,12 +8,15 @@ public static class SeedData
     public static ProductType[] GetProductTypes() =>
     [
         new() { Id = 1, Code = "RS-1A", Name = "River Sentry 1A", Description = "Standard flood warning unit", IsActive = true, DisplayOrder = 1 },
-        new() { Id = 2, Code = "RS-1B", Name = "River Sentry 1B", Description = "Enhanced unit with upstream relay", IsActive = true, DisplayOrder = 2 },
+        new() { Id = 2, Code = "RS-1B", Name = "River Sentry 1B", Description = "Enhanced unit with upstream relay", IsActive = true, DisplayOrder = 2,
+                HasWaterSensor = true, HasLights = true, HasSpeaker = true, HasBattery = true, HasCharger = true,
+                HasWifi = true, HasCellular = true },
 
         // Types from docs/accounts-and-access-design.md. No Id: they are matched by code, and the
-        // database assigns the number. Only capabilities the design states are set; null is "not yet defined".
+        // database assigns the number. Only capabilities the owner has stated are set; null is "not yet defined".
         new() { Code = "RG-1A", Name = "River Guard residential flood warning", IsActive = true, DisplayOrder = 3,
-                HasWaterSensor = false, HasLights = true, HasSpeaker = true, IsPublicByDefault = false },
+                HasWaterSensor = false, HasLights = true, HasSpeaker = true, HasBattery = true, HasCharger = true,
+                HasWifi = true, IsPublicByDefault = false },
         new() { Code = "CT-1A", Name = "Camp Tower", IsActive = true, DisplayOrder = 4 },
         new() { Code = "CT-1B", Name = "City Tower", IsActive = true, DisplayOrder = 5 },
         new() { Code = "CS-1A", Name = "Crossing Sentry low water warning", IsActive = true, DisplayOrder = 6 },
