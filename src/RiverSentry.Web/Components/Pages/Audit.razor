@@ -1,0 +1,163 @@
+@page "/audit"
+@inherits RsPage
+
+<PageTitle>Audit log - River Sentry</PageTitle>
+
+<PageFrame Phase="Phase" Stale="Stale" LoadedAt="LoadedAt" OnRetry="ReloadAsync">
+    <h1>Audit log</h1>
+    <form class="filters" @onsubmit="FilterAsync">
+        <label class="field">
+            <span>Person</span>
+            <select @bind="_actor">
+                <option value="">Anyone</option>
+                @foreach (var user in _users)
+                {
+                    <option value="@user.Id">@(user.Email ?? user.DisplayName ?? user.Id.ToString())</option>
+                }
+            </select>
+        </label>
+        <label class="field">
+            <span>Thing</span>
+            <select @bind="_entity">
+                <option value="">Anything</option>
+                @foreach (var (type, word) in Things)
+                {
+                    <option value="@type">@word</option>
+                }
+            </select>
+        </label>
+        <label class="field">
+            <span>Action</span>
+            <select @bind="_action">
+                <option value="">Any</option>
+                <option value="Created">Created</option>
+                <option value="Updated">Updated</option>
+                <option value="Deleted">Deleted</option>
+            </select>
+        </label>
+        <label class="field">
+            <span>Result</span>
+            <select @bind="_outcome">
+                <option value="">Any</option>
+                <option value="Succeeded">Done</option>
+                <option value="Refused">Refused</option>
+            </select>
+        </label>
+        <label class="field"><span>From</span><input type="date" @bind="_from" /></label>
+        <label class="field"><span>To</span><input type="date" @bind="_to" /></label>
+        <button type="submit" class="btn">Filter</button>
+    </form>
+
+    <section class="card">
+        @if (_entries.Count == 0)
+        {
+            <p class="muted">No entries match.</p>
+        }
+        <ul class="rows">
+            @foreach (var entry in _entries)
+            {
+                <li @key="entry.Id">
+                    <details class="audit-entry">
+                        <summary>
+                            <span class="row">
+                                <span class="grow">
+                                    <b>@entry.Action @Word(entry.EntityType)</b>
+                                    <span class="small muted">@Clock.When(entry.OccurredAtUtc) · @Who(entry)</span>
+                                </span>
+                                @if (entry.Outcome == "Refused")
+                                {
+                                    <span class="badge fault"><Icon Name="offline" />Refused</span>
+                                }
+                            </span>
+                        </summary>
+                        <dl class="kv">
+                            <div><dt>Record</dt><dd class="small">@(entry.EntityKey ?? "Not given")</dd></div>
+                            <div><dt>Came from</dt><dd class="small">@entry.Source</dd></div>
+                            @if (entry.Reason is not null)
+                            {
+                                <div><dt>Reason</dt><dd class="small">@entry.Reason</dd></div>
+                            }
+                            @if (entry.OldValues is not null)
+                            {
+                                <div><dt>Before</dt><dd><pre class="values">@entry.OldValues</pre></dd></div>
+                            }
+                            @if (entry.NewValues is not null)
+                            {
+                                <div><dt>After</dt><dd><pre class="values">@entry.NewValues</pre></dd></div>
+                            }
+                        </dl>
+                    </details>
+                </li>
+            }
+        </ul>
+        @if (_more)
+        {
+            <button type="button" class="btn" @onclick="MoreAsync">Load more</button>
+        }
+    </section>
+</PageFrame>
+
+@code {
+    private const int Page = 50;
+
+    private static readonly (string Type, string Word)[] Things =
+    [
+        ("Device", "Tower"), ("Family", "Family"), ("Area", "Area"), ("AreaFamily", "Family in an area"),
+        ("AccessGrant", "Access"), ("AppUser", "Account"), ("ProductType", "Device type"),
+        ("MaintenanceRecord", "Maintenance record"), ("AuditEntry", "Audit log")
+    ];
+
+    private readonly List<AuditEntryDto> _entries = [];
+    private IReadOnlyList<UserDto> _users = [];
+    private string _actor = "", _entity = "", _action = "", _outcome = "";
+    private DateOnly? _from, _to;
+    private bool _more;
+
+    protected override string Title => "Audit log";
+    protected override bool RequiresSignIn => true;
+
+    protected override async Task LoadAsync()
+    {
+        if ((await Session.MeAsync())?.IsPlatformAdmin != true) throw Refused();
+        _users = await Api.GetAsync<List<UserDto>>("api/v1/users?take=200");
+        var first = await ReadAsync(0);
+        _entries.Clear();
+        _entries.AddRange(first);
+    }
+
+    private async Task<List<AuditEntryDto>> ReadAsync(int skip)
+    {
+        var query = $"api/v1/audit?skip={skip}&take={Page}";
+        if (_actor.Length > 0) query += $"&actorId={Uri.EscapeDataString(_actor)}";
+        if (_entity.Length > 0) query += $"&entityType={_entity}";
+        if (_action.Length > 0) query += $"&action={_action}";
+        if (_outcome.Length > 0) query += $"&outcome={_outcome}";
+        if (_from is { } from) query += $"&from={Clock.ToUtc(from.ToDateTime(TimeOnly.MinValue)):o}";
+        if (_to is { } to) query += $"&to={Clock.ToUtc(to.ToDateTime(TimeOnly.MaxValue)):o}";
+
+        var rows = await Api.GetAsync<List<AuditEntryDto>>(query);
+        _more = rows.Count == Page;
+        return rows;
+    }
+
+    private Task FilterAsync() => ReloadAsync();
+
+    private async Task MoreAsync()
+    {
+        try
+        {
+            _entries.AddRange(await ReadAsync(_entries.Count));
+        }
+        catch (ApiProblem problem)
+        {
+            ActionError = problem.Message;
+        }
+    }
+
+    private static string Word(string type) => Things.FirstOrDefault(t => t.Type == type).Word ?? type;
+
+    private string Who(AuditEntryDto entry) =>
+        _users.FirstOrDefault(u => u.Id.ToString() == entry.ActorId) is { } user
+            ? user.Email ?? user.DisplayName ?? "A user"
+            : entry.ActorId is null ? entry.ActorType : $"{entry.ActorType} {entry.ActorId}";
+}

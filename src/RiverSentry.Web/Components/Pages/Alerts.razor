@@ -1,0 +1,79 @@
+@page "/alerts"
+@page "/alarms"
+@inherits RsPage
+@inject TowerData Data
+@inject IRiverSentryApiClient Open
+
+<PageTitle>River Sentry - Alerts</PageTitle>
+
+@* This is the store app's Alerts tab: the test sounds stay usable whatever else fails. *@
+<h1>Alarms</h1>
+
+<AlarmBanners Towers="_towers" Active="_active" />
+
+@* Never "no alerts": the cloud receives no reports from towers yet, so it cannot know that. *@
+<div class="alert warn alerts-page-banner" role="@(Phase == LoadPhase.Failed || Stale ? "alert" : "status")">
+    <Icon Name="fault" />
+    <div class="body">
+        @if (Phase == LoadPhase.Loading)
+        {
+            <text>Checking for alerts…</text>
+        }
+        else if (Phase == LoadPhase.Failed || Stale)
+        {
+            <text>Could not check for alarms. This does not mean there are none. Towers still warn on their own.</text>
+            <br /><button type="button" class="btn" @onclick="ReloadAsync">Try again</button>
+        }
+        else
+        {
+            <text>Live alarm status is not available here yet. Towers still warn on their own.</text>
+        }
+    </div>
+</div>
+
+<AlarmSoundPlayer />
+
+@if (_recent.Count > 0)
+{
+    <section class="card">
+        <h2>Alarm history</h2>
+        <ul class="rows">
+            @foreach (var alert in _recent)
+            {
+                <li class="row" @key="alert.Id">
+                    <span class="grow">
+                        <b>@alert.DeviceName</b>
+                        <span class="small">@(alert.AlarmType == AlarmType.HighWaterAlarm ? "High water alarm" : "Flood warning")@(alert.FamilyName is null ? "" : $" · {alert.FamilyName}")</span>
+                        <span class="small muted">Started @Clock.When(alert.TriggeredAt)@(alert.ResolvedAt is { } ended ? $" · ended {Clock.When(ended)}" : "")</span>
+                    </span>
+                    <span class="badge @(alert.IsActive ? "alarm" : "plain")">@(alert.IsActive ? "Active" : "Ended")</span>
+                </li>
+            }
+        </ul>
+    </section>
+}
+
+@code {
+    private IReadOnlyList<TowerView> _towers = [];
+    private IReadOnlyList<AlertEventDto> _active = [];
+    private IReadOnlyList<AlertEventDto> _recent = [];
+
+    protected override string Title => "Alarms";
+    protected override TimeSpan? RefreshEvery => TimeSpan.FromSeconds(30);
+
+    protected override async Task LoadAsync()
+    {
+        // The public reads first: a signed-in user's sign-in problem must not hide a public alarm.
+        var active = (await Open.GetActiveAlertsAsync()).Where(a => a.IsActive).ToList();
+        _active = active;
+        _recent = await Open.GetRecentAlertsAsync(50);
+        try
+        {
+            _towers = (await Data.LoadAsync()).All;
+        }
+        catch (ApiProblem)
+        {
+            _towers = (await Open.GetDevicesAsync()).Select(TowerView.From).ToList();
+        }
+    }
+}

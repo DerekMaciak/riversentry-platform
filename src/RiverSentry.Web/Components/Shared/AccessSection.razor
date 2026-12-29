@@ -1,0 +1,148 @@
+@* Who has access to one family or area, for those who may manage it. The API decides every change. *@
+@inject PlatformApi Api
+@inject Session Session
+
+<section class="card stack" id="access">
+    <h2>Who has access</h2>
+    @if (_failed is not null)
+    {
+        <p class="form-error" role="alert">@_failed</p>
+    }
+    else if (_grants is null)
+    {
+        <p class="muted" role="status">Loading…</p>
+    }
+    else
+    {
+        @if (_grants.Count == 0)
+        {
+            <p class="muted">Nobody has been given access here directly.</p>
+        }
+        else
+        {
+            <ul class="rows">
+                @foreach (var grant in _grants)
+                {
+                    <li class="row" @key="grant.Id">
+                        <span class="grow">
+                            <b>@(grant.DisplayName ?? grant.Email ?? "Account without a name")</b>
+                            <span class="small muted">@grant.Email</span>
+                            <span class="small">@grant.Role: may @Words.Allows(grant.Role). Given @Clock.Date(grant.GrantedAt).</span>
+                        </span>
+                        @if (May(grant.Role))
+                        {
+                            <button type="button" class="btn danger" @onclick="() => _removing = grant">Remove</button>
+                        }
+                    </li>
+                }
+            </ul>
+        }
+
+        <form class="stack" @onsubmit="GiveAsync">
+            <h3>Give access</h3>
+            <div class="form-grid">
+                <label class="field">
+                    <span>Email of an account that has signed in</span>
+                    <input type="email" @bind="_email" required autocomplete="off" />
+                </label>
+                <label class="field">
+                    <span>Role</span>
+                    <select @bind="_role">
+                        @foreach (var role in Roles)
+                        {
+                            <option value="@role">@role</option>
+                        }
+                    </select>
+                </label>
+            </div>
+            <p class="small muted">On @ScopeName they will be able to @Words.Allows(_role).</p>
+            <div class="actions"><button type="submit" class="btn primary" disabled="@_saving">@(_saving ? "Saving…" : "Give access")</button></div>
+        </form>
+    }
+    <ActionNote Error="@_error" Done="@_done" />
+</section>
+
+<ConfirmDialog Open="_removing is not null" Title="Remove access?" ConfirmLabel="Remove access"
+               OnCancel="() => _removing = null" OnConfirm="RemoveAsync">
+    <p>@(_removing?.DisplayName ?? _removing?.Email) will lose the @_removing?.Role role on @ScopeName. Access given some other way stays.</p>
+</ConfirmDialog>
+
+@code {
+    [Inject] private ClientClock Clock { get; set; } = default!;
+    [Parameter] public Guid? FamilyId { get; set; }
+    [Parameter] public Guid? AreaId { get; set; }
+    [Parameter, EditorRequired] public string ScopeName { get; set; } = "";
+    [Parameter] public AccessRole MyRole { get; set; }
+
+    private IReadOnlyList<GrantDto>? _grants;
+    private bool _platform;
+    private string? _failed;
+    private string? _error;
+    private string? _done;
+    private string _email = "";
+    private AccessRole _role = AccessRole.Viewer;
+    private GrantDto? _removing;
+    private bool _saving;
+    private (Guid?, Guid?) _loaded;
+
+    private IEnumerable<AccessRole> Roles => Enum.GetValues<AccessRole>().Where(May);
+
+    private bool May(AccessRole role) => _platform
+        || MyRole == AccessRole.Owner && role != AccessRole.Owner
+        || MyRole == AccessRole.Administrator && role == AccessRole.Viewer;
+
+    protected override async Task OnParametersSetAsync()
+    {
+        if (_loaded == (FamilyId, AreaId)) return;
+        _loaded = (FamilyId, AreaId);
+        await LoadAsync();
+    }
+
+    private async Task LoadAsync()
+    {
+        try
+        {
+            _platform = (await Session.MeAsync())?.IsPlatformAdmin == true;
+            var scope = FamilyId is { } family ? $"familyId={family}" : $"areaId={AreaId}";
+            _grants = await Api.GetAsync<List<GrantDto>>($"api/v1/grants?{scope}");
+            _failed = null;
+        }
+        catch (ApiProblem problem)
+        {
+            _failed = problem.Message;
+        }
+    }
+
+    private Task GiveAsync() => ActAsync(
+        () => Api.SendAsync(HttpMethod.Post, "api/v1/grants",
+            new CreateGrantRequest { Email = _email.Trim(), Role = _role, FamilyId = FamilyId, AreaId = AreaId }),
+        "Access given.", () => _email = "");
+
+    private async Task RemoveAsync()
+    {
+        var grant = _removing!;
+        _removing = null;
+        await ActAsync(() => Api.SendAsync(HttpMethod.Delete, $"api/v1/grants/{grant.Id}"), "Access removed.");
+    }
+
+    private async Task ActAsync(Func<Task> change, string done, Action? then = null)
+    {
+        _saving = true;
+        _error = _done = null;
+        try
+        {
+            await change();
+            _done = done;
+            then?.Invoke();
+            await LoadAsync();
+        }
+        catch (ApiProblem problem)
+        {
+            _error = problem.Message;
+        }
+        finally
+        {
+            _saving = false;
+        }
+    }
+}

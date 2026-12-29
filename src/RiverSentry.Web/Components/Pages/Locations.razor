@@ -1,0 +1,72 @@
+@page "/locations"
+@inherits RsPage
+@inject IRiverSentryApiClient Open
+
+<PageTitle>Locations - River Sentry</PageTitle>
+
+<PageFrame Phase="Phase" Stale="Stale" LoadedAt="LoadedAt" OnRetry="ReloadAsync">
+    <div class="pagehead"><h1>Locations</h1><span class="badge plain">@_locations.Count</span></div>
+
+    <div class="card-grid locations-grid">
+        @foreach (var location in _locations)
+        {
+            <section class="card location-card" @key="location.Id">
+                <div class="stack">
+                    @if (!string.IsNullOrEmpty(location.LogoUrl))
+                    {
+                        <img src="@location.LogoUrl" alt="" style="max-height:64px;width:auto;align-self:flex-start" />
+                    }
+                    <h2>@location.Name</h2>
+                    @if (!string.IsNullOrEmpty(location.Description))
+                    {
+                        <p class="muted">@location.Description</p>
+                    }
+                    @if (!string.IsNullOrEmpty(location.Address))
+                    {
+                        <p class="small">@location.Address</p>
+                    }
+                    @if (!string.IsNullOrEmpty(location.WebsiteUrl))
+                    {
+                        @if (Shell.IsShell)
+                        {
+                            <p class="small muted">@location.WebsiteUrl</p>
+                        }
+                        else
+                        {
+                            <p class="small"><a href="@location.WebsiteUrl" target="_blank" rel="noopener noreferrer">@location.WebsiteUrl</a></p>
+                        }
+                    }
+                    <button type="button" class="btn" aria-expanded="@(_open == location.Id ? "true" : "false")" @onclick="() => Toggle(location.Id)">
+                        @(_open == location.Id ? "Hide" : "Show") @location.DeviceCount @(location.DeviceCount == 1 ? "tower" : "towers")
+                    </button>
+                    @if (_open == location.Id)
+                    {
+                        <ul class="rows">
+                            @foreach (var tower in _towers.Where(t => t.FamilyName == location.Name).OrderBy(t => t.Name, TowerView.ByName))
+                            {
+                                <li @key="tower.Id"><TowerRow Tower="tower" /></li>
+                            }
+                        </ul>
+                    }
+                </div>
+            </section>
+        }
+    </div>
+</PageFrame>
+
+@code {
+    private IReadOnlyList<DeviceFamilyDto> _locations = [];
+    private IReadOnlyList<TowerView> _towers = [];
+    private Guid? _open;
+
+    protected override string Title => "Locations";
+    protected override TimeSpan? RefreshEvery => TimeSpan.FromSeconds(60);
+
+    protected override async Task LoadAsync()
+    {
+        _locations = (await Open.GetDeviceFamiliesAsync()).OrderBy(f => f.Name).ToList();
+        _towers = (await Open.GetDevicesAsync()).Select(TowerView.From).ToList();
+    }
+
+    private void Toggle(Guid id) => _open = _open == id ? null : id;
+}

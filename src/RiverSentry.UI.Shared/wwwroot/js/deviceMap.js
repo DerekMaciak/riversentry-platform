@@ -1,126 +1,66 @@
-// Device Map JavaScript Module using Leaflet
-// Stores map instances by element ID
+// Leaflet map of towers. Each state has its own shape, symbol and border, not only a colour.
 const maps = {};
 
-// Status colors for device markers
-const statusColors = {
-    Armed: '#3fb950',       // Green
-    AlarmWater: '#f85149',  // Red
-    AlarmUpstream: '#ff6b6b', // Light red
-    AlarmSilent: '#d29922', // Yellow/Orange
-    AlarmDrill: '#4A90D9',  // Blue
-    Offline: '#6e7681',     // Gray
-    Unknown: '#8b949e'      // Light gray
-};
-
-export function initializeMap(mapId, centerLat, centerLng, zoom, markers) {
-    // Clean up existing map if any
-    if (maps[mapId]) {
-        maps[mapId].remove();
-        delete maps[mapId];
-    }
-
-    // Create map
-    const map = L.map(mapId, {
-        zoomControl: true,
-        attributionControl: true
-    }).setView([centerLat, centerLng], zoom);
-
-    // Add tile layer (OpenStreetMap + Satellite hybrid)
-    L.tileLayer('https://{s}.tile.openstreetmap.org/{z}/{x}/{y}.png', {
-        attribution: '&copy; <a href="https://www.openstreetmap.org/copyright">OpenStreetMap</a>',
-        maxZoom: 19
-    }).addTo(map);
-
-    // Store map instance
-    maps[mapId] = { map, markers: [] };
-
-    // Add markers
-    addMarkers(mapId, markers);
-
-    // Fit bounds to show all markers
-    if (markers && markers.length > 0) {
-        fitBoundsToMarkers(mapId);
-    }
-}
-
-function addMarkers(mapId, markers) {
-    const instance = maps[mapId];
-    if (!instance) return;
-
-    // Clear existing markers
-    instance.markers.forEach(m => instance.map.removeLayer(m));
-    instance.markers = [];
-
-    // Add new markers
-    markers.forEach(device => {
-        const color = device.isAlarming ? '#f85149' : (statusColors[device.state] || statusColors.Unknown);
-        // A shape as well as a colour.
-        const symbol = device.isAlarming ? '⚠️' : device.state === 'Armed' ? '✓' : device.state === 'Offline' ? '✕' : '?';
-
-        // Create custom icon with status color
-        const icon = L.divIcon({
-            className: 'device-marker',
-            html: `<div class="marker-pin" style="background-color: ${color}">
-                     <span class="marker-icon">${symbol}</span>
-                   </div>
-                   <div class="marker-pulse" style="background-color: ${color}"></div>`,
-            iconSize: [30, 42],
-            iconAnchor: [15, 42],
-            popupAnchor: [0, -42]
-        });
-
-        const marker = L.marker([device.lat, device.lng], { icon })
-            .addTo(instance.map)
-            .bindPopup(createPopupContent(device));
-
-        // Add pulsing animation for alarming devices
-        if (device.isAlarming) {
-            marker.getElement()?.classList.add('alarming');
-        }
-
-        instance.markers.push(marker);
-    });
-}
+const symbols = { alarm: '!', drill: 'D', armed: '✓', offline: '', unknown: '?' };
 
 // Names are typed by people: never let one become markup.
 function escapeHtml(value) {
     return String(value).replace(/[&<>"']/g, c => `&#${c.charCodeAt(0)};`);
 }
 
-function createPopupContent(device) {
-    const statusClass = device.isAlarming ? 'status-alarm' :
-                        device.state === 'Armed' ? 'status-online' : 'status-offline';
+export function showMarkers(mapId, markers, fit) {
+    const element = document.getElementById(mapId);
+    if (!element || !window.L) return;
 
-    return `
-        <div class="device-popup">
-            <h4>${escapeHtml(device.name)}</h4>
-            <p class="device-family">${escapeHtml(device.familyName)}</p>
-            <p class="device-status ${statusClass}">${escapeHtml(device.stateWord)}</p>
-            <p class="device-state">Last report: ${escapeHtml(device.age)}</p>
-            <p class="device-coords">
-                <small>${device.lat.toFixed(6)}, ${device.lng.toFixed(6)}</small>
-            </p>
-        </div>
-    `;
-}
+    let instance = maps[mapId];
+    if (instance && instance.map.getContainer() !== element) {
+        instance.map.remove();
+        instance = null;
+    }
+    if (!instance) {
+        const map = L.map(element, { zoomControl: true, attributionControl: true });
+        L.tileLayer('https://{s}.tile.openstreetmap.org/{z}/{x}/{y}.png', {
+            attribution: '&copy; <a href="https://www.openstreetmap.org/copyright">OpenStreetMap</a>',
+            maxZoom: 19
+        }).addTo(map);
+        instance = maps[mapId] = { map, layer: L.layerGroup().addTo(map) };
+        fit = true;
+    }
 
-export function updateMarkers(mapId, markers) {
-    addMarkers(mapId, markers);
-}
+    instance.layer.clearLayers();
+    for (const tower of markers) {
+        const kind = tower.css.split(' ')[0];
+        const label = `${tower.name}, ${tower.stateWord}`;
+        const marker = L.marker([tower.lat, tower.lng], {
+            icon: L.divIcon({
+                className: `device-marker marker-${kind}`,
+                html: `<span class="shape"><span>${symbols[kind] ?? '?'}</span></span>`,
+                iconSize: [48, 48],
+                iconAnchor: [24, 24],
+                popupAnchor: [0, -16]
+            }),
+            title: label,
+            alt: label,
+            // An alarm is never hidden under another marker.
+            zIndexOffset: kind === 'alarm' ? 2000 : kind === 'drill' ? 1000 : 0
+        });
+        const popup = document.createElement('div');
+        popup.className = 'map-popup';
+        popup.innerHTML = `<strong>${escapeHtml(tower.name)}</strong>
+            <span>${escapeHtml(tower.familyName)}</span>
+            <span><b>${escapeHtml(tower.stateWord)}</b> · ${escapeHtml(tower.age)}</span>`;
+        const open = document.createElement('button');
+        open.type = 'button';
+        open.className = 'btn';
+        open.textContent = 'Open tower';
+        open.addEventListener('click', () => window.rsOpenTower(tower.id));
+        popup.appendChild(open);
+        marker.bindPopup(popup).addTo(instance.layer);
+    }
 
-export function fitBoundsToMarkers(mapId) {
-    const instance = maps[mapId];
-    if (!instance || instance.markers.length === 0) return;
-
-    const group = L.featureGroup(instance.markers);
-    instance.map.fitBounds(group.getBounds().pad(0.1));
-}
-
-export function centerOnDevice(mapId, lat, lng, zoom = 16) {
-    const instance = maps[mapId];
-    if (!instance) return;
-    instance.map.setView([lat, lng], zoom);
+    if (fit && markers.length) {
+        instance.map.fitBounds(L.latLngBounds(markers.map(m => [m.lat, m.lng])).pad(0.1), { maxZoom: 14 });
+    }
 }
 
 export function destroyMap(mapId) {

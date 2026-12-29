@@ -1,0 +1,33 @@
+@inject ShellState Shell
+@inject NavigationManager Nav
+@inject SignInMode Mode
+
+<div class="card statebox sign-in-prompt">
+    <Icon Name="user" />
+    <h1>Sign in to continue</h1>
+    @if (Shell.IsShell)
+    {
+        @* The released app cannot open the sign-in service (docs/ux/design.md, section 5). *@
+        <p>Signing in is not available inside this version of the River Sentry app.</p>
+        <p class="muted">To sign in, open the River Sentry website in your phone's web browser. The public map, towers and alarms work here without signing in.</p>
+        <a class="btn" href="@Shell.Href("")">Go to the overview</a>
+    }
+    else if (!Mode.Available)
+    {
+        <p>Sign-in is not set up on this site yet.</p>
+        <a class="btn" href="/">Go to the overview</a>
+    }
+    else
+    {
+        <p class="muted">This part needs an account with access.</p>
+        <div class="actions">
+            <a class="btn primary" href="@Link("auth/sign-in")" data-enhance-nav="false" target="_top">Sign in</a>
+            <a class="btn" href="@Link("auth/sign-up")" data-enhance-nav="false" target="_top">Create an account</a>
+        </div>
+    }
+</div>
+
+@code {
+    private string Link(string route) =>
+        $"{route}?returnUrl={Uri.EscapeDataString("/" + Nav.ToBaseRelativePath(Nav.Uri))}";
+}

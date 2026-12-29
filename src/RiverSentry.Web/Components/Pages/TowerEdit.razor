@@ -1,0 +1,106 @@
+@page "/towers/{Id:guid}/edit"
+@inherits RsPage
+
+<PageTitle>Edit tower - River Sentry</PageTitle>
+
+<PageFrame Phase="Phase" Stale="Stale" LoadedAt="LoadedAt" OnRetry="ReloadAsync" NotFoundTitle="Tower not found"
+           BackPath="towers" BackText="Back to towers">
+    <h1>Edit @_tower!.Name</h1>
+    <form class="card stack" @onsubmit="SaveAsync">
+        <label class="field"><span>Name</span><input @bind="_name" maxlength="200" required /></label>
+        <label class="field"><span>Location description</span><input @bind="_location" maxlength="500" /></label>
+        <label class="field"><span>Notes (only people with access see these)</span><textarea @bind="_notes" maxlength="2000"></textarea></label>
+        @if (_mayPublish)
+        {
+            <label class="check"><input type="checkbox" @bind="_public" /><span>Show this tower and its location to the public</span></label>
+        }
+        @if (_platform)
+        {
+            <label class="field">
+                <span>Family</span>
+                <select @bind="_family">
+                    <option value="">No change</option>
+                    @foreach (var family in _families)
+                    {
+                        <option value="@family.Id">@family.Name</option>
+                    }
+                </select>
+            </label>
+            <label class="field">
+                <span>Device type</span>
+                <select @bind="_type">
+                    @foreach (var type in _types)
+                    {
+                        <option value="@type.Code">@type.Code · @type.Name</option>
+                    }
+                </select>
+            </label>
+        }
+        <ActionNote Error="@ActionError" Done="@ActionDone" />
+        <div class="actions">
+            <button type="submit" class="btn primary" disabled="@Saving">@(Saving ? "Saving…" : "Save")</button>
+            @if (!Shell.IsShell)
+            {
+                <a class="btn" href="@Shell.Href($"device/{Id}")">Back to the tower</a>
+            }
+        </div>
+    </form>
+</PageFrame>
+
+@code {
+    [Parameter] public Guid Id { get; set; }
+    [Inject] private PublicData Public { get; set; } = default!;
+
+    private TowerDto? _tower;
+    private bool _platform;
+    private bool _mayPublish;
+    private IReadOnlyList<FamilyDetailDto> _families = [];
+    private IReadOnlyList<DeviceTypeDto> _types = [];
+    private string _name = "";
+    private string _location = "";
+    private string _notes = "";
+    private bool _public;
+    private string _family = "";
+    private string _type = "";
+
+    protected override string Title => "Edit tower";
+    protected override bool RequiresSignIn => true;
+    protected override string Key => Id.ToString();
+
+    protected override async Task LoadAsync()
+    {
+        var tower = (await Api.GetAsync<List<TowerDto>>("api/v1/towers")).FirstOrDefault(t => t.Id == Id)
+            ?? throw Missing();
+        if (tower.Role < AccessRole.Administrator) throw Refused();
+
+        var me = await Session.MeAsync();
+        _platform = me?.IsPlatformAdmin == true;
+        // Only its own owner: owning it through an area is not enough.
+        _mayPublish = _platform || me?.Grants.Any(g => g.FamilyId == tower.FamilyId && g.Role == AccessRole.Owner) == true;
+        if (_platform)
+        {
+            _families = await Api.GetAsync<List<FamilyDetailDto>>("api/v1/families");
+            _types = await Public.DeviceTypesAsync();
+        }
+
+        _tower = tower;
+        (_name, _location, _notes, _public) = (tower.Name, tower.LocationDescription ?? "", tower.Notes ?? "", tower.IsPublic);
+        (_family, _type) = ("", tower.TypeCode);
+    }
+
+    private Task SaveAsync()
+    {
+        var before = _tower!;
+        // Only what was changed is sent, so one person's save does not undo another's.
+        var change = new UpdateTowerRequest
+        {
+            Name = _name != before.Name ? _name : null,
+            LocationDescription = _location != (before.LocationDescription ?? "") ? _location : null,
+            Notes = _notes != (before.Notes ?? "") ? _notes : null,
+            IsPublic = _public != before.IsPublic ? _public : null,
+            FamilyId = Guid.TryParse(_family, out var family) && family != before.FamilyId ? family : null,
+            TypeCode = _type != before.TypeCode ? _type : null
+        };
+        return ActAsync(() => Api.SendAsync(HttpMethod.Patch, $"api/v1/towers/{Id}", change), "Saved.");
+    }
+}

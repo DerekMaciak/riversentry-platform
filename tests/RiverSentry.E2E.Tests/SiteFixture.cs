@@ -41,16 +41,15 @@ public sealed class SiteFixture : IAsyncLifetime
             _api = await AppProcess.StartAsync("RiverSentry.Api", new Dictionary<string, string>
             {
                 ["ASPNETCORE_ENVIRONMENT"] = "Testing",
-                ["ConnectionStrings__DefaultConnection"] = _database.ConnectionString
+                ["ConnectionStrings__DefaultConnection"] = _database.ConnectionString,
+                ["Authentication__Test__Enabled"] = "true",
+                ["RateLimits__SignedInPerMinute"] = "100000",
+                ["RateLimits__AnonymousPerMinute"] = "100000"
             });
             await AddTestTowerAsync();
+            await AddPeopleAsync();
 
-            // Development, because only then does a built (unpublished) site serve the shared library's files.
-            _web = await AppProcess.StartAsync("RiverSentry.Web", new Dictionary<string, string>
-            {
-                ["ASPNETCORE_ENVIRONMENT"] = "Development",
-                ["Api__BaseUrl"] = _api.BaseUrl
-            });
+            _web = await StartWebAsync(_api.BaseUrl);
 
             _playwright = await Playwright.CreateAsync();
             var channel = Environment.GetEnvironmentVariable(ChannelVariable);
@@ -66,6 +65,17 @@ public sealed class SiteFixture : IAsyncLifetime
             throw;
         }
     }
+    private static Task<AppProcess> StartWebAsync(string apiBaseUrl) =>
+        AppProcess.StartAsync("RiverSentry.Web", new Dictionary<string, string>
+        {
+            ["ASPNETCORE_ENVIRONMENT"] = "Testing",
+            ["Authentication__Test__Enabled"] = "true",
+            ["Api__BaseUrl"] = apiBaseUrl
+        });
+
+    /// <summary>A second website whose API cannot be reached.</summary>
+    public Task<AppProcess> StartCutOffWebAsync() => StartWebAsync("http://127.0.0.1:9");
+
 
     private async Task AddTestTowerAsync()
     {
@@ -94,11 +104,81 @@ public sealed class SiteFixture : IAsyncLifetime
         await db.SaveChangesAsync();
     }
 
-    public async Task<SitePage> OpenPageAsync(Viewport viewport)
+    public sealed record Person(string Id, string Email, string Name);
+
+    public Dictionary<Role, Person> People { get; } = Enum.GetValues<Role>().Where(r => r != Role.SignedOut)
+        .ToDictionary(r => r, r => new Person($"e2e-{r}".ToLowerInvariant(),
+            $"{r}@example.test".ToLowerInvariant(), $"E2E {r}"));
+
+    public static string SignInPath(Person person, string returnUrl = "/account") =>
+        $"/test/sign-in?user={person.Id}&email={person.Email}&name={Uri.EscapeDataString(person.Name)}&returnUrl={Uri.EscapeDataString(returnUrl)}";
+
+    public Guid AreaId { get; } = Guid.NewGuid();
+    public Guid FamilyId { get; } = SeedData.GetFamilies()[0].Id;
+
+    /// <summary>A residential unit the public must never see.</summary>
+    public Guid PrivateDeviceId { get; } = Guid.NewGuid();
+    public const string PrivateDeviceName = "E2E private house";
+
+    /// <summary>In a water alarm, last heard yesterday.</summary>
+    public Guid AlarmDeviceId { get; } = Guid.NewGuid();
+    public const string AlarmDeviceName = "E2E alarm tower";
+
+    public async Task<T> DbAsync<T>(Func<RiverSentryDbContext, Task<T>> work)
+    {
+        var options = new DbContextOptionsBuilder<RiverSentryDbContext>()
+            .UseSqlServer(_database.ConnectionString).Options;
+        await using var db = new RiverSentryDbContext(options);
+        return await work(db);
+    }
+
+    private Task AddPeopleAsync() => DbAsync(async db =>
+    {
+        var area = new Area { Id = AreaId, Name = "E2E county" };
+        db.Add(area);
+        db.Add(new AreaFamily { Id = Guid.NewGuid(), AreaId = AreaId, FamilyId = FamilyId });
+        foreach (var (role, person) in People)
+        {
+            var user = new AppUser
+            {
+                Id = Guid.NewGuid(), ExternalId = person.Id, Email = person.Email, DisplayName = person.Name,
+                IsPlatformAdmin = role == Role.Admin
+            };
+            db.Add(user);
+            AccessRole? family = role switch
+            {
+                Role.Viewer => AccessRole.Viewer,
+                Role.Administrator => AccessRole.Administrator,
+                Role.Owner => AccessRole.Owner,
+                _ => null
+            };
+            if (family is { } held)
+                db.Add(new AccessGrant { Id = Guid.NewGuid(), UserId = user.Id, Role = held, FamilyId = FamilyId });
+            if (role == Role.AreaViewer)
+                db.Add(new AccessGrant { Id = Guid.NewGuid(), UserId = user.Id, Role = AccessRole.Viewer, AreaId = AreaId });
+        }
+
+        var now = DateTime.UtcNow;
+        db.Devices.Add(new Device
+        {
+            Id = PrivateDeviceId, Name = PrivateDeviceName, MacAddress = "E2E000000003", ProductTypeId = 2,
+            FamilyId = FamilyId, Latitude = 30.052, Longitude = -99.352, PublicVisibility = false,
+            Notes = "gate code is private", OwnerName = "E2E Owner", OwnerPhone = "555-0100", CreatedAt = now
+        });
+        db.Devices.Add(new Device
+        {
+            Id = AlarmDeviceId, Name = AlarmDeviceName, MacAddress = "E2E000000004", ProductTypeId = 2,
+            FamilyId = FamilyId, Latitude = 30.055, Longitude = -99.345, State = DeviceState.AlarmWater,
+            LastStatusAt = now.AddDays(-1), CreatedAt = now
+        });
+        return await db.SaveChangesAsync();
+    });
+
+    public async Task<SitePage> OpenPageAsync(Viewport viewport, Role role = Role.SignedOut, string? baseUrl = null)
     {
         var context = await _browser!.NewContextAsync(new BrowserNewContextOptions
         {
-            BaseURL = WebUrl,
+            BaseURL = baseUrl ?? WebUrl,
             ViewportSize = new ViewportSize { Width = viewport.Width, Height = viewport.Height },
             HasTouch = viewport.Touch,
             IsMobile = viewport.Touch
@@ -123,7 +203,10 @@ public sealed class SiteFixture : IAsyncLifetime
             };
             """);
 
-        return new SitePage(context, await context.NewPageAsync());
+        var page = await context.NewPageAsync();
+        if (role != Role.SignedOut)
+            await page.GotoAsync(SignInPath(People[role]));
+        return new SitePage(context, page);
     }
 
     public async Task DisposeAsync()
@@ -140,6 +223,17 @@ public sealed class SiteFixture : IAsyncLifetime
             await _database.DisposeAsync();
         }
     }
+}
+
+public enum Role
+{
+    SignedOut,
+    NoAccess,
+    Viewer,
+    Administrator,
+    Owner,
+    AreaViewer,
+    Admin
 }
 
 public sealed record Viewport(string Name, int Width, int Height, bool Touch)

@@ -1,13 +1,17 @@
-﻿using Microsoft.AspNetCore.ResponseCompression;
+using Microsoft.AspNetCore.HttpOverrides;
+using Microsoft.AspNetCore.ResponseCompression;
 using RiverSentry.UI.Shared.Services;
 using RiverSentry.Web.Components;
 using RiverSentry.Web.Services;
+using RiverSentry.Web.Services.Auth;
 
 var builder = WebApplication.CreateBuilder(args);
 
-// The made-up identity is for tests only. The website has no sign-in yet, and must not start with it.
-if (builder.Configuration.GetValue<bool>("Authentication:Test:Enabled") && !builder.Environment.IsEnvironment("Testing"))
-    throw new InvalidOperationException("Authentication:Test:Enabled is only allowed in the Testing environment.");
+// A built (not published) site serves the shared library's files only when asked to; tests run as Testing.
+if (builder.Environment.IsEnvironment("Testing")) builder.WebHost.UseStaticWebAssets();
+
+// Entra sign-in (or the Testing-only identity), tokens and the sign-in routes.
+builder.AddRiverSentrySignIn();
 
 // Razor Components with tuned SignalR circuit settings for mobile stability
 builder.Services.AddRazorComponents()
@@ -27,15 +31,23 @@ builder.Services.AddSignalR(options =>
     options.MaximumParallelInvocationsPerClient = 2;
 });
 
-// API client — calls the River Sentry API
-var apiBaseUrl = builder.Configuration["Api:BaseUrl"] ?? "http://localhost:5217";
-builder.Services.AddHttpClient<IRiverSentryApiClient, RiverSentryApiClient>(client =>
+// API clients — the website reaches data only through the River Sentry API
+var apiBaseUrl = new Uri(builder.Configuration["Api:BaseUrl"] ?? "http://localhost:5217");
+builder.Services.AddHttpClient<IRiverSentryApiClient, RiverSentryApiClient>(client => client.BaseAddress = apiBaseUrl);
+builder.Services.AddHttpClient(PlatformApi.ClientName, client =>
 {
-    client.BaseAddress = new Uri(apiBaseUrl);
+    client.BaseAddress = apiBaseUrl;
+    client.Timeout = TimeSpan.FromSeconds(30);
 });
 
-// Per-session UI cache so device detail can render immediately from the list view.
-builder.Services.AddScoped<DeviceCacheState>();
+builder.Services.AddMemoryCache();
+builder.Services.AddSingleton<PublicData>();
+builder.Services.AddScoped<PlatformApi>();
+builder.Services.AddScoped<Session>();
+builder.Services.AddScoped<TowerData>();
+builder.Services.AddScoped<ShellState>();
+builder.Services.AddScoped<ClientClock>();
+builder.Services.AddScoped<PageInfo>();
 
 // Audio service (web uses JS interop)
 builder.Services.AddScoped<IAlarmAudioService, WebAlarmAudioService>();
@@ -52,20 +64,36 @@ builder.Services.AddResponseCompression(options =>
 
 var app = builder.Build();
 
+// App Service ends TLS in front of the site; without this the sign-in return address would be http.
+if (app.Configuration["WEBSITE_SITE_NAME"] is not null)
+{
+    var forwarded = new ForwardedHeadersOptions
+    {
+        ForwardedHeaders = ForwardedHeaders.XForwardedFor | ForwardedHeaders.XForwardedProto,
+        ForwardLimit = 1
+    };
+    forwarded.KnownIPNetworks.Clear();
+    forwarded.KnownProxies.Clear();
+    app.UseForwardedHeaders(forwarded);
+}
+
 if (!app.Environment.IsDevelopment())
 {
     app.UseExceptionHandler("/Error", createScopeForErrors: true);
     app.UseHsts();
 }
 
+app.UseStatusCodePagesWithReExecute("/not-found", createScopeForStatusCodePages: true);
 app.UseHttpsRedirection();
 app.UseResponseCompression();
+app.UseAuthentication();
+app.UseAuthorization();
 app.UseAntiforgery();
 
 app.MapStaticAssets();
 app.MapHealthChecks("/health");
+app.MapRiverSentrySignIn();
 app.MapRazorComponents<App>()
-    .AddInteractiveServerRenderMode()
-    .AddAdditionalAssemblies(typeof(RiverSentry.UI.Shared._Imports).Assembly);
+    .AddInteractiveServerRenderMode();
 
 app.Run();

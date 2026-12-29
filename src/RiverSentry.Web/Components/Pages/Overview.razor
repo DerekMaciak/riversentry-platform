@@ -1,0 +1,233 @@
+@page "/"
+@inherits RsPage
+@inject TowerData Data
+@inject IRiverSentryApiClient Open
+
+<PageTitle>River Sentry - Flood Monitoring Network</PageTitle>
+
+<PageFrame Phase="Phase" Stale="Stale" LoadedAt="LoadedAt" OnRetry="ReloadAsync" LoadingTitle="Loading tower status…"
+           FailedText="Could not load the network summary. This does not mean there are no alarms.">
+    <AlarmBanners Towers="_towers.All" Active="_active" />
+
+    <div>
+        <h1>Overview</h1>
+        <p class="muted summary">@Summary</p>
+    </div>
+
+    @if (_me is not null && _towers.Mine.Count == 0)
+    {
+        <div class="card">
+            <h2>No towers in your account yet</h2>
+            <p class="muted">Ask a River Sentry administrator to give you access. The towers below are the public network.</p>
+        </div>
+    }
+
+    <nav class="counts" aria-label="@($"{ScopeName} by state ({Towers.Count})")">
+        @foreach (var count in Counts)
+        {
+            <a class="count @count.Css @(count.Number > 0 ? "some" : "")" href="@Shell.Href($"towers?state={count.Css}")">
+                <b>@count.Number</b>
+                <span><Icon Name="@count.IconName" />@count.Word</span>
+            </a>
+        }
+    </nav>
+    <p class="small muted">@ScopeName. River Guards counted separately: @Guards.</p>
+
+    <div class="overview-grid">
+        <section class="card mapcard" aria-label="Map">
+            <div class="cardhead"><h2>Map</h2><a class="btn" href="@Shell.Href("map")">Full map</a></div>
+            <DeviceMap Towers="MapTowers" />
+        </section>
+
+        <section class="card">
+            <div class="cardhead"><h2>Needs attention</h2><a class="btn" href="@Shell.Href("towers")">All towers</a></div>
+            @if (Attention.Count == 0)
+            {
+                <p class="muted">No tower here is in alarm, offline or without a recent report.</p>
+            }
+            else
+            {
+                <ul class="rows">
+                    @foreach (var tower in Attention.Take(8))
+                    {
+                        <li @key="tower.Id"><TowerRow Tower="tower" ShowFamily="true" /></li>
+                    }
+                </ul>
+                @if (Attention.Count > 8)
+                {
+                    <p class="small muted">And @(Attention.Count - 8) more in the tower list.</p>
+                }
+            }
+        </section>
+    </div>
+
+    <section class="card">
+        <div class="cardhead"><h2>Recent alarms</h2><a class="btn" href="@Shell.Href("alerts")">All alarms</a></div>
+        @if (_recent.Count == 0)
+        {
+            <p class="muted">No alarm events have been received by this site. That does not mean no tower has alarmed.</p>
+        }
+        else
+        {
+            <ul class="rows">
+                @foreach (var alert in _recent.Take(5))
+                {
+                    <li class="row">
+                        <span class="grow">
+                            <b>@Clock.When(alert.TriggeredAt) · @alert.DeviceName</b>
+                            <span class="small muted">@(alert.AlarmType == AlarmType.HighWaterAlarm ? "High water alarm" : "Flood warning")</span>
+                        </span>
+                        <span class="badge @(alert.IsActive ? "alarm" : "plain")">@(alert.IsActive ? "Active" : "Ended")</span>
+                    </li>
+                }
+            </ul>
+        }
+    </section>
+
+    <div class="dashboard-grid">
+        <section class="card">
+            <div class="cardhead"><h2>Recently installed</h2><span class="badge plain">Last 90 days</span></div>
+            @if (Installed.Count == 0)
+            {
+                <p class="muted">No new installations in the last 90 days.</p>
+            }
+            else
+            {
+                <ul class="rows">
+                    @foreach (var tower in Installed.Take(5))
+                    {
+                        <li>
+                            <button type="button" class="row install-item" @onclick="() => ShowOnMapAsync(tower.FamilyName, tower.Id)">
+                                <span class="grow">
+                                    <b>@(tower.Location ?? tower.Name)</b>
+                                    <span class="small muted">@tower.FamilyName</span>
+                                </span>
+                                <span class="small muted">@Clock.Date(tower.InstalledAt!.Value)</span>
+                                <Icon Name="next" />
+                            </button>
+                        </li>
+                    }
+                </ul>
+            }
+        </section>
+
+        <section class="card">
+            <div class="cardhead"><h2>Coverage by location</h2><a class="btn" href="@Shell.Href("locations")">All @_families.Count</a></div>
+            <ul class="rows">
+                @foreach (var family in _families.Take(8))
+                {
+                    <li>
+                        <button type="button" class="row family-item" @onclick="() => ShowOnMapAsync(family.Name, null)">
+                            <Icon Name="pin" />
+                            <span class="grow"><b class="family-name">@family.Name</b></span>
+                            <span class="small muted">@family.DeviceCount @(family.DeviceCount == 1 ? "tower" : "towers")</span>
+                            <Icon Name="next" />
+                        </button>
+                    </li>
+                }
+            </ul>
+        </section>
+    </div>
+
+    @if (Shell.IsShell)
+    {
+        <div class="quick-actions">
+            <button type="button" class="btn quick-action-btn" @onclick='() => SwitchTabAsync("map")'><Icon Name="map" /><span>View Map</span></button>
+            <button type="button" class="btn quick-action-btn" @onclick='() => SwitchTabAsync("alarms")'><Icon Name="bell" /><span>Alarms</span></button>
+            <button type="button" class="btn quick-action-btn" @onclick='() => SwitchTabAsync("devices")'><Icon Name="tower" /><span>All Devices</span></button>
+        </div>
+    }
+</PageFrame>
+
+@code {
+    private TowerSet _towers = new([], []);
+    private IReadOnlyList<AlertEventDto> _active = [];
+    private IReadOnlyList<AlertEventDto> _recent = [];
+    private IReadOnlyList<DeviceFamilyDto> _families = [];
+    private MeDto? _me;
+
+    protected override string Title => "Overview";
+    protected override TimeSpan? RefreshEvery => TimeSpan.FromSeconds(30);
+
+    protected override async Task LoadAsync()
+    {
+        _me = await Session.MeAsync();
+        var towers = await Data.LoadAsync();
+        var active = await Open.GetActiveAlertsAsync();
+        var recent = await Open.GetRecentAlertsAsync(20);
+        var families = await Open.GetDeviceFamiliesAsync();
+        (_towers, _active, _recent) = (towers, active, recent);
+        _families = families.OrderByDescending(f => f.DeviceCount).ThenBy(f => f.Name).ToList();
+    }
+
+    private IReadOnlyList<TowerView> Scoped => _towers.Mine.Count > 0 ? _towers.Mine : _towers.All;
+    private string ScopeName => _towers.Mine.Count > 0 ? "Your towers" : "Public towers";
+
+    private List<TowerView> Towers => Scoped.Where(t => t.TypeCode != TowerView.RiverGuard).ToList();
+    private int Guards => Scoped.Count(t => t.TypeCode == TowerView.RiverGuard);
+
+    private IReadOnlyList<MapTower> MapTowers => Scoped.Select(t => t.ToMap()).ToList();
+
+    private List<TowerView> Attention =>
+        Scoped.Where(t => t.State != DeviceState.Armed).OrderBy(t => t.Urgency).ThenBy(t => t.Name, TowerView.ByName).ToList();
+
+    private List<TowerView> Installed => _towers.All
+        .Where(t => t.InstalledAt >= DateTime.UtcNow.AddDays(-90))
+        .OrderByDescending(t => t.InstalledAt).ToList();
+
+    private sealed record Count(string Css, string Word, string IconName, int Number);
+
+    private IEnumerable<Count> Counts
+    {
+        get
+        {
+            var towers = Towers;
+            yield return new("alarm", "Alarm", "alarm", towers.Count(t => t.Urgency == 0));
+            yield return new("drill", "Drill", "drill", towers.Count(t => t.State == DeviceState.AlarmDrill));
+            yield return new("armed", "Armed", "ok", towers.Count(t => t.State == DeviceState.Armed));
+            yield return new("offline", "Offline", "offline", towers.Count(t => t.State == DeviceState.Offline));
+            yield return new("unknown", "Unknown", "unknown", towers.Count(t => t.State == DeviceState.Unknown));
+        }
+    }
+
+    // Never "all clear": at most that no alarm was reported, and by how many towers.
+    private string Summary
+    {
+        get
+        {
+            if (Scoped.Count == 0) return "There are no towers to report on.";
+
+            var alarms = Scoped.Count(t => t.Urgency == 0);
+            var drills = Scoped.Count(t => t.State == DeviceState.AlarmDrill);
+            var total = Scoped.Count;
+            var heard = Scoped.Count(t => TowerStatus.IsFresh(t.LastReportAt));
+            var towers = total == 1 ? "tower" : "towers";
+
+            var first = alarms > 0 ? $"{alarms} of {total} {towers} in alarm{(drills > 0 ? $", {drills} in a drill" : "")}."
+                : drills > 0 ? $"{drills} of {total} {towers} in a drill. No real alarm reported."
+                : _active.Count > 0 ? "An alarm is reported above."
+                : "No alarm reported.";
+            var second = heard == total ? $" All {total} {towers} reported in the last 30 minutes."
+                : heard == 0 ? $" No tower has reported in the last 30 minutes ({total} {towers}), so their state is not known."
+                : $" {heard} of {total} {towers} reported in the last 30 minutes. The state of the others is not known.";
+            return first + second;
+        }
+    }
+
+    private async Task SwitchTabAsync(string tab) => await JS.InvokeVoidAsync("switchNativeTab", tab);
+
+    private async Task ShowOnMapAsync(string? family, Guid? deviceId)
+    {
+        if (string.IsNullOrEmpty(family)) return;
+
+        if (Shell.IsShell)
+        {
+            object values = deviceId is { } id ? new { family, deviceId = id.ToString() } : new { family };
+            await JS.InvokeVoidAsync("switchNativeTab", "map", values);
+        }
+        else
+        {
+            Shell.Go($"map?family={Uri.EscapeDataString(family)}" + (deviceId is null ? "" : $"&deviceId={deviceId}"));
+        }
+    }
+}

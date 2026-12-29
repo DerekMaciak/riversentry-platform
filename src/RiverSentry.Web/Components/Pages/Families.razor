@@ -1,0 +1,62 @@
+@page "/families"
+@inherits RsPage
+
+<PageTitle>Families - River Sentry</PageTitle>
+
+<PageFrame Phase="Phase" Stale="Stale" LoadedAt="LoadedAt" OnRetry="ReloadAsync">
+    <div class="pagehead"><h1>Families</h1><span class="badge plain">@_families.Count</span></div>
+    <label class="field"><span>Search</span><input type="search" @oninput="e => _search = e.Value?.ToString()" /></label>
+    <section class="card">
+        @if (_families.Count == 0)
+        {
+            <p class="muted">You have not been given access to a family. A River Sentry administrator can do that.</p>
+        }
+        <ul class="rows">
+            @foreach (var family in _families.Where(f => string.IsNullOrWhiteSpace(_search) || f.Name.Contains(_search.Trim(), StringComparison.OrdinalIgnoreCase)))
+            {
+                <li @key="family.Id">
+                    <a class="row" href="@Shell.Href($"families/{family.Id}")">
+                        <Icon Name="family" />
+                        <span class="grow">
+                            <b>@family.Name</b>
+                            <span class="small muted">@family.TowerCount @(family.TowerCount == 1 ? "tower" : "towers") · @(_platform ? "" : $"{family.Role}")@(family.IsActive ? "" : " · not active")</span>
+                        </span>
+                        <Icon Name="next" />
+                    </a>
+                </li>
+            }
+        </ul>
+    </section>
+    @if (_platform)
+    {
+        <form class="card stack" @onsubmit="AddAsync">
+            <h2>New family</h2>
+            <label class="field"><span>Name</span><input @bind="_name" maxlength="200" required /></label>
+            <p class="small muted">It is not listed publicly until it has a public tower.</p>
+            <ActionNote Error="@ActionError" Done="@ActionDone" />
+            <div class="actions"><button type="submit" class="btn primary" disabled="@Saving">@(Saving ? "Saving…" : "Add family")</button></div>
+        </form>
+    }
+</PageFrame>
+
+@code {
+    private IReadOnlyList<FamilyDetailDto> _families = [];
+    private bool _platform;
+    private string? _search;
+    private string _name = "";
+
+    protected override string Title => "Families";
+    protected override bool RequiresSignIn => true;
+
+    protected override async Task LoadAsync()
+    {
+        _platform = (await Session.MeAsync())?.IsPlatformAdmin == true;
+        _families = await Api.GetAsync<List<FamilyDetailDto>>("api/v1/families");
+    }
+
+    private async Task AddAsync()
+    {
+        if (await ActAsync(() => Api.SendAsync(HttpMethod.Post, "api/v1/families", new FamilyRequest { Name = _name }), "Family added."))
+            _name = "";
+    }
+}

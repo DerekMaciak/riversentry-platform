@@ -1,0 +1,128 @@
+@page "/areas/{Id:guid}"
+@inherits RsPage
+
+<PageTitle>@(_area?.Name ?? "Area") - River Sentry</PageTitle>
+
+<PageFrame Phase="Phase" Stale="Stale" LoadedAt="LoadedAt" OnRetry="ReloadAsync" NotFoundTitle="Area not found"
+           BackPath="areas" BackText="Back to areas">
+    @{ var area = _area!; }
+    <h1>@area.Name</h1>
+    @if (area.Description is not null)
+    {
+        <p class="muted">@area.Description</p>
+    }
+    @if (!area.IsActive)
+    {
+        <p><span class="badge plain">Not active: gives nobody access</span></p>
+    }
+
+    <section class="card stack">
+        <h2>Families in this area</h2>
+        @if (area.Families.Count == 0)
+        {
+            <p class="muted">None yet.</p>
+        }
+        <ul class="rows">
+            @foreach (var family in area.Families)
+            {
+                <li class="row" @key="family.Id">
+                    <span class="grow"><b><a href="@Shell.Href($"families/{family.Id}")">@family.Name</a></b></span>
+                    @if (_platform)
+                    {
+                        <button type="button" class="btn danger" @onclick="() => _removing = family">Remove</button>
+                    }
+                </li>
+            }
+        </ul>
+        @if (_platform)
+        {
+            <form class="stack" @onsubmit="AddFamilyAsync">
+                <label class="field">
+                    <span>Add a family</span>
+                    <select @bind="_add" required>
+                        <option value="">Choose…</option>
+                        @foreach (var family in _families.Where(f => area.Families.All(x => x.Id != f.Id)))
+                        {
+                            <option value="@family.Id">@family.Name</option>
+                        }
+                    </select>
+                </label>
+                @if (_add.Length > 0)
+                {
+                    <p class="small">@_people @(_people == 1 ? "person" : "people") with access to this area will be able to see this family.</p>
+                }
+                <div class="actions"><button type="submit" class="btn primary" disabled="@(Saving || _add.Length == 0)">Add to area</button></div>
+            </form>
+        }
+        <ActionNote Error="@ActionError" Done="@ActionDone" />
+    </section>
+
+    @if (area.Role >= AccessRole.Administrator || _platform)
+    {
+        <AccessSection AreaId="Id" ScopeName="@area.Name" MyRole="area.Role" />
+    }
+
+    @if (_platform)
+    {
+        <form class="card stack" @onsubmit="SaveAsync">
+            <h2>Change area</h2>
+            <label class="field"><span>Name</span><input @bind="_name" maxlength="200" required /></label>
+            <label class="field"><span>Description</span><input @bind="_description" maxlength="1000" /></label>
+            <label class="check"><input type="checkbox" @bind="_active" /><span>Active</span></label>
+            <div class="actions"><button type="submit" class="btn primary" disabled="@Saving">@(Saving ? "Saving…" : "Save")</button></div>
+        </form>
+    }
+
+    <ConfirmDialog Open="_removing is not null" Title="Remove from area?" ConfirmLabel="Remove"
+                   OnCancel="() => _removing = null" OnConfirm="RemoveAsync">
+        <p>@_removing?.Name will no longer be part of @area.Name. People who see it only through this area lose it. The family and its towers stay.</p>
+    </ConfirmDialog>
+</PageFrame>
+
+@code {
+    [Parameter] public Guid Id { get; set; }
+
+    private AreaDto? _area;
+    private bool _platform;
+    private IReadOnlyList<FamilyDetailDto> _families = [];
+    private int _people;
+    private string _add = "";
+    private AreaFamilyDto? _removing;
+    private string _name = "";
+    private string _description = "";
+    private bool _active;
+
+    protected override string Title => _area?.Name ?? "Area";
+    protected override bool RequiresSignIn => true;
+    protected override string Key => Id.ToString();
+
+    protected override async Task LoadAsync()
+    {
+        _platform = (await Session.MeAsync())?.IsPlatformAdmin == true;
+        // From the caller's own list, so that a stray address is not recorded as a refusal.
+        var area = (await Api.GetAsync<List<AreaDto>>("api/v1/areas")).FirstOrDefault(a => a.Id == Id) ?? throw Missing();
+        if (_platform)
+        {
+            _families = await Api.GetAsync<List<FamilyDetailDto>>("api/v1/families");
+            _people = (await Api.GetAsync<List<GrantDto>>($"api/v1/grants?areaId={Id}")).Select(g => g.UserId).Distinct().Count();
+        }
+        _area = area;
+        (_name, _description, _active) = (area.Name, area.Description ?? "", area.IsActive);
+    }
+
+    private async Task AddFamilyAsync()
+    {
+        if (await ActAsync(() => Api.SendAsync(HttpMethod.Put, $"api/v1/areas/{Id}/families/{_add}"), "Family added."))
+            _add = "";
+    }
+
+    private async Task RemoveAsync()
+    {
+        var family = _removing!;
+        _removing = null;
+        await ActAsync(() => Api.SendAsync(HttpMethod.Delete, $"api/v1/areas/{Id}/families/{family.Id}"), "Family removed.");
+    }
+
+    private Task SaveAsync() => ActAsync(() => Api.SendAsync(HttpMethod.Patch, $"api/v1/areas/{Id}",
+        new AreaRequest { Name = _name, Description = _description, IsActive = _active }), "Saved.");
+}

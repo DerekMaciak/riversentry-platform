@@ -1,0 +1,67 @@
+@inject ShellState Shell
+
+@if (Stale && LoadedAt is { } at)
+{
+    <div class="alert warn netbanner" role="alert">
+        <Icon Name="offline" />
+        <div class="body">
+            <strong class="head">Not updating.</strong>
+            What is shown was read at @Clock.Time(at). Newer alarms are not shown. Towers still warn on their own.
+            <br /><button type="button" class="btn" @onclick="OnRetry">Try again</button>
+        </div>
+    </div>
+}
+
+@switch (Phase)
+{
+    case LoadPhase.Loading:
+        <div class="card statebox" role="status">
+            <h1>@LoadingTitle</h1>
+            <p class="muted">Nothing is known yet.</p>
+        </div>
+        break;
+    case LoadPhase.Failed:
+        <div class="card statebox" role="alert">
+            <Icon Name="fault" />
+            <h1>Could not load this page</h1>
+            <p class="muted">@FailedText</p>
+            <button type="button" class="btn primary" @onclick="OnRetry">Try again</button>
+        </div>
+        break;
+    case LoadPhase.SignIn:
+        <SignInPrompt />
+        break;
+    case LoadPhase.Refused:
+        <div class="card statebox" role="alert">
+            <h1>You do not have access to this.</h1>
+            <a class="btn" href="@Shell.Href("")">Go to the overview</a>
+        </div>
+        break;
+    case LoadPhase.NotFound:
+        <div class="card statebox">
+            <h1>@NotFoundTitle</h1>
+            <p class="muted">It may not exist, or your account may not have access to it.</p>
+            <a class="btn btn-retry" href="@Shell.Href(BackPath)">@BackText</a>
+            @Extra
+        </div>
+        break;
+    default:
+        @ChildContent
+        break;
+}
+
+@code {
+    [Inject] private ClientClock Clock { get; set; } = default!;
+    [Parameter, EditorRequired] public LoadPhase Phase { get; set; }
+    [Parameter] public bool Stale { get; set; }
+    [Parameter] public DateTime? LoadedAt { get; set; }
+    [Parameter] public EventCallback OnRetry { get; set; }
+    [Parameter] public RenderFragment? ChildContent { get; set; }
+    [Parameter] public RenderFragment? Extra { get; set; }
+    [Parameter] public string LoadingTitle { get; set; } = "Loading…";
+    [Parameter] public string FailedText { get; set; } =
+        "This does not mean there are no alarms. Towers still warn on their own.";
+    [Parameter] public string NotFoundTitle { get; set; } = "Not found";
+    [Parameter] public string BackPath { get; set; } = "";
+    [Parameter] public string BackText { get; set; } = "Go to the overview";
+}

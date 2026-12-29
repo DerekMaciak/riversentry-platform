@@ -1,135 +1,83 @@
-﻿@inject IJSRuntime JS
-@inject IRiverSentryApiClient ApiClient
+@inject IJSRuntime JS
 @implements IAsyncDisposable
 
 <div class="device-map-container">
-    @if (_loading)
+    @if (Towers.Count == 0)
     {
-        <div class="map-loading">
-            <div class="loading-spinner"></div>
-            <p>Loading device locations...</p>
-        </div>
-    }
-    else if (_error != null)
-    {
-        <div class="map-loading">
-            <p style="color: red;">Error: @_error</p>
-        </div>
-    }
-    else if (_markers.Count == 0)
-    {
-        <div class="map-loading">
-            <p>📡 No devices found (@_markers.Count markers)</p>
-        </div>
+        <p class="map-empty muted">No towers to show on the map.</p>
     }
     else
     {
-        <div id="@_mapId" class="map-canvas"></div>
+        <div id="@_mapId" class="map-canvas" role="region" aria-label="Map of towers"></div>
+    }
+</div>
+<div class="legend">
+    @foreach (var state in Legend)
+    {
+        <StateBadge State="state" />
     }
 </div>
 
 @code {
-    private List<MapMarkerDto> _markers = [];
-    private bool _loading = true;
-    private string? _error;
-    private string _mapId = $"device-map-{Guid.NewGuid():N}";
-    private IJSObjectReference? _mapModule;
-    private bool _mapInitialized;
+    [Parameter, EditorRequired] public IReadOnlyList<MapTower> Towers { get; set; } = [];
 
-    [Parameter] public EventCallback<MapMarkerDto> OnMarkerSelected { get; set; }
-    [Parameter] public double? InitialLatitude { get; set; }
-    [Parameter] public double? InitialLongitude { get; set; }
-    [Parameter] public int InitialZoom { get; set; } = 12;
+    private static readonly DeviceState[] Legend =
+        [DeviceState.AlarmWater, DeviceState.AlarmDrill, DeviceState.Armed, DeviceState.Offline, DeviceState.Unknown];
 
-    protected override async Task OnInitializedAsync()
-    {
-        try
-        {
-            _markers = (await ApiClient.GetMapMarkersAsync()).ToList();
-        }
-        catch (Exception ex)
-        {
-            _error = ex.Message;
-            _markers = [];
-        }
-        finally
-        {
-            _loading = false;
-        }
-    }
+    private readonly string _mapId = $"device-map-{Guid.NewGuid():N}";
+    private IJSObjectReference? _module;
+    private string? _drawn;
 
     protected override async Task OnAfterRenderAsync(bool firstRender)
     {
-        if (!_loading && !_mapInitialized && _markers.Any())
+        if (Towers.Count == 0)
         {
-            _mapInitialized = true;
-            StateHasChanged();
-            await InitializeMapAsync();
+            _drawn = null;
+            return;
         }
-    }
 
-    private async Task InitializeMapAsync()
-    {
+        var markers = Towers.Select(t => new
+        {
+            id = t.Id,
+            name = t.Name,
+            lat = t.Latitude,
+            lng = t.Longitude,
+            css = TowerStatus.CssClass(t.State),
+            stateWord = TowerStatus.Word(t.State),
+            age = TowerStatus.Age(t.LastReportAt),
+            familyName = t.FamilyName ?? ""
+        }).ToArray();
+
+        // Redrawing closes an open popup, so only when something that is shown has changed.
+        var drawn = System.Text.Json.JsonSerializer.Serialize(markers);
+        if (drawn == _drawn) return;
+
+        var fit = _drawn is null;
+        _drawn = drawn;
         try
         {
-            _mapModule = await JS.InvokeAsync<IJSObjectReference>("import", "/_content/RiverSentry.UI.Shared/js/deviceMap.js");
-
-            // Calculate center from markers or use provided coordinates
-            var centerLat = InitialLatitude ?? _markers.Average(m => m.Latitude);
-            var centerLng = InitialLongitude ?? _markers.Average(m => m.Longitude);
-
-            await _mapModule.InvokeVoidAsync("initializeMap", _mapId, centerLat, centerLng, InitialZoom, ToJs(_markers));
+            _module ??= await JS.InvokeAsync<IJSObjectReference>("import", "/_content/RiverSentry.UI.Shared/js/deviceMap.js");
+            await _module.InvokeVoidAsync("showMarkers", _mapId, markers, fit);
         }
-        catch
+        catch (JSException)
         {
-            // Map initialization failed silently
+            // The map is one view of the list beside it; the list still shows every tower.
+        }
+        catch (JSDisconnectedException)
+        {
         }
     }
-
-    public async Task RefreshMarkersAsync()
-    {
-        try
-        {
-            _markers = (await ApiClient.GetMapMarkersAsync()).ToList();
-            if (_mapModule != null && _markers.Any())
-            {
-                await _mapModule.InvokeVoidAsync("updateMarkers", _mapId, ToJs(_markers));
-            }
-            StateHasChanged();
-        }
-        catch
-        {
-            // Refresh failed silently
-        }
-    }
-
-    private static object[] ToJs(IEnumerable<MapMarkerDto> markers) => markers.Select(m =>
-    {
-        var shown = TowerStatus.Shown(m.State, m.LastStatusAt);
-        return (object)new
-        {
-            id = m.DeviceId,
-            name = m.Name,
-            lat = m.Latitude,
-            lng = m.Longitude,
-            state = shown.ToString(),
-            stateWord = TowerStatus.Word(shown),
-            age = TowerStatus.Age(m.LastStatusAt),
-            isAlarming = TowerStatus.IsAlarm(shown),
-            familyName = m.FamilyName ?? "Unknown"
-        };
-    }).ToArray();
 
     public async ValueTask DisposeAsync()
     {
-        if (_mapModule != null)
+        if (_module is null) return;
+        try
         {
-            try
-            {
-                await _mapModule.InvokeVoidAsync("destroyMap", _mapId);
-                await _mapModule.DisposeAsync();
-            }
-            catch { }
+            await _module.InvokeVoidAsync("destroyMap", _mapId);
+            await _module.DisposeAsync();
+        }
+        catch (JSDisconnectedException)
+        {
         }
     }
 }

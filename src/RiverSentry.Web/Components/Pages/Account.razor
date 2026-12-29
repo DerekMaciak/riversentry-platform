@@ -1,0 +1,119 @@
+@page "/account"
+@inherits RsPage
+@inject SignInMode Mode
+
+<PageTitle>Account - River Sentry</PageTitle>
+
+<h1>Account</h1>
+
+@switch (Notice)
+{
+    case "signed-out":
+        <p class="card" role="status">You are signed out.</p>
+        break;
+    case "failed":
+        <div class="alert warn" role="alert"><Icon Name="fault" /><div class="body">Sign-in did not finish. Nothing was changed. You can try again.</div></div>
+        break;
+    case "unavailable":
+        <div class="alert warn" role="alert"><Icon Name="fault" /><div class="body">Sign-in is not set up on this site yet.</div></div>
+        break;
+}
+
+<PageFrame Phase="Phase" Stale="Stale" LoadedAt="LoadedAt" OnRetry="ReloadAsync" FailedText="Could not load your account.">
+    @if (_me is null)
+    {
+        @if (Shell.IsShell || !Mode.Available)
+        {
+            <SignInPrompt />
+        }
+        else
+        {
+            <section class="card stack">
+                <h2>Sign in</h2>
+                <p class="muted">The public map, towers, alarms and maintenance history need no account.</p>
+                <div class="actions">
+                    <a class="btn primary" href="auth/sign-in" data-enhance-nav="false">Sign in</a>
+                    <a class="btn" href="auth/sign-up" data-enhance-nav="false">Create an account</a>
+                    <a class="btn" href="auth/reset" data-enhance-nav="false">Forgot password</a>
+                </div>
+                <p class="small muted">Signing in happens on a Microsoft page. To set a new password, choose “Forgot password” there.</p>
+            </section>
+        }
+    }
+    else
+    {
+        <section class="card stack">
+            <h2>@(_me.DisplayName ?? "Signed in")</h2>
+            <p>@(_me.Email ?? "No verified email on this account")</p>
+            <div class="actions">
+                <button type="submit" class="btn" form="rs-sign-out">Sign out</button>
+                @if (!Shell.IsShell && Mode.Configured)
+                {
+                    <a class="btn" href="auth/reset" data-enhance-nav="false">Forgot password</a>
+                }
+            </div>
+        </section>
+
+        <section class="card">
+            <h2>Your access</h2>
+            @if (_me.IsPlatformAdmin)
+            {
+                <p><b>River Sentry administrator.</b> You see and can change everything.</p>
+            }
+            else if (_me.Grants.Count == 0)
+            {
+                <p class="muted">You have not been given access to any towers yet. A River Sentry administrator can do that.</p>
+            }
+            <ul class="rows">
+                @foreach (var grant in _me.Grants)
+                {
+                    <li class="row">
+                        <span class="grow">
+                            <b>@grant.Role of @grant.ScopeName (@(grant.FamilyId is null ? "area" : "family"))</b>
+                            <span class="small">You may @Words.Allows(grant.Role).</span>
+                        </span>
+                    </li>
+                }
+            </ul>
+        </section>
+
+        <section class="card stack">
+            <h2>Delete account</h2>
+            <p class="muted">Removes your name, email and all your access from River Sentry. The history of changes you made stays. The sign-in account itself is not removed yet.</p>
+            <div class="actions"><button type="button" class="btn danger" @onclick="() => _deleting = true">Delete my account</button></div>
+        </section>
+
+        <ConfirmDialog Open="_deleting" Title="Delete your account?" ConfirmLabel="Delete account" TypeToConfirm="DELETE"
+                       Error="@ActionError" OnCancel="() => _deleting = false" OnConfirm="DeleteAsync">
+            <p>Your name, email and access are removed from River Sentry and you are signed out. This cannot be undone.</p>
+        </ConfirmDialog>
+    }
+</PageFrame>
+
+@code {
+    [SupplyParameterFromQuery] public string? Notice { get; set; }
+
+    private MeDto? _me;
+    private bool _deleting;
+
+    protected override string Title => "Account";
+
+    protected override async Task LoadAsync() => _me = await Session.MeAsync(refresh: true);
+
+    private async Task DeleteAsync()
+    {
+        ActionError = null;
+        try
+        {
+            await Api.SendAsync(HttpMethod.Delete, "api/v1/me");
+        }
+        catch (ApiProblem problem)
+        {
+            ActionError = problem.Message;
+            return;
+        }
+
+        _deleting = false;
+        await JS.InvokeVoidAsync("rsSignOut");
+    }
+}

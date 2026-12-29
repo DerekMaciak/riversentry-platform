@@ -1,195 +1,149 @@
-﻿@inherits LayoutComponentBase
+@inherits LayoutComponentBase
 @implements IDisposable
 @inject IJSRuntime JS
 @inject NavigationManager Nav
+@inject ShellState Shell
+@inject PageInfo Info
+@inject Session Session
 
-@if (_isMobileShell)
-{
-    <!-- Mobile Shell Mode: Simple header with logo, no nav or footer -->
-    <div class="mobile-shell-container" data-theme="dark">
-        <header class="mobile-shell-header">
-            <img src="images/logotransparent.png" alt="River Sentry" class="mobile-logo" />
+<div class="app @(Shell.IsShell ? "shell mobile-shell-container" : "") @(Shell.IsShell && Relative.StartsWith("device/") ? "in-modal" : "")">
+    <button type="button" class="skip btn" @onclick='() => JS.InvokeVoidAsync("rsFocusMain")'>Skip to content</button>
+
+    @if (Shell.IsShell)
+    {
+        <header class="top mobile-shell-header">
+            @if (_navigated)
+            {
+                <button type="button" class="iconbtn" aria-label="Back" @onclick='() => JS.InvokeVoidAsync("history.back")'><Icon Name="back" /></button>
+            }
+            <img src="images/shield.png" alt="River Sentry" class="mobile-logo" />
+            <span class="titles">
+                <b class="crumb">@Info.Title</b>
+                <small class="upd @(Info.Failing ? "failing" : "")">@Info.Updated</small>
+            </span>
+            <button type="button" class="iconbtn menu-btn" aria-label="Menu" aria-expanded="@(_menuOpen ? "true" : "false")" @onclick="() => _menuOpen = true">
+                <Icon Name="menu" />
+            </button>
         </header>
-        <main class="mobile-shell-content">
-            @Body
-        </main>
-    </div>
-}
-else
-{
-<div class="main-layout-container" data-theme="@(_isDarkMode ? "dark" : "light")">
-    <!-- App Header -->
-    <header class="app-header">
-        <div class="header-left">
-            <button class="mobile-nav-toggle d-md-none" @onclick="ToggleMobileNav" aria-label="Toggle navigation">
-                <i class="oi oi-menu"></i>
+    }
+    else
+    {
+        <header class="top app-header">
+            <a class="brand" href="/"><img src="images/logotransparent.png" alt="River Sentry" class="brand-logo" /></a>
+            <span class="titles">
+                <b class="crumb">@Info.Title</b>
+                <small class="upd @(Info.Failing ? "failing" : "")">@Info.Updated</small>
+            </span>
+            <button type="button" class="iconbtn" aria-label="Switch between dark and light" title="Dark or light" @onclick='() => JS.InvokeVoidAsync("rsToggleTheme")'>
+                <Icon Name="sun" />
             </button>
-            <div class="app-branding">
-                <img src="images/logotransparent.png" alt="River Sentry" class="brand-logo" />
-                <span class="brand-subtitle">Flood Monitoring Platform</span>
-            </div>
-        </div>
-        <div class="header-right">
-            <button class="theme-toggle-btn" @onclick="ToggleTheme" title="@(_isDarkMode ? "Switch to Light Mode" : "Switch to Dark Mode")">
-                <i class="oi @(_isDarkMode ? "oi-sun" : "oi-moon")"></i>
-            </button>
-        </div>
-    </header>
+            <a class="iconbtn account-link" href="account" aria-label="Account" title="Account"><Icon Name="user" /></a>
+        </header>
 
-    <!-- Main Content with Nav Rail -->
-    <div class="main-body">
-        <!-- Mobile Backdrop -->
-        @if (_isMobileNavOpen)
-        {
-            <div class="nav-rail-backdrop show" @onclick="ToggleMobileNav"></div>
-        }
-
-        <!-- Nav Rail -->
-        <nav class="nav-rail @(_isNavCollapsed ? "collapsed" : "") @(_isMobileNavOpen ? "open" : "")" role="navigation">
-            <ul class="nav-list">
-                <li>
-                    <NavLink href="" class="nav-rail-item" Match="NavLinkMatch.All" title="Home">
-                        <span class="icon"><i class="oi oi-home"></i></span>
-                        <span class="text">Home</span>
-                    </NavLink>
-                </li>
-                <li>
-                    <NavLink href="map" class="nav-rail-item" Match="NavLinkMatch.All" title="Map">
-                        <span class="icon"><i class="oi oi-map"></i></span>
-                        <span class="text">Map</span>
-                    </NavLink>
-                </li>
-                <li>
-                    <NavLink href="devices" class="nav-rail-item" Match="NavLinkMatch.All" title="Devices">
-                        <span class="icon"><i class="oi oi-pulse"></i></span>
-                        <span class="text">Devices</span>
-                    </NavLink>
-                </li>
-                <li>
-                    <NavLink href="alerts" class="nav-rail-item" Match="NavLinkMatch.All" title="Alerts">
-                        <span class="icon"><i class="oi oi-bell"></i></span>
-                        <span class="text">Alerts</span>
-                    </NavLink>
-                </li>
-                <li>
-                    <NavLink href="locations" class="nav-rail-item" Match="NavLinkMatch.All" title="Locations">
-                        <span class="icon"><i class="oi oi-map-marker"></i></span>
-                        <span class="text">Locations</span>
-                    </NavLink>
-                </li>
-            </ul>
-            <!-- Collapse Toggle (desktop only) -->
-            <div class="nav-rail-footer d-none d-md-block">
-                <button class="nav-rail-item w-100 border-0 bg-transparent" @onclick="ToggleNavCollapse"
-                        title="@(_isNavCollapsed ? "Expand navigation" : "Collapse navigation")">
-                    <span class="icon">
-                        <i class="oi @(_isNavCollapsed ? "oi-chevron-right" : "oi-chevron-left")"></i>
-                    </span>
-                </button>
-            </div>
+        <nav class="nav-rail rail" aria-label="Main">
+            @foreach (var item in Items.Where(i => !i.Manage))
+            {
+                @Link(item)
+            }
+            <span class="group">Manage</span>
+            @foreach (var item in Items.Where(i => i.Manage))
+            {
+                @Link(item)
+            }
         </nav>
+    }
 
-        <!-- Content Area -->
-        <div class="flex-grow-1 overflow-auto content-area" id="main-scroll-container">
-            <main class="main-content" id="main-content" role="main">
-                @Body
-            </main>
+    <main id="main" class="@(Shell.IsShell ? "mobile-shell-content" : "content")" tabindex="-1">
+        @Body
+        @if (!Shell.IsShell)
+        {
+            <footer class="app-footer small muted">&copy; @DateTime.UtcNow.Year River Sentry. River Sentry screens are not a sole warning system.</footer>
+        }
+    </main>
+
+    @if (!Shell.IsShell)
+    {
+        <nav class="tabs" aria-label="Main tabs">
+            @foreach (var item in Items.Where(i => !i.Manage && i.Path != "locations"))
+            {
+                @Link(item)
+            }
+            <a href="more" class="tab-more" aria-current="@(Relative.StartsWith("more") ? "page" : null)"><Icon Name="menu" /><span>More</span></a>
+        </nav>
+    }
+
+    @if (_menuOpen)
+    {
+        <div class="sheet" role="dialog" aria-modal="true" aria-label="Menu">
+            <div class="cardhead">
+                <h2>Menu</h2>
+                <button type="button" class="btn" @onclick="() => _menuOpen = false">Close</button>
+            </div>
+            <nav aria-label="Menu" @onclick="() => _menuOpen = false">
+                @foreach (var item in Items)
+                {
+                    @Link(item)
+                }
+            </nav>
         </div>
-    </div>
-
-    <!-- Footer -->
-    <footer class="app-footer">
-        <small>&copy; @DateTime.Now.Year River Sentry Platform</small>
-        <small>v1.0.0.6</small>
-    </footer>
+    }
 </div>
-}
 
-<div id="blazor-error-ui" data-nosnippet>
-    An unhandled error has occurred.
-    <a href="." class="reload">Reload</a>
-    <span class="dismiss">🗙</span>
+<div id="blazor-error-ui" data-nosnippet role="alert">
+    Something went wrong on this page. What is shown may be out of date.
+    <a href="@Shell.Href("")" class="reload">Reload</a>
+    <button type="button" class="dismiss" aria-label="Dismiss">✕</button>
 </div>
 
 @code {
-    private bool _isDarkMode = true;
-    private bool _isNavCollapsed = false;
-    private bool _isMobileNavOpen = false;
-    private bool _isMobileShell = false;
+    private IReadOnlyList<NavItem> Items = NavItems.For(null);
+    private bool _menuOpen;
+    private bool _navigated;
 
-    protected override void OnInitialized()
+    private string Relative => Nav.ToBaseRelativePath(Nav.Uri);
+
+    private RenderFragment Link(NavItem item) => __builder =>
     {
-        // Check if we're in mobile shell mode (check current URL and listen for changes)
-        CheckMobileShell();
+        <a href="@Shell.Href(item.Path)" aria-current="@(NavItems.IsCurrent(item, Relative) ? "page" : null)">
+            <Icon Name="@item.Icon" /><span>@item.Label</span>
+        </a>
+    };
+
+    protected override async Task OnInitializedAsync()
+    {
         Nav.LocationChanged += OnLocationChanged;
+        Info.Changed += OnInfoChanged;
+        await LoadNavAsync();
     }
 
-    private void OnLocationChanged(object? sender, Microsoft.AspNetCore.Components.Routing.LocationChangedEventArgs e)
+    private async Task LoadNavAsync()
     {
-        CheckMobileShell();
-        StateHasChanged();
-    }
-
-    private void CheckMobileShell()
-    {
-        var uri = new Uri(Nav.Uri);
-        // Once in mobile shell mode, stay in mobile shell mode for this session
-        if (uri.Query.Contains("shell=mobile"))
+        try
         {
-            _isMobileShell = true;
+            Items = NavItems.For(await Session.MeAsync());
+        }
+        catch (Exception ex) when (ex is ApiProblem or HttpRequestException)
+        {
+            // The public destinations stay; the page itself says what went wrong.
         }
     }
+
+    private async void OnLocationChanged(object? sender, Microsoft.AspNetCore.Components.Routing.LocationChangedEventArgs e)
+    {
+        _navigated = true;
+        _menuOpen = false;
+        await InvokeAsync(async () =>
+        {
+            await LoadNavAsync();
+            StateHasChanged();
+        });
+    }
+
+    private void OnInfoChanged() => _ = InvokeAsync(StateHasChanged);
 
     public void Dispose()
     {
         Nav.LocationChanged -= OnLocationChanged;
-    }
-
-    protected override async Task OnAfterRenderAsync(bool firstRender)
-    {
-        if (firstRender && !_isMobileShell)
-        {
-            // Read both values from localStorage before triggering any re-render
-            var savedTheme = await JS.InvokeAsync<string>("localStorage.getItem", "rs-theme");
-            var savedNav = await JS.InvokeAsync<string>("localStorage.getItem", "rs-nav");
-
-            var needsUpdate = false;
-
-            if (!string.IsNullOrEmpty(savedTheme))
-            {
-                var wasDark = _isDarkMode;
-                _isDarkMode = savedTheme == "dark";
-                needsUpdate = _isDarkMode != wasDark;
-            }
-
-            if (!string.IsNullOrEmpty(savedNav))
-            {
-                var wasCollapsed = _isNavCollapsed;
-                _isNavCollapsed = savedNav == "collapsed";
-                needsUpdate = needsUpdate || _isNavCollapsed != wasCollapsed;
-            }
-
-            if (needsUpdate)
-            {
-                StateHasChanged();
-            }
-        }
-    }
-
-    private async Task ToggleTheme()
-    {
-        _isDarkMode = !_isDarkMode;
-        await JS.InvokeVoidAsync("localStorage.setItem", "rs-theme", _isDarkMode ? "dark" : "light");
-    }
-
-    private async Task ToggleNavCollapse()
-    {
-        _isNavCollapsed = !_isNavCollapsed;
-        await JS.InvokeVoidAsync("localStorage.setItem", "rs-nav", _isNavCollapsed ? "collapsed" : "expanded");
-    }
-
-    private void ToggleMobileNav()
-    {
-        _isMobileNavOpen = !_isMobileNavOpen;
+        Info.Changed -= OnInfoChanged;
     }
 }

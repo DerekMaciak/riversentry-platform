@@ -1,0 +1,188 @@
+@page "/maintenance"
+@inherits RsPage
+@inject PublicData Public
+@inject TowerData Data
+
+<PageTitle>Maintenance - River Sentry</PageTitle>
+
+<PageFrame Phase="Phase" Stale="Stale" LoadedAt="LoadedAt" OnRetry="ReloadAsync"
+           FailedText="Could not load the maintenance history.">
+    <h1>Maintenance</h1>
+    @if (_signedIn && _towers.Count > 0)
+    {
+        <div class="chips" role="group" aria-label="Which history">
+            <button type="button" class="chip" aria-pressed="@(!_showPublic ? "true" : "false")" @onclick="() => _showPublic = false">My towers</button>
+            <button type="button" class="chip" aria-pressed="@(_showPublic ? "true" : "false")" @onclick="() => _showPublic = true">Public history</button>
+        </div>
+    }
+
+    @if (!Mine)
+    {
+        <section class="card">
+            <h2>Public history</h2>
+            @if (_public.Count == 0)
+            {
+                <p class="muted">No maintenance has been recorded.</p>
+            }
+            <ul class="rows">
+                @foreach (var record in _public.Where(r => Device is null || r.DeviceId == Device))
+                {
+                    <li class="row" @key="record.Id">
+                        <span class="grow">
+                            <b>@record.DeviceName</b>
+                            <span class="small muted">@Words.Service(record.ServiceType) · @Clock.Date(record.PerformedAt)</span>
+                        </span>
+                    </li>
+                }
+            </ul>
+        </section>
+    }
+    else
+    {
+        <label class="field">
+            <span>Tower</span>
+            <select @bind="_filter">
+                <option value="">All my towers</option>
+                @foreach (var tower in _towers)
+                {
+                    <option value="@tower.Id">@tower.Name</option>
+                }
+            </select>
+        </label>
+        <ActionNote Error="@ActionError" Done="@ActionDone" />
+        <section class="card">
+            @if (Records.Count == 0)
+            {
+                <p class="muted">No maintenance has been recorded.</p>
+            }
+            <ul class="rows">
+                @foreach (var record in Records)
+                {
+                    <li class="row" @key="record.Id">
+                        <span class="grow">
+                            <b>@record.DeviceName · @Words.Service(record.ServiceType)</b>
+                            <span class="small muted">@Clock.Date(record.PerformedAt)@(record.PerformedBy is null ? "" : $" · {record.PerformedBy}")</span>
+                            @if (record.Notes is not null)
+                            {
+                                <span class="small">@record.Notes</span>
+                            }
+                        </span>
+                        @if (CanWrite(record.DeviceId))
+                        {
+                            <button type="button" class="btn danger" @onclick="() => _deleting = record">Delete</button>
+                        }
+                    </li>
+                }
+            </ul>
+        </section>
+
+        @if (Writable.Count > 0)
+        {
+            <form class="card stack" @onsubmit="AddAsync">
+                <h2>Add record</h2>
+                <div class="form-grid">
+                    <label class="field">
+                        <span>Tower</span>
+                        <select @bind="_tower" required>
+                            <option value="">Choose…</option>
+                            @foreach (var tower in Writable)
+                            {
+                                <option value="@tower.Id">@tower.Name</option>
+                            }
+                        </select>
+                    </label>
+                    <label class="field">
+                        <span>Work done</span>
+                        <select @bind="_service">
+                            @foreach (var type in Enum.GetValues<ServiceType>())
+                            {
+                                <option value="@type">@Words.Service(type)</option>
+                            }
+                        </select>
+                    </label>
+                    <label class="field"><span>Date</span><input type="date" @bind="_date" required /></label>
+                    <label class="field"><span>Done by</span><input @bind="_by" maxlength="200" placeholder="You, if left empty" /></label>
+                    <label class="field"><span>Firmware before</span><input @bind="_before" maxlength="50" /></label>
+                    <label class="field"><span>Firmware after</span><input @bind="_after" maxlength="50" /></label>
+                    @if (_service == ServiceType.Relocation)
+                    {
+                        <label class="field"><span>New latitude</span><input type="number" step="any" min="-90" max="90" @bind="_latitude" /></label>
+                        <label class="field"><span>New longitude</span><input type="number" step="any" min="-180" max="180" @bind="_longitude" /></label>
+                    }
+                </div>
+                <label class="field"><span>Notes (not shown to the public)</span><textarea @bind="_notes" maxlength="2000"></textarea></label>
+                <div class="actions"><button type="submit" class="btn primary" disabled="@(Saving || _tower.Length == 0)">@(Saving ? "Saving…" : "Add record")</button></div>
+            </form>
+        }
+    }
+
+    <ConfirmDialog Open="_deleting is not null" Title="Delete this record?" ConfirmLabel="Delete"
+                   OnCancel="() => _deleting = null" OnConfirm="DeleteAsync">
+        <p>@(_deleting is null ? "" : $"{Words.Service(_deleting.ServiceType)} on {_deleting.DeviceName}, {Clock.Date(_deleting.PerformedAt)}.") It is removed from the history, including the public one. The audit log keeps that it was deleted.</p>
+    </ConfirmDialog>
+</PageFrame>
+
+@code {
+    [SupplyParameterFromQuery] public Guid? Device { get; set; }
+
+    private bool _signedIn;
+    private bool _showPublic;
+    private IReadOnlyList<TowerView> _towers = [];
+    private IReadOnlyList<PublicMaintenanceDto> _public = [];
+    private IReadOnlyList<MaintenanceRecordDto> _records = [];
+    private MaintenanceRecordDto? _deleting;
+    private string _filter = "";
+    private string _tower = "";
+    private ServiceType _service = ServiceType.Inspection;
+    private DateOnly _date = DateOnly.FromDateTime(DateTime.Today);
+    private string _by = "", _before = "", _after = "", _notes = "";
+    private double? _latitude, _longitude;
+
+    protected override string Title => "Maintenance";
+    protected override string Key => Device?.ToString() ?? "";
+
+    private bool Mine => _signedIn && _towers.Count > 0 && !_showPublic;
+    private List<TowerView> Writable => _towers.Where(t => t.Role >= AccessRole.Administrator).ToList();
+    private bool CanWrite(Guid device) => Writable.Any(t => t.Id == device);
+    private List<MaintenanceRecordDto> Records =>
+        _records.Where(r => _filter.Length == 0 || r.DeviceId.ToString() == _filter).ToList();
+
+    protected override async Task LoadAsync()
+    {
+        _signedIn = await Session.IsSignedInAsync();
+        _public = await Public.MaintenanceAsync();
+        if (!_signedIn) return;
+
+        _towers = (await Data.LoadAsync()).Mine.OrderBy(t => t.Name, TowerView.ByName).ToList();
+        _records = await Api.GetAsync<List<MaintenanceRecordDto>>("api/v1/maintenance?count=200");
+        if (Device is { } device && _towers.Any(t => t.Id == device))
+        {
+            _filter = device.ToString();
+            if (CanWrite(device)) _tower = device.ToString();
+        }
+    }
+
+    private async Task AddAsync()
+    {
+        var relocation = _service == ServiceType.Relocation;
+        var request = new CreateMaintenanceRequest
+        {
+            DeviceId = Guid.Parse(_tower), ServiceType = _service,
+            // The day as chosen; midday keeps it that day in every American time zone.
+            PerformedAt = _date.ToDateTime(new TimeOnly(18, 0), DateTimeKind.Utc),
+            PerformedBy = _by, Notes = string.IsNullOrWhiteSpace(_notes) ? null : _notes,
+            FirmwareVersionBefore = string.IsNullOrWhiteSpace(_before) ? null : _before,
+            FirmwareVersionAfter = string.IsNullOrWhiteSpace(_after) ? null : _after,
+            NewLatitude = relocation ? _latitude : null, NewLongitude = relocation ? _longitude : null
+        };
+        if (await ActAsync(() => Api.SendAsync(HttpMethod.Post, "api/v1/maintenance", request), "Record added."))
+            (_by, _before, _after, _notes, _latitude, _longitude) = ("", "", "", "", null, null);
+    }
+
+    private async Task DeleteAsync()
+    {
+        var record = _deleting!;
+        _deleting = null;
+        await ActAsync(() => Api.SendAsync(HttpMethod.Delete, $"api/v1/maintenance/{record.Id}"), "Record deleted.");
+    }
+}

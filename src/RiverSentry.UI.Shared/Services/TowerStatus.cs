@@ -19,19 +19,37 @@ public static class TowerStatus
     public static string Word(DeviceState state) => state switch
     {
         DeviceState.Armed => "Armed",
-        DeviceState.AlarmWater => "Water Alarm",
-        DeviceState.AlarmUpstream => "Upstream Alarm",
-        DeviceState.AlarmSilent => "Silent Alarm",
-        DeviceState.AlarmDrill => "Drill / Test",
+        DeviceState.AlarmWater or DeviceState.AlarmUpstream => "Flood alarm",
+        DeviceState.AlarmSilent => "Silent alarm",
+        DeviceState.AlarmDrill => "Drill",
         DeviceState.Offline => "Offline",
         _ => "Unknown"
+    };
+
+    /// <summary>Why the tower is alarming, as far as the state tells. Null when it is not.</summary>
+    public static string? Cause(DeviceState state) => state switch
+    {
+        DeviceState.AlarmWater => "Water detected at this tower",
+        DeviceState.AlarmUpstream => "Triggered by another tower (which one is not reported yet)",
+        DeviceState.AlarmSilent => "Silent alarm: no siren at the tower",
+        DeviceState.AlarmDrill => "Drill or test, not a real alarm",
+        _ => null
     };
 
     public static string CssClass(DeviceState state) => state switch
     {
         DeviceState.Armed => "armed",
         DeviceState.AlarmWater or DeviceState.AlarmUpstream => "alarm",
-        DeviceState.AlarmSilent => "silent",
+        DeviceState.AlarmSilent => "alarm silent",
+        DeviceState.AlarmDrill => "drill",
+        DeviceState.Offline => "offline",
+        _ => "unknown"
+    };
+
+    public static string IconName(DeviceState state) => state switch
+    {
+        DeviceState.Armed => "ok",
+        DeviceState.AlarmWater or DeviceState.AlarmUpstream or DeviceState.AlarmSilent => "alarm",
         DeviceState.AlarmDrill => "drill",
         DeviceState.Offline => "offline",
         _ => "unknown"

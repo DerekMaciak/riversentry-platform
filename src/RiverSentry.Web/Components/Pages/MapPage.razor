@@ -1,0 +1,52 @@
+@page "/map"
+@inherits RsPage
+@inject TowerData Data
+
+<PageTitle>Map - River Sentry</PageTitle>
+
+<PageFrame Phase="Phase" Stale="Stale" LoadedAt="LoadedAt" OnRetry="ReloadAsync" LoadingTitle="Loading tower status…">
+    <div class="pagehead">
+        <h1>Map</h1>
+        @if (Family is not null)
+        {
+            <button type="button" class="btn" @onclick='() => Shell.Go("map")'>Show all towers</button>
+        }
+    </div>
+    <section class="card">
+        @if (Family is not null)
+        {
+            <p><b>@Family</b></p>
+        }
+        <DeviceMap Towers="_mapped" @key="@(Family ?? "")" />
+    </section>
+    <section class="card">
+        <h2>Towers on this map</h2>
+        <ul class="rows">
+            @foreach (var tower in _shown.OrderBy(t => t.Urgency).ThenBy(t => t.Name, TowerView.ByName))
+            {
+                <li @key="tower.Id"><TowerRow Tower="tower" ShowFamily="true" /></li>
+            }
+        </ul>
+    </section>
+</PageFrame>
+
+@code {
+    [SupplyParameterFromQuery] public string? Family { get; set; }
+    [SupplyParameterFromQuery] public Guid? DeviceId { get; set; }
+
+    private IReadOnlyList<TowerView> _shown = [];
+    private IReadOnlyList<MapTower> _mapped = [];
+
+    protected override string Title => "Map";
+    protected override string Key => $"{Family}|{DeviceId}";
+    protected override TimeSpan? RefreshEvery => TimeSpan.FromSeconds(30);
+
+    protected override async Task LoadAsync()
+    {
+        var all = (await Data.LoadAsync()).All;
+        _shown = Family is null ? all : all.Where(t => t.FamilyName == Family).ToList();
+        // A chosen tower is shown alone, so the map opens on it.
+        _mapped = (DeviceId is { } id && _shown.Any(t => t.Id == id) ? _shown.Where(t => t.Id == id) : _shown)
+            .Select(t => t.ToMap()).ToList();
+    }
+}

@@ -1,68 +1,30 @@
-// River Sentry Service Worker for caching
-const CACHE_NAME = 'riversentry-v1';
+// Keeps the site's own static files for a weak signal. Pages and data always come from the network:
+// a saved page must never stand in for what the towers say now.
+const CACHE_NAME = 'riversentry-v2';
 
-// Assets to cache immediately on install
-const PRECACHE_ASSETS = [
-    '/',
-    '/devices',
-    '/locations',
-    '/alarms',
-    '/_content/RiverSentry.UI.Shared/css/riversentry-shared.css',
-    '/_content/RiverSentry.UI.Shared/images/lighteningbackground.png',
-    '/_content/RiverSentry.UI.Shared/images/shield.png',
-    '/app.css',
-    '/images/logotransparent.png',
-    '/images/device.png'
-];
+const STATIC = /^\/(_content\/|lib\/|images\/|app[^/]*\.css$|favicon)/;
 
-// Install - precache static assets
-self.addEventListener('install', event => {
-    event.waitUntil(
-        caches.open(CACHE_NAME)
-            .then(cache => cache.addAll(PRECACHE_ASSETS))
-            .then(() => self.skipWaiting())
-    );
-});
+self.addEventListener('install', () => self.skipWaiting());
 
-// Activate - clean up old caches
 self.addEventListener('activate', event => {
     event.waitUntil(
-        caches.keys().then(cacheNames => {
-            return Promise.all(
-                cacheNames
-                    .filter(name => name !== CACHE_NAME)
-                    .map(name => caches.delete(name))
-            );
-        }).then(() => self.clients.claim())
-    );
+        caches.keys()
+            .then(names => Promise.all(names.filter(n => n !== CACHE_NAME).map(n => caches.delete(n))))
+            .then(() => self.clients.claim()));
 });
 
-// Fetch - network first, fallback to cache
 self.addEventListener('fetch', event => {
-    // Skip non-GET requests
-    if (event.request.method !== 'GET') return;
-
-    // Skip API calls - always go to network
-    if (event.request.url.includes('/api/')) return;
-
-    // Skip SignalR
-    if (event.request.url.includes('/_blazor')) return;
+    const url = new URL(event.request.url);
+    if (event.request.method !== 'GET' || url.origin !== self.location.origin || !STATIC.test(url.pathname)) return;
 
     event.respondWith(
         fetch(event.request)
             .then(response => {
-                // Clone response to cache
                 if (response.ok) {
-                    const responseClone = response.clone();
-                    caches.open(CACHE_NAME).then(cache => {
-                        cache.put(event.request, responseClone);
-                    });
+                    const copy = response.clone();
+                    caches.open(CACHE_NAME).then(cache => cache.put(event.request, copy));
                 }
                 return response;
             })
-            .catch(() => {
-                // Network failed, try cache
-                return caches.match(event.request);
-            })
-    );
+            .catch(() => caches.match(event.request)));
 });

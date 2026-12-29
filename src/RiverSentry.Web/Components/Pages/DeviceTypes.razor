@@ -1,0 +1,141 @@
+@page "/device-types"
+@inherits RsPage
+@inject PublicData Public
+
+<PageTitle>Device types - River Sentry</PageTitle>
+
+<PageFrame Phase="Phase" Stale="Stale" LoadedAt="LoadedAt" OnRetry="ReloadAsync">
+    <div class="pagehead">
+        <h1>Device types</h1>
+        <button type="button" class="btn primary" @onclick="New"><Icon Name="plus" />New type</button>
+    </div>
+    <ActionNote Error="@ActionError" Done="@ActionDone" />
+
+    @if (_editing is not null)
+    {
+        <form class="card stack" @onsubmit="SaveAsync">
+            <h2>@(_editing.Id == 0 ? "New device type" : $"Change {_editing.Code}")</h2>
+            <div class="form-grid">
+                <label class="field"><span>Code</span><input @bind="_editing.Code" maxlength="20" required disabled="@(_editing.Id != 0)" /></label>
+                <label class="field"><span>Name</span><input @bind="_editing.Name" maxlength="100" required /></label>
+                <label class="field"><span>Description</span><input @bind="_editing.Description" maxlength="500" /></label>
+                <label class="field"><span>Picture (web address or path on the site)</span><input @bind="_editing.Image" maxlength="500" /></label>
+                @foreach (var capability in _editing.Capabilities)
+                {
+                    <label class="field">
+                        <span>@capability.Name</span>
+                        <select @bind="capability.Value">
+                            <option value="">Not defined</option>
+                            <option value="yes">Fitted</option>
+                            <option value="no">Not fitted</option>
+                        </select>
+                    </label>
+                }
+            </div>
+            <label class="check"><input type="checkbox" @bind="_editing.Private" /><span>Private by default (towers of this type are not shown to the public)</span></label>
+            <label class="check"><input type="checkbox" @bind="_editing.Active" /><span>Active</span></label>
+            @if (_editing.Id != 0)
+            {
+                <p class="small">A change applies to @Count(_editing.Code) on the platform now.</p>
+            }
+            <div class="actions">
+                <button type="submit" class="btn primary" disabled="@Saving">@(Saving ? "Saving…" : "Save")</button>
+                <button type="button" class="btn" @onclick="() => _editing = null">Cancel</button>
+            </div>
+        </form>
+    }
+
+    <div class="card-grid">
+        @foreach (var type in _types)
+        {
+            <section class="card stack" @key="type.Id">
+                <TypeImage Code="@type.Code" ImageRef="@type.ImageRef" />
+                <h2>@type.Code · @type.Name</h2>
+                <p class="small muted">@Count(type.Code)@(type.IsActive ? "" : " · not active")@(type.IsPublicByDefault ? "" : " · private by default")</p>
+                <dl class="kv">
+                    @foreach (var capability in Capabilities(type.Capabilities))
+                    {
+                        <div><dt>@capability.Name</dt><dd>@(capability.Value == "yes" ? "Fitted" : capability.Value == "no" ? "Not fitted" : "Not defined")</dd></div>
+                    }
+                </dl>
+                <button type="button" class="btn" @onclick="() => Edit(type)">Change @type.Code</button>
+            </section>
+        }
+    </div>
+</PageFrame>
+
+@code {
+    private sealed class Capability(string name, bool? fitted)
+    {
+        public string Name { get; } = name;
+        public string Value { get; set; } = fitted switch { true => "yes", false => "no", null => "" };
+        public bool? Fitted => Value switch { "yes" => true, "no" => false, _ => null };
+    }
+
+    private sealed class Form
+    {
+        public int Id;
+        public string Code { get; set; } = "";
+        public string Name { get; set; } = "";
+        public string Description { get; set; } = "";
+        public string Image { get; set; } = "";
+        public bool Private { get; set; }
+        public bool Active { get; set; } = true;
+        public IReadOnlyList<Capability> Capabilities { get; set; } = [];
+    }
+
+    private IReadOnlyList<DeviceTypeDto> _types = [];
+    private Dictionary<string, int> _counts = [];
+    private Form? _editing;
+
+    protected override string Title => "Device types";
+    protected override bool RequiresSignIn => true;
+
+    protected override async Task LoadAsync()
+    {
+        if ((await Session.MeAsync())?.IsPlatformAdmin != true) throw Refused();
+        _counts = (await Api.GetAsync<List<TowerDto>>("api/v1/towers")).GroupBy(t => t.TypeCode)
+            .ToDictionary(g => g.Key, g => g.Count());
+        Public.Forget();
+        _types = await Public.DeviceTypesAsync();
+    }
+
+    private string Count(string code) => _counts.GetValueOrDefault(code) is var n && n == 1 ? "1 device" : $"{n} devices";
+
+    private static IReadOnlyList<Capability> Capabilities(CapabilitiesDto? c) =>
+    [
+        new("Water sensor", c?.WaterSensor), new("Lights", c?.Lights), new("Speaker", c?.Speaker),
+        new("Battery", c?.Battery), new("Charger", c?.Charger), new("Wi-Fi", c?.Wifi), new("Cellular", c?.Cellular)
+    ];
+
+    private void New() => _editing = new Form { Capabilities = Capabilities(null) };
+
+    private async Task Edit(DeviceTypeDto type)
+    {
+        _editing = new Form
+        {
+            Id = type.Id, Code = type.Code, Name = type.Name, Description = type.Description ?? "",
+            Image = type.ImageRef ?? "", Private = !type.IsPublicByDefault, Active = type.IsActive,
+            Capabilities = Capabilities(type.Capabilities)
+        };
+        await JS.InvokeVoidAsync("rsFocusMain");
+        await JS.InvokeVoidAsync("scrollTo", 0, 0);
+    }
+
+    private async Task SaveAsync()
+    {
+        var form = _editing!;
+        var value = form.Capabilities.Select(c => c.Fitted).ToArray();
+        var request = new DeviceTypeRequest
+        {
+            Code = form.Id == 0 ? form.Code.Trim() : null,
+            Name = form.Name, Description = form.Description, ImageRef = form.Image,
+            IsPublicByDefault = !form.Private, IsActive = form.Active,
+            Capabilities = new CapabilitiesDto(value[0], value[1], value[2], value[3], value[4], value[5], value[6])
+        };
+        if (await ActAsync(() => form.Id == 0
+                ? Api.SendAsync(HttpMethod.Post, "api/v1/device-types", request)
+                : Api.SendAsync(HttpMethod.Patch, $"api/v1/device-types/{form.Id}", request), "Saved."))
+            _editing = null;
+    }
+}

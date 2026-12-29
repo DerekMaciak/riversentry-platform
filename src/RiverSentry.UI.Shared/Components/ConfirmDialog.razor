@@ -1,0 +1,58 @@
+@* Asks before something that cannot simply be undone. *@
+@if (Open)
+{
+    <div class="overlay">
+        <div class="dialog card" role="alertdialog" aria-modal="true" aria-labelledby="@_titleId">
+            <h2 id="@_titleId">@Title</h2>
+            <div class="stack">
+                @ChildContent
+                @if (TypeToConfirm is { } word)
+                {
+                    <label class="field">
+                        <span>Type @word to confirm</span>
+                        <input value="@_typed" @oninput="e => _typed = e.Value?.ToString()" autocomplete="off" autocapitalize="characters" />
+                    </label>
+                }
+                @if (Error is not null)
+                {
+                    <p class="form-error" role="alert">@Error</p>
+                }
+                <div class="actions">
+                    <button type="button" class="btn" @onclick="Cancel" disabled="@_busy">Cancel</button>
+                    <button type="button" class="btn danger" @onclick="Confirm"
+                            disabled="@(_busy || (TypeToConfirm is not null && _typed?.Trim() != TypeToConfirm))">
+                        @(_busy ? "Saving…" : ConfirmLabel)
+                    </button>
+                </div>
+            </div>
+        </div>
+    </div>
+}
+
+@code {
+    [Parameter] public bool Open { get; set; }
+    [Parameter, EditorRequired] public string Title { get; set; } = "";
+    [Parameter] public string ConfirmLabel { get; set; } = "Confirm";
+    [Parameter] public string? TypeToConfirm { get; set; }
+    [Parameter] public string? Error { get; set; }
+    [Parameter] public RenderFragment? ChildContent { get; set; }
+    [Parameter] public EventCallback OnConfirm { get; set; }
+    [Parameter] public EventCallback OnCancel { get; set; }
+
+    private readonly string _titleId = "dlg-" + Guid.NewGuid().ToString("N");
+    private string? _typed;
+    private bool _busy;
+
+    private async Task Confirm()
+    {
+        _busy = true;
+        try { await OnConfirm.InvokeAsync(); }
+        finally { _busy = false; _typed = null; }
+    }
+
+    private async Task Cancel()
+    {
+        _typed = null;
+        await OnCancel.InvokeAsync();
+    }
+}

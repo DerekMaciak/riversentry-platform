@@ -1,37 +1,28 @@
-﻿<!DOCTYPE html>
+@using Microsoft.AspNetCore.Antiforgery
+<!DOCTYPE html>
 <html lang="en">
 
 <head>
     <meta charset="utf-8" />
-    <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+    <meta name="viewport" content="width=device-width, initial-scale=1.0, viewport-fit=cover" />
     <meta name="theme-color" content="#0d1117" />
     <base href="/" />
     <title>River Sentry Platform</title>
+    <script>
+        // Before anything is drawn. Inside the apps it is always dark, to match their own screens.
+        (function () {
+            var shell = new URLSearchParams(location.search).get('shell') === 'mobile';
+            var theme = !shell && localStorage.getItem('rs-theme') === 'light' ? 'light' : 'dark';
+            document.documentElement.dataset.theme = theme;
+        })();
+    </script>
 
-    <!-- Open Iconic Icons -->
-    <link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/open-iconic/1.1.1/font/css/open-iconic-bootstrap.min.css" />
-
-    <!-- Leaflet CSS for maps (local) -->
     <link rel="stylesheet" href="lib/leaflet/leaflet.css" />
-
-    <link rel="stylesheet" href="@Assets["lib/bootstrap/dist/css/bootstrap.min.css"]" />
     <link rel="stylesheet" href="@Assets["_content/RiverSentry.UI.Shared/css/riversentry-shared.css"]" />
     <link rel="stylesheet" href="@Assets["app.css"]" />
-    <link rel="stylesheet" href="@Assets["RiverSentry.Web.styles.css"]" />
     <ImportMap />
     <link rel="icon" type="image/png" href="images/shield.png" />
     <HeadOutlet />
-    <script>
-        // Apply saved theme before page renders to prevent flash
-        (function() {
-            var theme = localStorage.getItem('rs-theme');
-            if (theme === 'light') {
-                document.documentElement.style.backgroundColor = '#ffffff';
-            } else {
-                document.documentElement.style.backgroundColor = '#0d1117';
-            }
-        })();
-    </script>
 </head>
 
 <body>
@@ -44,7 +35,11 @@
 
     <Routes />
 
-    <!-- Leaflet JS for maps (local) -->
+    <!-- Signing out posts from here, where the anti-forgery token can be made. -->
+    <form id="rs-sign-out" method="post" action="auth/sign-out">
+        <AntiforgeryToken />
+    </form>
+
     <script src="lib/leaflet/leaflet.js"></script>
 
     <script src="_framework/blazor.web.js" autostart="false"></script>
@@ -96,6 +91,24 @@
             window.addEventListener('offline', function () { notice.classList.add('connection-offline'); });
             window.addEventListener('online', function () { notice.classList.remove('connection-offline'); });
         })();
+    </script>
+
+    <script>
+        window.rsTimeZone = function () { return Intl.DateTimeFormat().resolvedOptions().timeZone; };
+        window.rsToggleTheme = function () {
+            var next = document.documentElement.dataset.theme === 'light' ? 'dark' : 'light';
+            document.documentElement.dataset.theme = next;
+            localStorage.setItem('rs-theme', next);
+        };
+        window.rsSignOut = function () { document.getElementById('rs-sign-out').requestSubmit(); };
+        window.rsFocusMain = function () { document.getElementById('main').focus(); };
+        window.rsScrollTo = function (id) { document.getElementById(id)?.scrollIntoView({ block: 'start' }); };
+        // app:// addresses are taken over by the River Sentry app.
+        window.rsBridge = function (url) { window.location.href = url; };
+        window.rsOpenTower = function (id) {
+            if (document.querySelector('.mobile-shell-container')) window.rsBridge('app://device/' + id);
+            else Blazor.navigateTo('device/' + id);
+        };
     </script>
 
     <!-- Audio playback for alarm sounds -->

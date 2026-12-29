@@ -1,0 +1,21 @@
+@* The artwork is a wordmark: it is only shown large enough to read. Unknown types get a plain placeholder. *@
+@if (Source is { } source)
+{
+    <img class="type-image" src="@source" alt="@Code device" loading="lazy" width="1200" height="800" />
+}
+else
+{
+    <div class="type-image placeholder" role="img" aria-label="No picture of @Code">
+        <Icon Name="tower" /><span>@Code</span>
+    </div>
+}
+
+@code {
+    [Parameter, EditorRequired] public string Code { get; set; } = "";
+    [Parameter] public string? ImageRef { get; set; }
+
+    private static readonly string[] Bundled = ["CS-1A", "CT-1A", "CT-1B", "EW-1A", "RG-1A", "RS-1B"];
+
+    private string? Source => !string.IsNullOrWhiteSpace(ImageRef) ? ImageRef
+        : Bundled.Contains(Code) ? $"_content/RiverSentry.UI.Shared/images/types/{Code}.png" : null;
+}

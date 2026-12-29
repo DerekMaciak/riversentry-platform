@@ -1,0 +1,75 @@
+@inject ShellState Shell
+@inject IJSRuntime JS
+
+@* Real alarms first, then drills. An alarm stays here however old the last report is. *@
+@if (Alarms.Count > 0)
+{
+    <div class="alerts">
+        @foreach (var alarm in Alarms)
+        {
+            <section class="alert alarm-banner @(alarm.Drill ? "test" : "real")" role="alert">
+                <Icon Name="@(alarm.Drill ? "drill" : "alarm")" />
+                <div class="body">
+                    <strong class="head">@alarm.Head</strong>
+                    <b>@alarm.Text</b>
+                    <div>@alarm.Detail</div>
+                    @if (alarm.TowerId is { } id)
+                    {
+                        <button type="button" class="btn" @onclick="() => OpenAsync(id)">@(alarm.Drill ? "See drill" : "See alarm")</button>
+                    }
+                </div>
+            </section>
+        }
+    </div>
+}
+
+@code {
+    [Parameter] public IReadOnlyList<TowerView> Towers { get; set; } = [];
+    [Parameter] public IReadOnlyList<AlertEventDto> Active { get; set; } = [];
+
+    private sealed record Alarm(bool Drill, string Head, string Text, string Detail, Guid? TowerId);
+
+    private List<Alarm> Alarms
+    {
+        get
+        {
+            var list = new List<Alarm>();
+            var alarming = Towers.Where(t => t.IsAlarm)
+                .GroupBy(t => (t.FamilyName, Drill: t.State == DeviceState.AlarmDrill));
+            foreach (var group in alarming)
+            {
+                // The tower that saw water itself is named first.
+                var towers = group.OrderBy(t => t.State == DeviceState.AlarmWater ? 0 : 1).ThenBy(t => t.Name, TowerView.ByName).ToList();
+                var first = towers[0];
+                var others = towers.Count == 1 ? "" : $" and {towers.Count - 1} more";
+                var head = group.Key.Drill ? "DRILL: not a real alarm"
+                    : towers.All(t => t.State == DeviceState.AlarmSilent) ? "SILENT ALARM" : "FLOOD ALARM";
+                var cause = first.State == DeviceState.AlarmWater ? $"Water detected at {first.Name}{others}"
+                    : first.Name + others;
+                var heard = TowerStatus.IsFresh(first.LastReportAt)
+                    ? $"Heard {TowerStatus.Age(first.LastReportAt).ToLowerInvariant()}"
+                    : first.LastReportAt is null ? "No report time. Current state not known."
+                    : $"Last heard {TowerStatus.Age(first.LastReportAt)}. Current state not known.";
+                list.Add(new Alarm(group.Key.Drill, head, cause,
+                    group.Key.FamilyName is null ? heard : $"{group.Key.FamilyName} · {heard}", first.Id));
+            }
+
+            foreach (var alert in Active.Where(a => !Towers.Any(t => t.Id == a.DeviceId && t.IsAlarm)))
+            {
+                list.Add(new Alarm(false,
+                    alert.AlarmType == AlarmType.HighWaterAlarm ? "HIGH WATER ALARM" : "FLOOD WARNING",
+                    $"{(alert.AlarmType == AlarmType.HighWaterAlarm ? "High water alarm" : "Flood warning")} at {alert.DeviceName}",
+                    $"{alert.FamilyName} · started {TowerStatus.Age(alert.TriggeredAt)}".TrimStart(' ', '·'),
+                    alert.DeviceId));
+            }
+
+            return list.OrderBy(a => a.Drill).ToList();
+        }
+    }
+
+    private async Task OpenAsync(Guid id)
+    {
+        if (Shell.IsShell) await JS.InvokeVoidAsync("rsBridge", $"app://device/{id}");
+        else Shell.Go($"device/{id}");
+    }
+}

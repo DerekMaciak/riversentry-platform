@@ -1,0 +1,8 @@
+@* A tower's state as a word, an icon and a border pattern; never colour alone. Give it the state that may be shown. *@
+<span class="badge state-badge @TowerStatus.CssClass(State)">
+    <Icon Name="@TowerStatus.IconName(State)" /><span>@TowerStatus.Word(State)</span>
+</span>
+
+@code {
+    [Parameter, EditorRequired] public DeviceState State { get; set; }
+}

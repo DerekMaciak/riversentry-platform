@@ -2,39 +2,35 @@
 @inject IJSRuntime JS
 @inject NavigationManager Nav
 
-<div class="alarm-player">
-    <div class="alarm-section">
-        <h2>🔊 Test Alert Sounds</h2>
-        <div class="alarm-buttons">
-            <button class="alarm-btn alarm-btn-critical @(_activeAlarm == AlarmType.FloodWarning ? "active" : "")"
-                    @onclick="() => ToggleAlarm(AlarmType.FloodWarning)">
-                <span class="alarm-icon">@(_activeAlarm == AlarmType.FloodWarning ? "⏹" : "🚨")</span>
-                <span class="alarm-label">@(_activeAlarm == AlarmType.FloodWarning ? "Stop Flood Danger Alert" : "Flood Danger Alert")</span>
-            </button>
+<div class="alarm-player card">
+    <h2>Test alert sounds</h2>
+    <p class="muted small">This only plays the sound on this phone or computer. No tower is told anything.</p>
+    <div class="alarm-buttons">
+        <button type="button" class="alarm-btn critical @(_activeAlarm == AlarmType.FloodWarning ? "active" : "")"
+                aria-pressed="@(_activeAlarm == AlarmType.FloodWarning ? "true" : "false")"
+                @onclick="() => ToggleAlarm(AlarmType.FloodWarning)">
+            <Icon Name="@(_activeAlarm == AlarmType.FloodWarning ? "close" : "alarm")" />
+            <span class="alarm-label">@(_activeAlarm == AlarmType.FloodWarning ? "Stop Flood Danger Alert" : "Flood Danger Alert")</span>
+        </button>
 
-            <button class="alarm-btn alarm-btn-warning @(_activeAlarm == AlarmType.HighWaterAlarm ? "active" : "")"
-                    @onclick="() => ToggleAlarm(AlarmType.HighWaterAlarm)">
-                <span class="alarm-icon">@(_activeAlarm == AlarmType.HighWaterAlarm ? "⏹" : "⚠️")</span>
-                <span class="alarm-label">@(_activeAlarm == AlarmType.HighWaterAlarm ? "Stop High Water Alert" : "High Water Alert")</span>
-            </button>
-        </div>
-
-        <details class="alarm-details">
-            <summary>What are these sounds?</summary>
-            <p class="alarm-description">
-                These are the alert sounds you may hear on your phone when a River Sentry device detects rising water.
-            </p>
-            <p class="alarm-description">
-                Tap an alert button below to simulate what that test notification will look and sound like on your phone. Tap the same button again to stop.
-            </p>
-            <ul class="notification-features">
-                <li>✓ Notification appears in your notification bar</li>
-                <li>✓ Phone plays the selected test alert sound</li>
-                <li>✓ Phone vibrates</li>
-                <li>✓ Works even when the app is in the background</li>
-            </ul>
-        </details>
+        <button type="button" class="alarm-btn warning @(_activeAlarm == AlarmType.HighWaterAlarm ? "active" : "")"
+                aria-pressed="@(_activeAlarm == AlarmType.HighWaterAlarm ? "true" : "false")"
+                @onclick="() => ToggleAlarm(AlarmType.HighWaterAlarm)">
+            <Icon Name="@(_activeAlarm == AlarmType.HighWaterAlarm ? "close" : "fault")" />
+            <span class="alarm-label">@(_activeAlarm == AlarmType.HighWaterAlarm ? "Stop High Water Alert" : "High Water Alert")</span>
+        </button>
     </div>
+
+    <details>
+        <summary>What are these sounds?</summary>
+        <p class="muted">
+            These are the alert sounds you may hear on your phone when a River Sentry device detects rising water.
+            Tap a button to hear one, and tap it again to stop.
+        </p>
+        <p class="muted">
+            In the River Sentry app, the button also posts a test notification with sound and vibration.
+        </p>
+    </details>
 </div>
 
 @code {

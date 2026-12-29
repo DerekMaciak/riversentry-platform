@@ -1,0 +1,318 @@
+@page "/device/{DeviceId:guid}"
+@inherits RsPage
+@inject IRiverSentryApiClient Open
+@inject PublicData Public
+
+<PageTitle>@(_name ?? "Tower") - River Sentry</PageTitle>
+
+<PageFrame Phase="Phase" Stale="Stale" LoadedAt="LoadedAt" OnRetry="ReloadAsync" LoadingTitle="Loading tower status…"
+           FailedText="Could not load this tower. This does not mean there is no alarm."
+           NotFoundTitle="Tower not found" BackPath="devices" BackText="Back to towers">
+    <ChildContent>
+        @{ var tower = _tower!; }
+        @if (tower.IsAlarm)
+        {
+            <div class="alert alarm-banner @(tower.State == DeviceState.AlarmDrill ? "test" : "real")" role="alert">
+                <Icon Name="@TowerStatus.IconName(tower.State)" />
+                <div class="body">
+                    <strong class="head">@(tower.State == DeviceState.AlarmDrill ? "DRILL: not a real alarm" : tower.State == DeviceState.AlarmSilent ? "SILENT ALARM" : "FLOOD ALARM")</strong>
+                    @TowerStatus.Cause(tower.State)
+                    @if (!TowerStatus.IsFresh(ReportedAt))
+                    {
+                        <span class="when">Last heard @TowerStatus.Age(ReportedAt). Current state not known.</span>
+                    }
+                </div>
+            </div>
+        }
+
+        <section class="card">
+            <div class="identity">
+                <TypeImage Code="@(tower.TypeCode ?? "Tower")" ImageRef="@_type?.ImageRef" />
+                <div class="stack">
+                    <h1>@tower.Name</h1>
+                    <div>
+                        <span class="badge status-badge @TowerStatus.CssClass(tower.State)"><Icon Name="@TowerStatus.IconName(tower.State)" /><span>@TowerStatus.Word(tower.State)</span></span>
+                    </div>
+                    @if (!TowerStatus.IsFresh(ReportedAt))
+                    {
+                        <p class="status-note">
+                            @if (ReportedAt is null)
+                            {
+                                <text>No report has been received from this tower. Its current state is not known.</text>
+                            }
+                            else
+                            {
+                                <text>Last heard @TowerStatus.Age(ReportedAt). Current state not known.</text>
+                            }
+                        </p>
+                    }
+                    else
+                    {
+                        <p class="muted">Heard @TowerStatus.Age(ReportedAt).ToLowerInvariant()</p>
+                    }
+                    @if (CanEdit)
+                    {
+                        <div><a class="btn" href="@Shell.Href($"towers/{DeviceId}/edit")">Edit tower</a></div>
+                    }
+                </div>
+            </div>
+        </section>
+
+        <div class="chips" role="group" aria-label="Sections">
+            @foreach (var (id, label) in new[] { ("health", "Health"), ("events", "Alarms"), ("maint", "Maintenance"), ("loc", "Location") })
+            {
+                <button type="button" class="chip" @onclick='() => JS.InvokeVoidAsync("rsScrollTo", id)'>@label</button>
+            }
+        </div>
+
+        <div class="detail-grid">
+            <section class="card">
+                <h2 class="section-title">Device Info</h2>
+                <dl class="kv">
+                    <div><dt>Type</dt><dd class="detail-value">@(_type?.Name ?? _typeName ?? "Not recorded")</dd></div>
+                    <div><dt>Family</dt><dd class="detail-value">@(tower.FamilyName ?? "None")</dd></div>
+                    <div><dt>Last report</dt><dd class="detail-value">@(ReportedAt is { } at ? $"{Clock.When(at)} ({TowerStatus.Age(at)})" : "Never reported")</dd></div>
+                    <div><dt>Communication check</dt><dd class="detail-value">@(_open?.LastCommunicationCheckAt is { } check ? Clock.When(check) : "Not recorded")</dd></div>
+                </dl>
+            </section>
+
+            <section class="card section" id="health">
+                <h2 class="section-title">Sensors</h2>
+                <dl class="kv">
+                    @foreach (var (label, wet) in new[] { ("Water Witch 1", _status?.WaterWitch1), ("Water Witch 2", _status?.WaterWitch2) })
+                    {
+                        var value = Sensor(wet);
+                        <div><dt>@label</dt><dd class="detail-value @value.Css">@value.Text</dd></div>
+                    }
+                </dl>
+                <p class="small muted reading-time">@Reading</p>
+                <h2 class="section-title">Power</h2>
+                <dl class="kv">
+                    <div><dt>Main voltage</dt><dd class="detail-value">@Volts(_status?.MainVolts, _capabilities?.Charger, "F1")</dd></div>
+                    <div><dt>Battery</dt><dd class="detail-value">@Volts(_status?.BatteryVolts, _capabilities?.Battery, "F2")</dd></div>
+                </dl>
+                <p class="small muted reading-time">@Reading</p>
+                @if (_mine is not null)
+                {
+                    <h2 class="section-title">Other equipment</h2>
+                    <dl class="kv">
+                        <div><dt>Lights</dt><dd class="disabled-value">@Unchecked(_capabilities?.Lights)</dd></div>
+                        <div><dt>Speaker</dt><dd class="disabled-value">@Unchecked(_capabilities?.Speaker)</dd></div>
+                        <div><dt>Wi-Fi</dt><dd>@(_capabilities?.Wifi == false ? "Not fitted" : Fresh ? (_status!.WifiConnected ? "Connected" : "Not connected") : "Unknown")</dd></div>
+                        <div><dt>Cellular</dt><dd class="disabled-value">@Unchecked(_capabilities?.Cellular)</dd></div>
+                    </dl>
+                    <p class="small muted">Self-test results are not sent to the platform yet.</p>
+                }
+            </section>
+
+            <section class="card section" id="events">
+                <h2>Alarms at this tower</h2>
+                @if (_events.Count == 0)
+                {
+                    <p class="muted">No alarm events have been received by this site for this tower.</p>
+                }
+                else
+                {
+                    <ul class="rows">
+                        @foreach (var alert in _events.Take(10))
+                        {
+                            <li class="row">
+                                <span class="grow">
+                                    <b>@(alert.AlarmType == AlarmType.HighWaterAlarm ? "High water alarm" : "Flood warning")</b>
+                                    <span class="small muted">Started @Clock.When(alert.TriggeredAt)@(alert.ResolvedAt is { } ended ? $" · ended {Clock.When(ended)}" : "")</span>
+                                </span>
+                                <span class="badge @(alert.IsActive ? "alarm" : "plain")">@(alert.IsActive ? "Active" : "Ended")</span>
+                            </li>
+                        }
+                    </ul>
+                }
+            </section>
+
+            <section class="card section" id="maint">
+                <div class="cardhead">
+                    <h2>Maintenance history</h2>
+                    @if (CanEdit)
+                    {
+                        <a class="btn" href="@Shell.Href($"maintenance?device={DeviceId}")">Manage</a>
+                    }
+                </div>
+                @if (_history is null)
+                {
+                    <p class="muted">Could not load the maintenance history.</p>
+                }
+                else if (_history.Count == 0)
+                {
+                    <p class="muted">No maintenance has been recorded.</p>
+                }
+                else
+                {
+                    <ul class="rows">
+                        @foreach (var record in _history.Take(20))
+                        {
+                            <li class="row">
+                                <span class="grow">
+                                    <b>@Words.Service(record.ServiceType)</b>
+                                    <span class="small muted">@Clock.Date(record.PerformedAt)@(record.By is null ? "" : $" · {record.By}")</span>
+                                    @if (record.Notes is not null)
+                                    {
+                                        <span class="small">@record.Notes</span>
+                                    }
+                                </span>
+                            </li>
+                        }
+                    </ul>
+                }
+            </section>
+
+            <section class="card section" id="loc">
+                <h2>Location</h2>
+                <dl class="kv">
+                    @if (!string.IsNullOrEmpty(tower.Location))
+                    {
+                        <div><dt>Description</dt><dd>@tower.Location</dd></div>
+                    }
+                    <div><dt>Latitude</dt><dd>@tower.Latitude.ToString("F6")</dd></div>
+                    <div><dt>Longitude</dt><dd>@tower.Longitude.ToString("F6")</dd></div>
+                    @if (Altitude is { } altitude)
+                    {
+                        <div><dt>Altitude</dt><dd>@($"{altitude:F0} feet MSL")</dd></div>
+                    }
+                    @if (_open?.WaterElevation is { } water)
+                    {
+                        <div><dt>Measured water level</dt><dd>@($"{water:F0} feet")</dd></div>
+                    }
+                    @if (Differential is { } difference)
+                    {
+                        <div><dt>Water height differential</dt><dd>@($"{difference:F0} feet")</dd></div>
+                    }
+                </dl>
+            </section>
+
+            @if (_mine is not null && (_mine.Notes is not null || _mine.Owner is not null))
+            {
+                <section class="card">
+                    <h2>For people with access</h2>
+                    <dl class="kv">
+                        @if (_mine.Notes is not null)
+                        {
+                            <div><dt>Notes</dt><dd>@_mine.Notes</dd></div>
+                        }
+                        @if (_mine.Owner is { } owner)
+                        {
+                            <div><dt>Contact</dt><dd>@(owner.Name ?? "Not recorded")</dd></div>
+                            <div><dt>Phone</dt><dd>@(owner.Phone ?? "Not recorded")</dd></div>
+                            <div><dt>Email</dt><dd>@(owner.Email ?? "Not recorded")</dd></div>
+                        }
+                    </dl>
+                </section>
+            }
+        </div>
+
+        @CloseButton
+    </ChildContent>
+    <Extra>@CloseButton</Extra>
+</PageFrame>
+
+@code {
+    [Parameter] public Guid DeviceId { get; set; }
+
+    private sealed record Entry(ServiceType ServiceType, DateTime PerformedAt, string? By, string? Notes);
+
+    private TowerView? _tower;
+    private TowerDto? _mine;
+    private DeviceDto? _open;
+    private DeviceStatusDto? _status;
+    private DeviceTypeDto? _type;
+    private CapabilitiesDto? _capabilities;
+    private string? _typeName;
+    private string? _name;
+    private IReadOnlyList<AlertEventDto> _events = [];
+    private IReadOnlyList<Entry>? _history;
+
+    protected override string Title => _name ?? "Tower";
+    protected override string Key => DeviceId.ToString();
+    protected override TimeSpan? RefreshEvery => TimeSpan.FromSeconds(30);
+
+    private bool CanEdit => _mine?.Role >= AccessRole.Administrator;
+    private DateTime? ReportedAt => _tower?.LastReportAt ?? _status?.ReceivedAt;
+    private bool Fresh => _status is not null && TowerStatus.IsFresh(_status.ReceivedAt);
+    private string Reading => _status is not null ? $"Measured {TowerStatus.Age(_status.ReceivedAt)}"
+        : ReportedAt is null ? "No report received" : "No readings stored";
+    private double? Altitude => _open?.Elevation ?? _open?.Altitude * 3.280839895;
+    private double? Differential => _open?.HeightAboveWater ?? _open?.Elevation - _open?.WaterElevation;
+
+    private RenderFragment CloseButton => __builder =>
+    {
+        @if (Shell.IsShell)
+        {
+            <button type="button" class="btn btn-close-detail" @onclick='() => JS.InvokeVoidAsync("rsBridge", "app://close")'>
+                <Icon Name="close" /> Close
+            </button>
+        }
+    };
+
+    protected override async Task LoadAsync()
+    {
+        DeviceDetailDto? detail = null;
+        try
+        {
+            detail = await Open.GetDeviceDetailAsync(DeviceId);
+        }
+        catch (HttpRequestException ex) when (ex.StatusCode == System.Net.HttpStatusCode.NotFound)
+        {
+            // Private towers are not in the public list.
+        }
+
+        // Looked up in the caller's own list, so that looking at a public tower is not recorded as a refusal.
+        var mine = await Session.IsSignedInAsync()
+            ? (await Api.GetAsync<List<TowerDto>>("api/v1/towers")).FirstOrDefault(t => t.Id == DeviceId)
+            : null;
+        if (detail is null && mine is null) throw Missing();
+
+        var tower = mine is null ? TowerView.From(detail!.Device) : TowerView.From(mine, detail?.Device);
+        var status = mine is null
+            ? detail?.LatestStatus
+            : await Api.GetOrNothingAsync<DeviceStatusDto>($"api/v1/towers/{DeviceId}/status");
+
+        var type = (await Public.DeviceTypesAsync()).FirstOrDefault(t => t.Code == tower.TypeCode);
+        var events = (await Open.GetRecentAlertsAsync(200)).Where(a => a.DeviceId == DeviceId).ToList();
+
+        (_tower, _mine, _open, _status, _type, _events) = (tower, mine, detail?.Device, status, type, events);
+        _capabilities = mine?.Capabilities ?? type?.Capabilities;
+        _typeName = mine?.TypeName ?? detail?.Device.ProductTypeName;
+        _name = tower.Name;
+
+        try
+        {
+            _history = mine is null
+                ? (await Public.MaintenanceAsync(DeviceId))
+                    .Select(m => new Entry(m.ServiceType, m.PerformedAt, null, null)).ToList()
+                : (await Api.GetAsync<List<MaintenanceRecordDto>>($"api/v1/maintenance?deviceId={DeviceId}"))
+                    .Select(m => new Entry(m.ServiceType, m.PerformedAt, m.PerformedBy, m.Notes)).ToList();
+        }
+        catch (Exception ex) when (ex is ApiProblem or HttpRequestException)
+        {
+            _history = null;
+        }
+    }
+
+    // A wet sensor is always shown. "Clear" needs a recent report, and is only marked good for a fitted sensor.
+    private (string Text, string Css) Sensor(bool? wet) =>
+        _capabilities?.WaterSensor == false ? ("Not fitted", "disabled-value")
+        : wet == true ? ("Triggered", "alarm")
+        : Fresh ? ("Clear", _capabilities?.WaterSensor == true ? "ok" : "")
+        : ("Unknown", "disabled-value");
+
+    // Zero is how an unmeasured voltage arrives: a number is printed only if something measured it.
+    private string Volts(double? volts, bool? fitted, string format) =>
+        fitted == false ? "Not fitted"
+        : !Fresh ? "Unknown"
+        : volts is > 0 ? volts.Value.ToString(format) + "V" : "Not measured";
+
+    private static string Unchecked(bool? fitted) => fitted switch
+    {
+        true => "Not checked",
+        false => "Not fitted",
+        null => "Unknown"
+    };
+}

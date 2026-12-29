@@ -1,0 +1,156 @@
+@page "/users/{Id:guid}"
+@inherits RsPage
+
+<PageTitle>Access - River Sentry</PageTitle>
+
+<PageFrame Phase="Phase" Stale="Stale" LoadedAt="LoadedAt" OnRetry="ReloadAsync" NotFoundTitle="Account not found"
+           BackPath="users" BackText="Back to users">
+    @{ var user = _user!; }
+    <h1>@Name</h1>
+    <p class="muted">@(user.Email ?? "No verified email") · account since @Clock.Date(user.CreatedAt)</p>
+
+    <section class="card stack">
+        <h2>Access</h2>
+        @if (user.IsPlatformAdmin)
+        {
+            <p><b>River Sentry administrator.</b> Sees and can change everything.</p>
+        }
+        @if (_grants.Count == 0)
+        {
+            <p class="muted">No access to any family or area.</p>
+        }
+        <ul class="rows">
+            @foreach (var grant in _grants)
+            {
+                <li class="row" @key="grant.Id">
+                    <span class="grow">
+                        <b>@grant.Role of @grant.ScopeName (@(grant.FamilyId is null ? "area" : "family"))</b>
+                        <span class="small">May @Words.Allows(grant.Role). Given @Clock.Date(grant.GrantedAt).</span>
+                    </span>
+                    <button type="button" class="btn danger" @onclick="() => _removing = grant">Remove</button>
+                </li>
+            }
+        </ul>
+    </section>
+
+    <form class="card stack" @onsubmit="GiveAsync">
+        <h2>Give access</h2>
+        <div class="form-grid">
+            <label class="field">
+                <span>Family or area</span>
+                <select @bind="_scope" required>
+                    <option value="">Choose…</option>
+                    <optgroup label="Areas">
+                        @foreach (var area in _areas)
+                        {
+                            <option value="a:@area.Id">@area.Name</option>
+                        }
+                    </optgroup>
+                    <optgroup label="Families">
+                        @foreach (var family in _families)
+                        {
+                            <option value="f:@family.Id">@family.Name</option>
+                        }
+                    </optgroup>
+                </select>
+            </label>
+            <label class="field">
+                <span>Role</span>
+                <select @bind="_role">
+                    @foreach (var role in Enum.GetValues<AccessRole>())
+                    {
+                        <option value="@role">@role</option>
+                    }
+                </select>
+            </label>
+        </div>
+        @if (_scope.Length > 0)
+        {
+            <p class="small muted">On @ScopeName, @Name will be able to @Words.Allows(_role).@(_scope[0] == 'a' ? " Through an area, private units can only be viewed." : "")</p>
+        }
+        <ActionNote Error="@ActionError" Done="@ActionDone" />
+        <div class="actions"><button type="submit" class="btn primary" disabled="@(Saving || _scope.Length == 0)">@(Saving ? "Saving…" : "Give access")</button></div>
+    </form>
+
+    <section class="card stack">
+        <h2>River Sentry administrator</h2>
+        <div class="actions">
+            <button type="button" class="btn @(user.IsPlatformAdmin ? "danger" : "")" @onclick="() => _askAdmin = true">
+                @(user.IsPlatformAdmin ? "Remove administrator role" : "Make River Sentry administrator")
+            </button>
+        </div>
+    </section>
+
+    <ConfirmDialog Open="_removing is not null" Title="Remove access?" ConfirmLabel="Remove access"
+                   OnCancel="() => _removing = null" OnConfirm="RemoveAsync">
+        <p>@Name will lose the @_removing?.Role role on @_removing?.ScopeName. Access given some other way stays.</p>
+    </ConfirmDialog>
+    <ConfirmDialog Open="_askAdmin" Title="@(user.IsPlatformAdmin ? "Remove administrator role?" : "Make administrator?")"
+                   ConfirmLabel="@(user.IsPlatformAdmin ? "Remove role" : "Make administrator")"
+                   OnCancel="() => _askAdmin = false" OnConfirm="SetAdminAsync">
+        <p>@(user.IsPlatformAdmin
+                ? $"{Name} will keep only the access listed here."
+                : $"{Name} will be able to see and change everything, including other people's access.")</p>
+    </ConfirmDialog>
+</PageFrame>
+
+@code {
+    [Parameter] public Guid Id { get; set; }
+
+    private UserDto? _user;
+    private IReadOnlyList<GrantDto> _grants = [];
+    private IReadOnlyList<AreaDto> _areas = [];
+    private IReadOnlyList<FamilyDetailDto> _families = [];
+    private string _scope = "";
+    private AccessRole _role = AccessRole.Viewer;
+    private GrantDto? _removing;
+    private bool _askAdmin;
+
+    protected override string Title => "Access";
+    protected override bool RequiresSignIn => true;
+    protected override string Key => Id.ToString();
+
+    private string Name => _user?.DisplayName ?? _user?.Email ?? "Account without a name";
+
+    private string? ScopeName => _scope.Length < 3 ? null
+        : _scope[0] == 'a' ? _areas.FirstOrDefault(a => a.Id.ToString() == _scope[2..])?.Name
+        : _families.FirstOrDefault(f => f.Id.ToString() == _scope[2..])?.Name;
+
+    protected override async Task LoadAsync()
+    {
+        if ((await Session.MeAsync())?.IsPlatformAdmin != true) throw Refused();
+        var user = await Api.GetAsync<UserDto>($"api/v1/users/{Id}");
+        _grants = await Api.GetAsync<List<GrantDto>>($"api/v1/users/{Id}/grants");
+        _areas = await Api.GetAsync<List<AreaDto>>("api/v1/areas");
+        _families = await Api.GetAsync<List<FamilyDetailDto>>("api/v1/families");
+        _user = user;
+    }
+
+    private async Task GiveAsync()
+    {
+        var id = Guid.Parse(_scope[2..]);
+        var request = new CreateGrantRequest
+        {
+            UserId = Id, Role = _role,
+            AreaId = _scope[0] == 'a' ? id : null,
+            FamilyId = _scope[0] == 'f' ? id : null
+        };
+        if (await ActAsync(() => Api.SendAsync(HttpMethod.Post, "api/v1/grants", request), "Access given."))
+            _scope = "";
+    }
+
+    private async Task RemoveAsync()
+    {
+        var grant = _removing!;
+        _removing = null;
+        await ActAsync(() => Api.SendAsync(HttpMethod.Delete, $"api/v1/grants/{grant.Id}"), "Access removed.");
+    }
+
+    private async Task SetAdminAsync()
+    {
+        _askAdmin = false;
+        var make = !_user!.IsPlatformAdmin;
+        await ActAsync(() => Api.SendAsync(HttpMethod.Put, $"api/v1/users/{Id}/platform-admin",
+            new SetPlatformAdminRequest { IsPlatformAdmin = make }), make ? "Now an administrator." : "Role removed.");
+    }
+}

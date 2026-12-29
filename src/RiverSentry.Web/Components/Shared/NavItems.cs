@@ -1,0 +1,46 @@
+using RiverSentry.Contracts.DTOs.V1;
+using RiverSentry.Web.Services;
+
+namespace RiverSentry.Web.Components.Shared;
+
+public sealed record NavItem(string Path, string Label, string Icon, bool Manage = false);
+
+/// <summary>Only destinations the person may use are listed.</summary>
+public static class NavItems
+{
+    public static IReadOnlyList<NavItem> For(MeDto? me)
+    {
+        var items = new List<NavItem>
+        {
+            new("", "Overview", "home"),
+            new("towers", "Towers", "tower"),
+            new("map", "Map", "map"),
+            new("alerts", "Alarms", "bell"),
+            new("locations", "Locations", "pin")
+        };
+        if (Session.SeesAreas(me)) items.Add(new("areas", "Areas", "area", true));
+        if (Session.SeesFamilies(me)) items.Add(new("families", "Families", "family", true));
+        items.Add(new("maintenance", "Maintenance", "wrench", true));
+        if (Session.ManagesUsers(me)) items.Add(new("users", "Users & access", "users", true));
+        if (me?.IsPlatformAdmin == true)
+        {
+            items.Add(new("device-types", "Device types", "types", true));
+            items.Add(new("audit", "Audit log", "log", true));
+        }
+        items.Add(new("account", "Account", "user", true));
+        return items;
+    }
+
+    /// <summary>Whether <paramref name="relative"/> (the address without the site) belongs under this item.</summary>
+    public static bool IsCurrent(NavItem item, string relative)
+    {
+        var path = relative.Split('?', '#')[0].TrimEnd('/');
+        var first = path.Split('/')[0];
+        return item.Path switch
+        {
+            "towers" => first is "towers" or "devices" or "device",
+            "alerts" => first is "alerts" or "alarms",
+            _ => first == item.Path
+        };
+    }
+}

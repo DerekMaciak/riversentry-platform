@@ -1,0 +1,145 @@
+@page "/towers"
+@page "/devices"
+@inherits RsPage
+@inject TowerData Data
+
+<PageTitle>Towers - River Sentry</PageTitle>
+
+<PageFrame Phase="Phase" Stale="Stale" LoadedAt="LoadedAt" OnRetry="ReloadAsync" LoadingTitle="Loading tower status…">
+    <div class="pagehead"><h1>Towers</h1><span class="badge plain">@_towers.All.Count</span></div>
+
+    <div class="filters">
+        <label class="field">
+            <span>Search</span>
+            <input type="search" value="@_search" @oninput="e => _search = e.Value?.ToString()" placeholder="Name, location or family" />
+        </label>
+        @if (_towers.Mine.Count > 0)
+        {
+            <label class="field">
+                <span>Show</span>
+                <select @bind="_scope">
+                    <option value="">All towers</option>
+                    <option value="mine">My towers</option>
+                </select>
+            </label>
+        }
+        @if (_areas.Count > 0)
+        {
+            <label class="field">
+                <span>Area</span>
+                <select @bind="_area">
+                    <option value="">All areas</option>
+                    @foreach (var area in _areas)
+                    {
+                        <option value="@area.Id">@area.Name</option>
+                    }
+                </select>
+            </label>
+        }
+    </div>
+
+    <div class="chips" role="group" aria-label="Filter by state">
+        @foreach (var (key, word) in States)
+        {
+            <button type="button" class="chip" aria-pressed="@((State ?? "") == key ? "true" : "false")" @onclick="() => Filter(key)">
+                @word (@Scoped.Count(t => Matches(t, key)))
+            </button>
+        }
+    </div>
+
+    @if (Shown.Count == 0)
+    {
+        <div class="card statebox">
+            <h2>No towers match</h2>
+            <button type="button" class="btn" @onclick="Clear">Clear filters</button>
+        </div>
+    }
+
+    @foreach (var group in Groups)
+    {
+        <section class="card" @key="group.Key">
+            <div class="cardhead"><h2>@group.Key</h2><span class="small muted">@Describe(group.ToList())</span></div>
+            <ul class="rows device-grid">
+                @foreach (var tower in group.OrderBy(t => t.Urgency).ThenBy(t => t.Name, TowerView.ByName))
+                {
+                    <li @key="tower.Id"><TowerRow Tower="tower" /></li>
+                }
+            </ul>
+        </section>
+    }
+</PageFrame>
+
+@code {
+    [SupplyParameterFromQuery] public string? State { get; set; }
+
+    private static readonly (string Key, string Word)[] States =
+        [("", "All"), ("alarm", "Alarm"), ("drill", "Drill"), ("armed", "Armed"), ("offline", "Offline"), ("unknown", "Unknown")];
+
+    private TowerSet _towers = new([], []);
+    private IReadOnlyList<AreaDto> _areas = [];
+    private string? _search;
+    private string _scope = "";
+    private string _area = "";
+
+    protected override string Title => "Towers";
+    protected override TimeSpan? RefreshEvery => TimeSpan.FromSeconds(30);
+
+    protected override async Task LoadAsync()
+    {
+        _towers = await Data.LoadAsync();
+        _areas = Session.SeesAreas(await Session.MeAsync()) ? await Api.GetAsync<List<AreaDto>>("api/v1/areas") : [];
+    }
+
+    private IReadOnlyList<TowerView> Scoped
+    {
+        get
+        {
+            IEnumerable<TowerView> towers = _scope == "mine" ? _towers.Mine : _towers.All;
+            if (_areas.FirstOrDefault(a => a.Id.ToString() == _area) is { } area)
+            {
+                var families = area.Families.Select(f => f.Name).ToHashSet();
+                towers = towers.Where(t => t.FamilyName is not null && families.Contains(t.FamilyName));
+            }
+            if (!string.IsNullOrWhiteSpace(_search))
+            {
+                var text = _search.Trim();
+                bool Has(string? value) => value?.Contains(text, StringComparison.OrdinalIgnoreCase) == true;
+                towers = towers.Where(t => Has(t.Name) || Has(t.FamilyName) || Has(t.Location));
+            }
+            return towers.ToList();
+        }
+    }
+
+    private static bool Matches(TowerView tower, string key) =>
+        key.Length == 0 || TowerStatus.CssClass(tower.State).Split(' ')[0] == key;
+
+    private List<TowerView> Shown => Scoped.Where(t => Matches(t, State ?? "")).ToList();
+
+    // Alarms first, then by name.
+    private IEnumerable<IGrouping<string, TowerView>> Groups => Shown
+        .GroupBy(t => t.FamilyName ?? "No family")
+        .OrderBy(g => g.Min(t => t.Urgency <= 1 ? t.Urgency : 2))
+        .ThenBy(g => g.Key);
+
+    private static string Describe(IReadOnlyList<TowerView> towers)
+    {
+        var text = towers.Count == 1 ? "1 tower" : $"{towers.Count} towers";
+        var alarm = towers.Count(t => t.Urgency == 0);
+        var offline = towers.Count(t => t.State == DeviceState.Offline);
+        var unknown = towers.Count(t => t.State == DeviceState.Unknown);
+        if (alarm > 0) text += $" · {alarm} in alarm";
+        if (offline > 0) text += $" · {offline} offline";
+        if (unknown > 0) text += $" · {unknown} unknown";
+        return text;
+    }
+
+    private void Filter(string key) =>
+        Nav.NavigateTo(Shell.Href(key.Length == 0 ? "towers" : $"towers?state={key}"), replace: true);
+
+    private void Clear()
+    {
+        _search = null;
+        _scope = _area = "";
+        Filter("");
+    }
+}

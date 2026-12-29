@@ -1,0 +1,22 @@
+@page "/more"
+@inherits RsPage
+
+<PageTitle>More - River Sentry</PageTitle>
+
+<h1>More</h1>
+<section class="card">
+    <ul class="rows">
+        @foreach (var item in _items.Where(i => i.Manage || i.Path == "locations"))
+        {
+            <li><a class="row" href="@Shell.Href(item.Path)"><Icon Name="@item.Icon" /><span class="grow"><b>@item.Label</b></span><Icon Name="next" /></a></li>
+        }
+    </ul>
+</section>
+
+@code {
+    private IReadOnlyList<NavItem> _items = NavItems.For(null);
+
+    protected override string Title => "More";
+
+    protected override async Task LoadAsync() => _items = NavItems.For(await Session.MeAsync());
+}

@@ -1,0 +1,122 @@
+@page "/families/{Id:guid}"
+@inherits RsPage
+@inject TowerData Data
+
+<PageTitle>@(_family?.Name ?? "Family") - River Sentry</PageTitle>
+
+<PageFrame Phase="Phase" Stale="Stale" LoadedAt="LoadedAt" OnRetry="ReloadAsync" NotFoundTitle="Family not found"
+           BackPath="families" BackText="Back to families">
+    @{ var family = _family!; }
+    <h1>@family.Name</h1>
+    @if (family.Description is not null)
+    {
+        <p class="muted">@family.Description</p>
+    }
+    @if (_areas.Count > 0)
+    {
+        <div class="chips">
+            @foreach (var area in _areas)
+            {
+                <a class="chip" href="@Shell.Href($"areas/{area.Id}")"><Icon Name="area" />@area.Name</a>
+            }
+        </div>
+    }
+
+    <section class="card">
+        <h2>Towers</h2>
+        @if (_towers.Count == 0)
+        {
+            <p class="muted">This family has no towers yet.</p>
+        }
+        <ul class="rows">
+            @foreach (var tower in _towers.OrderBy(t => t.Urgency).ThenBy(t => t.Name, TowerView.ByName))
+            {
+                <li @key="tower.Id"><TowerRow Tower="tower" /></li>
+            }
+        </ul>
+    </section>
+
+    <section class="card">
+        <h2>Contact</h2>
+        <dl class="kv">
+            <div><dt>Email</dt><dd>@(family.ContactEmail ?? "Not recorded")</dd></div>
+            <div><dt>Phone</dt><dd>@(family.ContactPhone ?? "Not recorded")</dd></div>
+            <div><dt>Address</dt><dd>@(family.Address ?? "Not recorded")</dd></div>
+            <div><dt>Website</dt><dd>@(family.WebsiteUrl ?? "Not recorded")</dd></div>
+        </dl>
+    </section>
+
+    @if (family.Role >= AccessRole.Administrator)
+    {
+        <AccessSection FamilyId="Id" ScopeName="@family.Name" MyRole="family.Role" />
+
+        <form class="card stack" @onsubmit="SaveAsync">
+            <h2>Change details</h2>
+            <p class="small muted">These details may be shown on the public location list.</p>
+            <div class="form-grid">
+                @if (_platform)
+                {
+                    <label class="field"><span>Name</span><input @bind="_name" maxlength="200" required /></label>
+                }
+                <label class="field"><span>Description</span><input @bind="_description" maxlength="1000" /></label>
+                <label class="field"><span>Contact email</span><input type="email" @bind="_email" maxlength="256" /></label>
+                <label class="field"><span>Contact phone</span><input type="tel" @bind="_phone" maxlength="50" /></label>
+                <label class="field"><span>Address</span><input @bind="_address" maxlength="500" /></label>
+                <label class="field"><span>Website (https://…)</span><input type="url" @bind="_website" maxlength="500" /></label>
+            </div>
+            @if (_platform)
+            {
+                <label class="check"><input type="checkbox" @bind="_active" /><span>Active</span></label>
+            }
+            <ActionNote Error="@ActionError" Done="@ActionDone" />
+            <div class="actions"><button type="submit" class="btn primary" disabled="@Saving">@(Saving ? "Saving…" : "Save")</button></div>
+        </form>
+    }
+</PageFrame>
+
+@code {
+    [Parameter] public Guid Id { get; set; }
+
+    private FamilyDetailDto? _family;
+    private bool _platform;
+    private IReadOnlyList<AreaDto> _areas = [];
+    private IReadOnlyList<TowerView> _towers = [];
+    private string _name = "", _description = "", _email = "", _phone = "", _address = "", _website = "";
+    private bool _active;
+
+    protected override string Title => _family?.Name ?? "Family";
+    protected override bool RequiresSignIn => true;
+    protected override string Key => Id.ToString();
+
+    protected override async Task LoadAsync()
+    {
+        var me = await Session.MeAsync();
+        _platform = me?.IsPlatformAdmin == true;
+        var family = (await Api.GetAsync<List<FamilyDetailDto>>("api/v1/families")).FirstOrDefault(f => f.Id == Id)
+            ?? throw Missing();
+        _towers = (await Data.LoadAsync()).Mine.Where(t => t.FamilyId == Id).ToList();
+        _areas = Session.SeesAreas(me)
+            ? (await Api.GetAsync<List<AreaDto>>("api/v1/areas")).Where(a => a.Families.Any(f => f.Id == Id)).ToList()
+            : [];
+
+        _family = family;
+        (_name, _description, _email, _phone, _address, _website, _active) = (family.Name, family.Description ?? "",
+            family.ContactEmail ?? "", family.ContactPhone ?? "", family.Address ?? "", family.WebsiteUrl ?? "", family.IsActive);
+    }
+
+    private Task SaveAsync()
+    {
+        var before = _family!;
+        static string? Changed(string now, string? was) => now != (was ?? "") ? now : null;
+        return ActAsync(() => Api.SendAsync(HttpMethod.Patch, $"api/v1/families/{Id}", new FamilyRequest
+        {
+            Name = Changed(_name, before.Name),
+            Description = Changed(_description, before.Description),
+            ContactEmail = Changed(_email, before.ContactEmail),
+            ContactPhone = Changed(_phone, before.ContactPhone),
+            Address = Changed(_address, before.Address),
+            WebsiteUrl = Changed(_website, before.WebsiteUrl),
+            IsActive = _active != before.IsActive ? _active : null
+        }), "Saved.");
+    }
+}

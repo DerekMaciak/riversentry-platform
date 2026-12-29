@@ -68,11 +68,16 @@ public class PageSmokeTests(SiteFixture site)
         await Expect(page.Locator(".app-header")).ToBeVisibleAsync();
         await Expect(page.Locator("nav.nav-rail")).ToHaveCountAsync(1);
         await Expect(page.Locator(".app-footer")).ToHaveCountAsync(1);
-        var menuButton = page.Locator(".mobile-nav-toggle");
         if (viewport == "phone")
-            await Expect(menuButton).ToBeVisibleAsync();
+        {
+            await Expect(page.Locator("nav.tabs")).ToBeVisibleAsync();
+            await Expect(page.Locator("nav.nav-rail")).ToBeHiddenAsync();
+        }
         else
-            await Expect(menuButton).ToBeHiddenAsync();
+        {
+            await Expect(page.Locator("nav.tabs")).ToBeHiddenAsync();
+            await Expect(page.Locator("nav.nav-rail")).ToBeVisibleAsync();
+        }
         await browser.AssertHealthyAsync();
     }
 }
