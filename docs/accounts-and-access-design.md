@@ -156,8 +156,7 @@ closed while the store app uses it. What is sold is therefore health, history an
 
 ## Things in today's code that affect this
 
-- Startup seeding rewrites tower fields, including family, on every restart. It must stop before
-  anyone edits towers in an admin screen.
+- Startup seeding now leaves records a person edited or deleted alone (done in phase 1).
 - Towers do not send anything to the platform yet. Health, alarms and licensing depend on it.
 - [push-notifications-plan.md](push-notifications-plan.md) sends alerts from an unprotected admin
   page. Do not build that part until sign-in and roles exist.

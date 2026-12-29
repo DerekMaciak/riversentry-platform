@@ -95,6 +95,10 @@ needs the owner. Do not touch production or the store app without the owner.
   incident ID and family clear. Not merged, not flashed, needs tests on two lab towers. **Until the
   update guard fix is installed, do not send firmware updates to towers in service:** an alarm may
   not hold or cancel the install.
+- Phase 1 (database foundation) is on `dev` and deployed to dev. Seed data now applies at startup without
+  migrations and skips records a person edited. Open questions are under "Phase 1 notes" in the plan.
+  To confirm with the owner: which capabilities each device type has (the notes above say RG-1A has
+  everything except a water sensor; only lights, speaker and no water sensor are set so far).
 - Known bug: in mobile-app mode, the "Back to Devices" link on "Device not found" loses
   `shell=mobile` behaviour.
 - Plan phase status is in [implementation-plan.md](implementation-plan.md). Phases are run one at a
