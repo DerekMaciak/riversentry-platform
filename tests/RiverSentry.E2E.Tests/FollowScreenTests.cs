@@ -1,3 +1,4 @@
+using Microsoft.EntityFrameworkCore;
 using Microsoft.Playwright;
 using RiverSentry.Api.IntegrationTests;
 using RiverSentry.Contracts.Identity;
@@ -10,8 +11,19 @@ namespace RiverSentry.E2E.Tests;
 
 /// <summary>Choosing which other families' towers a family follows, on a phone and a desktop.</summary>
 [Collection(SiteCollection.Name)]
-public class FollowScreenTests(SiteFixture site)
+public class FollowScreenTests(SiteFixture site) : IAsyncLifetime
 {
+    private readonly List<Guid> _added = [];
+
+    public Task InitializeAsync() => Task.CompletedTask;
+
+    /// <summary>The database is shared, and other tests count the private towers in it.</summary>
+    public async Task DisposeAsync() => await site.DbAsync(async db =>
+    {
+        db.RemoveRange(await db.Devices.Where(d => _added.Contains(d.Id)).ToListAsync());
+        return await db.SaveChangesAsync();
+    });
+
     private async Task<(Device, FollowerTower)> AddTowerAsync(Family family, string name, double latitude)
     {
         var mac = "E2EF" + Guid.NewGuid().ToString("N")[..8].ToUpperInvariant();
@@ -38,6 +50,7 @@ public class FollowScreenTests(SiteFixture site)
                 });
             return db.SaveChangesAsync();
         });
+        _added.Add(device.Id);
         return (device, new FollowerTower(mac, text, identity));
     }
 

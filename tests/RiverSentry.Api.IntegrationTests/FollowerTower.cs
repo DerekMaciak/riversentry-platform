@@ -104,7 +104,13 @@ internal sealed class FollowerTower(string mac, string uploadKey, SimulatorKey i
         }
 
         var version = BinaryPrimitives.ReadUInt32LittleEndian(frame.AsSpan(16));
-        if (version < Accepted) { Result = FollowResult.OldVersion; return; }
+        // Already holding exactly that content (contract section 3, check 2).
+        if (SHA256.HashData(List.SelectMany(FollowWire.Payload).ToArray()).AsSpan().SequenceEqual(frame.AsSpan(56, 32)))
+        {
+            (Accepted, Origin, Result) = (Math.Max(Accepted, version), FollowOrigin.Platform, FollowResult.Applied);
+            return;
+        }
+        if (version <= Accepted) { Result = FollowResult.OldVersion; return; }
         var replace = (frame[20] & FollowWire.ReplaceSiteChange) != 0;
         if (Origin == FollowOrigin.Site && !replace || !frame.AsSpan(24, 32).SequenceEqual(Digest))
         {

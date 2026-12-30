@@ -82,6 +82,10 @@ warning for a unit without it. CS-1A is not yet defined.
 - Health is sent to the cloud and stored.
 - Alarms travel as fast as possible; no tower-count limit.
 - Clearing an alarm clears the whole family; every alarm has an ID.
+- A family follows chosen towers of other families and sounds when any one of them is actually wet (no
+  daisy chain; towers in between only pass the warning on). Only River Sentry administrators and
+  technicians set this, on the platform (preferred) or quickly in the controller app over Bluetooth
+  ([follow-lists.md](follow-lists.md)).
 
 ## How the owner wants work done
 
