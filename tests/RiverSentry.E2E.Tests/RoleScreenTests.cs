@@ -21,7 +21,7 @@ public class RoleScreenTests(SiteFixture site)
         return role switch
         {
             Role.SignedOut => [.. everyone, "/families", "/users", "/audit", "/api-clients"],
-            Role.NoAccess => [.. everyone, "/families", "/users", "/api-clients"],
+            Role.NoAccess => [.. everyone, "/families", "/users", "/api-clients", "/phone-credentials"],
             Role.Viewer => [.. everyone, "/families", family, $"/device/{site.PrivateDeviceId}", "/audit"],
             Role.Administrator or Role.Owner =>
                 [.. everyone, "/families", family, "/users", $"/towers/{site.PrivateDeviceId}/edit"],
@@ -29,7 +29,7 @@ public class RoleScreenTests(SiteFixture site)
             _ =>
             [
                 .. everyone, "/areas", $"/areas/{site.AreaId}", "/families", family, "/users", "/users/{me}",
-                "/device-types", "/remote", "/audit", "/api-clients", "/tower-keys", $"/towers/{site.PrivateDeviceId}/edit", $"/device/{site.PrivateDeviceId}"
+                "/device-types", "/remote", "/audit", "/api-clients", "/phone-credentials", "/tower-keys", $"/towers/{site.PrivateDeviceId}/edit", $"/device/{site.PrivateDeviceId}"
             ]
         };
     }

@@ -52,7 +52,9 @@ public sealed class SiteFixture : IAsyncLifetime
                 ["RateLimits__AnonymousPerMinute"] = "100000",
                 ["RemoteCommands__CommandKey"] = Remote.CommandKey,
                 ["RemoteCommands__CommandCertificate"] = Convert.ToHexString(Remote.CommandCertificate),
-                ["RemoteCommands__Owner"] = People[Role.Admin].Email
+                ["RemoteCommands__Owner"] = People[Role.Admin].Email,
+                // A throwaway issuer key for phone certificates, new every run.
+                ["PhoneCredentials__IssuerKey"] = PhoneIssuerKey()
             });
             await AddTestTowerAsync();
             await AddPeopleAsync();
@@ -73,6 +75,12 @@ public sealed class SiteFixture : IAsyncLifetime
             throw;
         }
     }
+    private static string PhoneIssuerKey()
+    {
+        using var key = System.Security.Cryptography.ECDsa.Create(System.Security.Cryptography.ECCurve.NamedCurves.nistP256);
+        return Convert.ToBase64String(key.ExportPkcs8PrivateKey());
+    }
+
     private static Task<AppProcess> StartWebAsync(string apiBaseUrl) =>
         AppProcess.StartAsync("RiverSentry.Web", new Dictionary<string, string>
         {
