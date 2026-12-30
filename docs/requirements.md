@@ -113,6 +113,8 @@ needs the owner. Do not touch production or the store app without the owner.
   [licensed-api.md](licensed-api.md) and "Phase 5 notes" in the plan.
 - Tower identity keys and signed records, platform side, are on `dev`: see
   [tower-identity.md](tower-identity.md). Staff only; no tower or controller signs yet.
+- Phone certificates, stage 1, platform side: see [phone-certificates.md](phone-certificates.md). The dev
+  issuer key app setting still has to be set.
 - Phase 6 (platform mobile app: every website page in the app, sign-in, DEV build beside the store app) is
   on `dev`; see [platform-app.md](platform-app.md) and "Phase 6 notes" in the plan. The store build is
   unchanged. A real sign-in in the app, iOS and a physical phone have not been tried.
