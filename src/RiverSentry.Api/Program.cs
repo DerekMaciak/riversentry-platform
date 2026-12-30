@@ -46,6 +46,15 @@ builder.Services.AddSingleton<FollowEntitlements>();
 builder.Services.AddHostedService<NotificationWorker>();
 builder.Services.AddMemoryCache();
 
+// Remote tower commands (docs/remote-commands.md)
+builder.Services.AddSingleton<RiverSentry.Api.Remote.RemoteSigner>();
+builder.Services.AddSingleton<RiverSentry.Api.Remote.RemoteOwner>();
+builder.Services.AddSingleton(services => RiverSentry.Api.Remote.RemoteMfaPolicy.From(
+    services.GetRequiredService<IConfiguration>(), services.GetRequiredService<IHostEnvironment>()));
+builder.Services.AddScoped<RiverSentry.Api.Remote.RemoteJournal>();
+builder.Services.AddScoped<RiverSentry.Api.Remote.RemoteCommandService>();
+builder.Services.AddScoped<RiverSentry.Api.Remote.RemoteDelivery>();
+
 // Licensed API and its webhooks
 builder.AddRiverSentryLicensing();
 

@@ -1,5 +1,3 @@
-using System.Security.Cryptography;
-using System.Text;
 using Microsoft.AspNetCore.Authorization;
 using Microsoft.AspNetCore.Mvc;
 using Microsoft.AspNetCore.SignalR;
@@ -26,7 +24,7 @@ public sealed class IngestController(
     Notifications.NotificationSignal notifications)
     : ControllerBase
 {
-    public const string Scheme = "Tower ";
+    public const string Scheme = TowerAuth.Scheme;
 
     /// <summary>Sent to every screen after an upload changed something. It carries no data.</summary>
     public const string ChangedMessage = "TowersChanged";
@@ -35,20 +33,8 @@ public sealed class IngestController(
     [RequestSizeLimit(IngestRequest.MaxBytes)]
     public async Task<IActionResult> Upload(CancellationToken ct)
     {
-        var header = Request.Headers.Authorization.ToString();
-        var parsed = header.StartsWith(Scheme, StringComparison.Ordinal)
-            ? TowerKeyText.Parse(header[Scheme.Length..].Trim())
-            : null;
-        if (parsed is not { } presented) return await RefuseAsync(401, null, "No tower key");
-
-        var key = await db.TowerKeys.Include(k => k.Device).SingleOrDefaultAsync(k => k.Id == presented.KeyId, ct);
-        var matches = key is not null && CryptographicOperations.FixedTimeEquals(
-            Encoding.ASCII.GetBytes(TowerKeyText.Hash(presented.Secret)), Encoding.ASCII.GetBytes(key.SecretHash));
-        if (!matches) return await RefuseAsync(401, presented.KeyId.ToString(), "Wrong tower key");
-        if (key!.RevokedAt is not null) return await RefuseAsync(401, key.Id.ToString(), "Revoked tower key");
-
+        if (await TowerAuth.KeyAsync(HttpContext, db, ct) is not { } key) return StatusCode(401);
         var gateway = key.Device;
-        HttpContext.Items[HttpCurrentActor.TowerItem] = gateway.Id;
 
         using var body = new MemoryStream();
         try

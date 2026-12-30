@@ -1,0 +1,389 @@
+@implements IDisposable
+@inject ClientClock Clock
+@inject PlatformApi Api
+@inject ShellState Shell
+
+@* Remote controls for one tower or one family. Only what a tower signed is called confirmed. *@
+<section class="card stack remote-controls">
+    <h2>Remote controls</h2>
+    @if (_overview is null)
+    {
+        @if (_error is null)
+        {
+            <p class="muted">Loading…</p>
+        }
+        else
+        {
+            <p class="form-error" role="alert">Could not load the remote controls. This says nothing about the towers. @_error</p>
+        }
+    }
+    else
+    {
+        var data = _overview;
+        @if (_stale is not null)
+        {
+            <p class="form-error" role="alert">Could not refresh: what is shown may be out of date. @_stale</p>
+        }
+        @if (data.Frozen)
+        {
+            <div class="alert warn" role="alert">
+                <div class="body">
+                    <strong class="head">Signing is stopped</strong>
+                    Only enable can be sent. @data.FrozenBy, @(data.FrozenAt is { } frozen ? Clock.When(frozen) : ""): @data.FrozenReason
+                </div>
+            </div>
+        }
+        @if (data.Unavailable is not null)
+        {
+            <p class="status-note">Not available: @data.Unavailable Nothing can be sent.</p>
+        }
+
+        <ul class="rows remote-towers">
+            @foreach (var tower in data.Towers)
+            {
+                <li class="row" @key="tower.TowerId">
+                    <span class="grow">
+                        <b>@tower.Name</b>
+                        @if (tower.Disable != "none")
+                        {
+                            <span class="not-protected">NOT PROTECTED: disabled @(tower.Disable == "permanent" ? "until River Sentry enables it" : tower.DisabledUntil is { } until ? $"until {Clock.When(until)}" : "for a time")@(tower.ConfirmedAt is { } at ? $" (confirmed {Clock.When(at)})" : "")</span>
+                            @if (tower.PermanentPending)
+                            {
+                                <span class="small">Permanent not yet signed or confirmed.</span>
+                            }
+                        }
+                        else
+                        {
+                            <span class="small">Not disabled by River Sentry.</span>
+                        }
+                        @if (tower.WaterWet)
+                        {
+                            <span class="small not-protected">Water sensor reads WET.</span>
+                        }
+                        @if (tower.ActiveIncidents > 0)
+                        {
+                            <span class="small">Active alarm received.</span>
+                        }
+                        <span class="small muted">@(!tower.CanBeCommanded ? tower.WhyNot : tower.LastAnswerAt is { } heard ? $"Last signed answer {Clock.When(heard)}" : "No signed answer to remote commands yet.")</span>
+                    </span>
+                </li>
+            }
+        </ul>
+
+        @if (data.MayCommand && data.Unavailable is null && Chosen)
+        {
+            @if (data.MfaNeeded)
+            {
+                <p class="status-note">Your sign-in shows no second step. Sign out and sign in again with it before commanding.</p>
+            }
+            <form class="stack remote-form" @onsubmit="ReviewAsync">
+                <label class="field">
+                    <span>Command</span>
+                    <select id="remote-action" value="@_action" @onchange="e => Choose(e.Value?.ToString())">
+                        <option value="">Choose…</option>
+                        <option value="alarmOff" disabled="@data.Frozen">Turn alarm off</option>
+                        <option value="disable" disabled="@data.Frozen">Disable for some hours</option>
+                        <option value="permanent" disabled="@data.Frozen">Disable permanently</option>
+                        <option value="enable">Enable again</option>
+                    </select>
+                </label>
+                @if (_action == "disable")
+                {
+                    <label class="field"><span>Hours (1 to 72)</span><input id="remote-hours" type="number" min="1" max="72" @bind="_hours" /></label>
+                }
+                @if (_action.Length > 0)
+                {
+                    <label class="field">
+                        <span>Why</span>
+                        <select id="remote-reason-code" @bind="_reasonCode">
+                            <option value="1">False alarm</option>
+                            <option value="2">Testing or maintenance</option>
+                            <option value="3">Damaged or removed</option>
+                            <option value="4">Other</option>
+                        </select>
+                    </label>
+                    <label class="field"><span>Reason (kept in the record)</span><input id="remote-reason" maxlength="500" @bind="_reason" @bind:event="oninput" /></label>
+                    <div class="actions"><button type="submit" class="btn" disabled="@_busy">Review</button></div>
+                }
+            </form>
+
+            @if (_review)
+            {
+                <div class="alert warn remote-confirm" role="alertdialog" aria-label="Confirm the command">
+                    <div class="body stack">
+                        <strong class="head">@Question</strong>
+                        <span>@Consequence</span>
+                        <ul>
+                            @foreach (var tower in data.Towers)
+                            {
+                                <li><b>@tower.Name</b>@(tower.FamilyName is null ? "" : $" ({tower.FamilyName})")@(tower.WaterWet ? ": water sensor reads WET" : "")@(tower.CanBeCommanded ? "" : ": cannot be commanded")</li>
+                            }
+                        </ul>
+                        <label class="field"><span>Type @Expected to confirm</span><input id="remote-confirm" autocomplete="off" @bind="_confirm" @bind:event="oninput" /></label>
+                        <div class="actions">
+                            <button type="button" class="btn danger" disabled="@(_busy || !Confirmed)" @onclick="SendAsync">Send request</button>
+                            <button type="button" class="btn" @onclick="() => _review = false">Back</button>
+                        </div>
+                    </div>
+                </div>
+            }
+        }
+        else if (!data.MayCommand)
+        {
+            <p class="muted">Only River Sentry's named owner can command a tower.</p>
+        }
+
+        <ActionNote Error="@_error" Done="@_done" />
+
+        @if (data.Commands.Count > 0)
+        {
+            <h3>Commands</h3>
+            <ul class="rows remote-commands">
+                @foreach (var batch in data.Commands.GroupBy(c => c.BatchId).Take(10))
+                {
+                    var towers = batch.Select(c => c.TowerId).Distinct().Count();
+                    @if (towers > 1)
+                    {
+                        var confirmed = batch.Where(c => c.Status == "confirmed").Select(c => c.TowerId).Distinct().Count();
+                        var missing = batch.Where(c => c.Status != "confirmed" && batch.All(o => o.TowerId != c.TowerId || o.Status != "confirmed")).Select(c => c.TowerName).Distinct().ToList();
+                        <li class="row">
+                            <span class="grow"><b>@confirmed of @towers towers confirmed</b>@if (missing.Count > 0) {<span class="small">Not confirmed: @string.Join(", ", missing)</span>}</span>
+                        </li>
+                    }
+                    @foreach (var command in batch)
+                    {
+                        <li class="row remote-command" @key="command.Id" data-status="@command.Status">
+                            <span class="grow">
+                                <b>@Title(command) · @command.TowerName</b>
+                                <span class="badge @Css(command.Status)">@command.Status.ToUpperInvariant()</span>
+                                <span class="small">@command.Summary</span>
+                                <span class="small muted">@Clock.When(command.RequestedAt)@(command.RequestedBy is null ? "" : $" by {command.RequestedBy}") · @command.Reason</span>
+                                @if (command.SignatureNeeded is { } sign && data.MayCommand)
+                                {
+                                    <details>
+                                        <summary>Sign the permanent part with the security key</summary>
+                                        <p class="small">On the computer that holds the permanent key, run:</p>
+                                        <code>@sign.Command</code>
+                                        @if (sign.CertificateNeeded)
+                                        {
+                                            <p class="small">The first time, also the certificate:</p>
+                                            <code>py -3 scripts/remote_commands.py cert permanent --serial 1 --root root-main</code>
+                                            <label class="field"><span>Certificate (hex)</span><textarea class="hex" @bind="_certificate"></textarea></label>
+                                        }
+                                        <label class="field"><span>Signed command (hex)</span><textarea class="hex" @bind="_signature"></textarea></label>
+                                        <div class="actions"><button type="button" class="btn" disabled="@_busy" @onclick="() => SignAsync(command.Id)">Upload signature</button></div>
+                                    </details>
+                                }
+                            </span>
+                            @if (command.Open && data.MayCommand && command.Action != "enable")
+                            {
+                                <button type="button" class="btn" disabled="@_busy" @onclick="() => CancelAsync(command.Id)">@(_cancel == command.Id ? "Confirm cancel" : "Cancel")</button>
+                            }
+                        </li>
+                    }
+                }
+            </ul>
+        }
+
+        @if (data.MayFreeze && (!data.Frozen || data.MayCommand))
+        {
+            <details class="remote-freeze">
+                <summary>@(data.Frozen ? "Allow signing again" : "Stop all signing")</summary>
+                <p class="small">@(data.Frozen ? "Commands can be signed again." : "Nothing but enable is signed until the owner lifts it. Commands already applied by towers stay.")</p>
+                <label class="field"><span>Reason</span><input id="remote-freeze-reason" @bind="_freezeReason" @bind:event="oninput" /></label>
+                <div class="actions"><button type="button" class="btn danger" disabled="@_busy" @onclick="() => FreezeAsync(!data.Frozen)">@(data.Frozen ? "Allow signing" : "Stop signing now")</button></div>
+            </details>
+        }
+    }
+</section>
+
+@code {
+    [Parameter] public Guid? TowerId { get; set; }
+    [Parameter] public Guid? FamilyId { get; set; }
+
+    private RemoteOverviewDto? _overview;
+    private string _action = "";
+    private int _hours = 24;
+    private int _reasonCode = 1;
+    private string _reason = "";
+    private string _confirm = "";
+    private string _certificate = "";
+    private string _signature = "";
+    private string _freezeReason = "";
+    private bool _review;
+    private bool _busy;
+    private Guid? _cancel;
+    private string? _error;
+    private string? _stale;
+    private string? _done;
+    private (Guid?, Guid?) _loaded;
+    private readonly CancellationTokenSource _closed = new();
+
+    private string Query => TowerId is { } t ? $"?towerId={t}" : FamilyId is { } f ? $"?familyId={f}" : "";
+
+    private bool Single => TowerId is not null;
+    private bool Chosen => TowerId is not null || FamilyId is not null;
+
+    private string Expected => (Single ? _overview?.Towers.FirstOrDefault()?.Name : _overview?.Towers.FirstOrDefault()?.FamilyName) ?? "";
+
+    private bool Confirmed => string.Equals(_confirm.Trim(), Expected.Trim(), StringComparison.OrdinalIgnoreCase) && Expected.Length > 0;
+
+    private string Question => _action switch
+    {
+        "alarmOff" => "Turn the alarm off?",
+        "disable" => $"Disable for {_hours} hours?",
+        "permanent" => "Disable permanently?",
+        _ => "Enable again?"
+    };
+
+    private string Consequence => _action switch
+    {
+        "alarmOff" => "The siren and lights stop. A sensor that is still wet sounds again after 5 minutes. Other families already warned are not silenced.",
+        "disable" => "It stops protecting: its own water sensor raises no alarm and nobody is warned by it. It still sounds other towers' alarms.",
+        "permanent" => "It stops protecting until River Sentry enables it, and stays silent for other towers' alarms. First a 72 hour disable; the permanent part needs the security key.",
+        _ => "It protects again once the tower confirms."
+    };
+
+    private static string Title(RemoteCommandDto c) => c.Action switch
+    {
+        "alarmOff" => "Alarm off",
+        "disable" => $"Disable {c.Hours} h",
+        "permanent" => c.Stage == 2 ? "Permanent (security key part)" : "Permanent (first 72 h)",
+        _ => "Enable"
+    };
+
+    private static string Css(string status) => status switch
+    {
+        "confirmed" => "ok", "refused" => "fault", "expired" => "fault", "cancelled" => "plain", _ => "unknown"
+    };
+
+    private void Choose(string? action)
+    {
+        _action = action ?? "";
+        _review = false;
+        _done = _error = null;
+    }
+
+    protected override async Task OnInitializedAsync()
+    {
+        await LoadAsync();
+        _ = RepeatAsync();
+    }
+
+    protected override async Task OnParametersSetAsync()
+    {
+        if (_loaded == (TowerId, FamilyId)) return;
+        var first = _loaded == default;
+        _loaded = (TowerId, FamilyId);
+        if (first) return;
+        (_overview, _action, _review, _confirm, _done, _error) = (null, "", false, "", null, null);
+        await LoadAsync();
+    }
+
+    private async Task LoadAsync()
+    {
+        try
+        {
+            var loaded = await Api.GetAsync<RemoteOverviewDto>("api/v1/remote" + Query);
+            // Without a choice of one tower or family there is nothing to command, only the record.
+            _overview = Chosen ? loaded : loaded with { Towers = loaded.Towers.Where(t => t.Disable != "none").ToList() };
+            // A first load that failed is answered by this one.
+            if (_stale is not null) _error = null;
+            _stale = null;
+        }
+        catch (Exception ex) when (ex is ApiProblem or HttpRequestException or TaskCanceledException)
+        {
+            var why = ex is ApiProblem ? ex.Message : "The service could not be reached.";
+            if (_overview is null) _error = why;
+            _stale = why;
+        }
+    }
+
+    private Task ReviewAsync()
+    {
+        _done = null;
+        _error = !Chosen ? "Choose one tower or one family first."
+            : _reason.Trim().Length < 5 ? "Give a reason (at least 5 characters)." : null;
+        _review = _error is null && _action.Length > 0;
+        _confirm = "";
+        return Task.CompletedTask;
+    }
+
+    private Task SendAsync() => DoAsync(async () =>
+    {
+        var result = await Api.SendAsync<RemoteRequestedDto>(HttpMethod.Post, "api/v1/remote/commands",
+            new RemoteRequestDto(_action, TowerId, FamilyId, _action == "disable" ? _hours : null, _reasonCode, _reason, _confirm));
+        _review = false;
+        _action = "";
+        var skipped = result.Skipped.Count == 0 ? ""
+            : " Left out: " + string.Join(" ", result.Skipped.Select(s => $"{s.Name}: {s.Why}"));
+        return "Requested. It is not done until each tower confirms it." + skipped;
+    });
+
+    private Task CancelAsync(Guid id)
+    {
+        if (_cancel != id)
+        {
+            _cancel = id;
+            return Task.CompletedTask;
+        }
+        _cancel = null;
+        return DoAsync(async () =>
+        {
+            var result = await Api.SendAsync<RemoteCommandDto>(HttpMethod.Post, $"api/v1/remote/commands/{id}/cancel", null);
+            return result.Action == "enable"
+                ? "An enable was requested. Until the tower confirms it, the first command may have applied."
+                : "Cancelled. " + result.Summary;
+        });
+    }
+
+    private Task SignAsync(Guid id) => DoAsync(async () =>
+    {
+        await Api.SendAsync<RemoteCommandDto>(HttpMethod.Post, $"api/v1/remote/commands/{id}/signature",
+            new RemoteSignatureDto(_signature, _certificate.Length > 0 ? _certificate : null));
+        _signature = _certificate = "";
+        return "Signature accepted. It is not done until the tower confirms it.";
+    });
+
+    private Task FreezeAsync(bool frozen) => DoAsync(async () =>
+    {
+        await Api.SendAsync(HttpMethod.Post, "api/v1/remote/freeze", new RemoteFreezeDto(frozen, _freezeReason));
+        _freezeReason = "";
+        return frozen ? "Signing is stopped." : "Signing is allowed again.";
+    });
+
+    private async Task DoAsync(Func<Task<string>> action)
+    {
+        _busy = true;
+        _error = _done = null;
+        try
+        {
+            _done = await action();
+        }
+        catch (ApiProblem problem)
+        {
+            _error = problem.Message;
+        }
+        await LoadAsync();
+        _busy = false;
+    }
+
+    private async Task RepeatAsync()
+    {
+        using var timer = new PeriodicTimer(TimeSpan.FromSeconds(10));
+        try
+        {
+            while (await timer.WaitForNextTickAsync(_closed.Token))
+                await InvokeAsync(async () =>
+                {
+                    await LoadAsync();
+                    StateHasChanged();
+                });
+        }
+        catch (Exception ex) when (ex is OperationCanceledException or ObjectDisposedException)
+        {
+        }
+    }
+
+    public void Dispose() => _closed.Cancel();
+}

@@ -34,7 +34,8 @@ public class Follow
 
 public enum NotificationKind : byte
 {
-    Alarm = 1, Drill, AlarmEnded, DrillEnded, NotHeard, HeardAgain, Fault, FaultCleared, Disarmed, Armed
+    Alarm = 1, Drill, AlarmEnded, DrillEnded, NotHeard, HeardAgain, Fault, FaultCleared, Disarmed, Armed,
+    RemoteRequested, RemoteDisabled, RemoteEnabled, RemoteSilenced, RemoteProblem
 }
 
 /// <summary>One line of a person's inbox. It is written once; only <see cref="ReadAt"/> changes.</summary>

@@ -33,6 +33,7 @@ public static class NavItems
             items.Add(new("tower-keys", "Tower keys", "key", true));
         if (me?.IsPlatformAdmin == true)
         {
+            items.Add(new("remote", "Remote controls", "tower", true));
             items.Add(new("device-types", "Device types", "types", true));
             items.Add(new("api-clients", "Licensed API", "key", true));
             items.Add(new("audit", "Audit log", "log", true));

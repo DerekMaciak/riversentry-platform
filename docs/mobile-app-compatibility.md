@@ -43,6 +43,9 @@ The app keeps its own compiled copy of `DeviceDto` and the `DeviceState` enum. R
   ([tower-identity.md](tower-identity.md)). The current app shows the word "Unknown" on cards and detail, but
   its Android and iOS map pins draw state 0 as white text on a white badge, so the label cannot be read
   there: fixing that needs a store release.
+- **Meaning, not shape (2026-12-30):** a tower disabled by River Sentry is `state` 6 (Offline; 0 once a timed
+  disable ends and nothing newer is heard), `isOnline` false, and `name` ends in ` (DISABLED)`
+  ([remote-commands.md](remote-commands.md)).
 - **OK:** adding new endpoints or new routes (for example `/api/v2/...`).
 
 ## 2. Website pages the app displays (inside WebViews)

@@ -50,6 +50,7 @@ ignore those you do not know, and treat an unknown word (a new alarm kind, say) 
   signature backs it. No tower in service signs yet, so expect `false`; treat an unverified alarm as an alarm.
 - `location` and `status` need `status`; `health` needs `health`; `activeAlarms` needs `alarms`. Otherwise null.
 - `status.state`: `armed`, `disarmed`, `alarm` or `unknown`.
+- `disabled`: River Sentry has disabled the tower; it is not protecting and is never reported as `armed`.
 - `health.overall`: `ok`, `warning`, `fault`, `incomplete` or `unknown`.
 - A model without software (RS-1A) is always `armed` with `lastMeasuredAt` null. **Otherwise a tower not measured in the last 30 minutes is `unknown`**, with no voltages or water readings. Known
   faults stay listed. An alarm is never cleared just because it is old.

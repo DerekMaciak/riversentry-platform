@@ -49,6 +49,10 @@ public class RiverSentryDbContext : DbContext
     public DbSet<UserNotification> UserNotifications => Set<UserNotification>();
     public DbSet<TowerWatch> TowerWatches => Set<TowerWatch>();
     public DbSet<TowerHistory> TowerHistory => Set<TowerHistory>();
+    public DbSet<RemoteCommand> RemoteCommands => Set<RemoteCommand>();
+    public DbSet<RemoteTowerState> RemoteTowerStates => Set<RemoteTowerState>();
+    public DbSet<RemoteEvent> RemoteEvents => Set<RemoteEvent>();
+    public DbSet<RemoteFreeze> RemoteFreezes => Set<RemoteFreeze>();
 
     public DbSet<ApiClient> ApiClients => Set<ApiClient>();
     public DbSet<ApiClientKey> ApiClientKeys => Set<ApiClientKey>();
@@ -125,6 +129,7 @@ public class RiverSentryDbContext : DbContext
             e.Ignore(d => d.IsPubliclyVisible);
             e.Ignore(d => d.ReportsState);
             e.Ignore(d => d.ShownState);
+            e.Ignore(d => d.IsDisabled);
 
             // Relationships
             e.HasOne(d => d.ProductType)
@@ -135,6 +140,45 @@ public class RiverSentryDbContext : DbContext
                 .WithMany(f => f.Devices)
                 .HasForeignKey(d => d.FamilyId)
                 .OnDelete(DeleteBehavior.SetNull);
+        });
+
+        // Remote control
+        modelBuilder.Entity<RemoteCommand>(e =>
+        {
+            e.HasKey(c => c.Id);
+            e.HasIndex(c => new { c.DeviceId, c.Number }).IsUnique();
+            e.HasIndex(c => c.Status);
+            e.HasIndex(c => new { c.RequestedByUserId, c.RequestedAt });
+            e.Property(c => c.Reason).HasMaxLength(500);
+            e.Property(c => c.Incidents).HasMaxLength(200);
+            e.Property(c => c.Note).HasMaxLength(500);
+            e.Property(c => c.KeyId).HasMaxLength(8);
+            e.Property(c => c.PermanentSignature).HasMaxLength(64);
+            e.Property(c => c.PermanentCertificate).HasMaxLength(134);
+            e.Property(c => c.Frame).HasMaxLength(161);
+            e.Property(c => c.Version).IsRowVersion();
+            e.HasOne(c => c.Device).WithMany().HasForeignKey(c => c.DeviceId).OnDelete(DeleteBehavior.Cascade);
+        });
+        modelBuilder.Entity<RemoteTowerState>(e =>
+        {
+            e.HasKey(s => s.DeviceId);
+            e.Property(s => s.KeyId).HasMaxLength(8);
+            e.Property(s => s.Version).IsRowVersion();
+            e.HasOne(s => s.Device).WithMany().HasForeignKey(s => s.DeviceId).OnDelete(DeleteBehavior.Cascade);
+        });
+        modelBuilder.Entity<RemoteEvent>(e =>
+        {
+            e.HasKey(x => x.Id);
+            e.HasIndex(x => new { x.DeviceId, x.At });
+            e.Property(x => x.What).HasMaxLength(200);
+            e.Property(x => x.Detail).HasMaxLength(600);
+            e.HasOne(x => x.Device).WithMany().HasForeignKey(x => x.DeviceId).OnDelete(DeleteBehavior.Cascade);
+        });
+        modelBuilder.Entity<RemoteFreeze>(e =>
+        {
+            e.HasKey(f => f.Id);
+            e.Property(f => f.Id).ValueGeneratedNever();
+            e.Property(f => f.Reason).HasMaxLength(500);
         });
 
         // DeviceStatus

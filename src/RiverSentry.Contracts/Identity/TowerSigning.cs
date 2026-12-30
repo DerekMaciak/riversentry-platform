@@ -11,7 +11,7 @@ public enum KeyProtection : byte { Software = 1, Hsm = 2, HsmAttested = 3 }
 
 public enum SignedMessage : byte
 {
-    Event = 1, Status = 2, Registration = 3, Phone = 4, UploadRequest = 5, SuccessionOld = 6, SuccessionNew = 7
+    Event = 1, Status = 2, Registration = 3, Phone = 4, UploadRequest = 5, SuccessionOld = 6, SuccessionNew = 7, CommandResult = 8
 }
 
 /// <summary>How far a stored record can be trusted.</summary>

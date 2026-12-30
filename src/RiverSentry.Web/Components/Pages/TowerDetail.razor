@@ -46,7 +46,11 @@
                             <span class="badge unknown">Unverified</span>
                         }
                     </div>
-                    @if (tower.Disarmed && !tower.IsAlarm)
+                    @if (tower.Disabled)
+                    {
+                        <p class="status-note not-protected">NOT PROTECTED: disabled by River Sentry @(tower.DisabledUntil is { } until ? $"until {Clock.When(until)}" : "until River Sentry enables it").</p>
+                    }
+                    @if (tower.Disarmed && !tower.Disabled && !tower.IsAlarm)
                     {
                         <p class="status-note">Disarmed: it is not watching for water.</p>
                     }
@@ -266,13 +270,9 @@
                 </section>
             }
 
-            @* Remote controls (silence, disable) are being designed separately. They go here. *@
-            @if (_platform)
+            @if (_platform || _mine?.Role >= AccessRole.Administrator)
             {
-                <section class="card remote-controls">
-                    <h2>Remote controls</h2>
-                    <p class="muted">Not available yet: this page cannot silence, disable or command a tower.</p>
-                </section>
+                <RemotePanel TowerId="DeviceId" />
             }
 
             <section class="card section" id="events">

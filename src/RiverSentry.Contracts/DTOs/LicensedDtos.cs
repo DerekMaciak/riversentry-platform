@@ -26,9 +26,11 @@ public sealed record LicensedHealthDto(
 /// <param name="Status">Null without the "status" permission.</param>
 /// <param name="Health">Null without the "health" permission.</param>
 /// <param name="ActiveAlarms">Null without the "alarms" permission.</param>
+/// <param name="Disabled">Disabled by River Sentry: it is not protecting, and its state is never "armed".</param>
 public sealed record LicensedTowerDto(
     Guid Id, string Name, LicensedFamilyDto? Family, string TypeCode, LicensedLocationDto? Location,
-    LicensedStatusDto? Status, LicensedHealthDto? Health, IReadOnlyList<LicensedAlarmDto>? ActiveAlarms);
+    LicensedStatusDto? Status, LicensedHealthDto? Health, IReadOnlyList<LicensedAlarmDto>? ActiveAlarms,
+    bool Disabled = false);
 
 /// <param name="Reality">"real", "drill" or "unknown". Treat "unknown" as real.</param>
 public sealed record LicensedAlarmDto(

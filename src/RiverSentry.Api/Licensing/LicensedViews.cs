@@ -47,7 +47,7 @@ public sealed class LicensedViews(RiverSentryDbContext db)
         {
             d.Id, d.Name, FamilyId = d.FamilyId!.Value, FamilyName = d.Family!.Name, TypeCode = d.ProductType.Code,
             Reports = d.ProductType.ReportsState != false || d.LastIngestAt != null,
-            d.Latitude, d.Longitude, d.LocationDescription
+            d.Latitude, d.Longitude, d.LocationDescription, d.RemoteDisable, d.RemoteDisabledUntil
         }).ToListAsync(ct);
         if (towers.Count == 0) return [];
 
@@ -67,19 +67,25 @@ public sealed class LicensedViews(RiverSentryDbContext db)
             var cleared = report is not null
                 && ends.Any(p => p.DeviceId == t.Id && TowerIngestService.ClearedSince(p, report));
             var status = caller.Scopes.HasFlag(LicenceScope.Status);
+            var disabled = t.RemoteDisable == 2 || t.RemoteDisable == 1
+                && t.RemoteDisabledUntil is { } until && ReportedState.AsUtc(until) > DateTime.UtcNow;
             return new LicensedTowerDto(
                 t.Id, t.Name, new LicensedFamilyDto(t.FamilyId, t.FamilyName), t.TypeCode,
                 status ? new LicensedLocationDto(t.Latitude, t.Longitude, t.LocationDescription) : null,
-                status ? Status(t.Reports, report, active, cleared) : null,
+                status ? NotArmed(Status(t.Reports, report, active, cleared), disabled) : null,
                 caller.Scopes.HasFlag(LicenceScope.Health) ? Health(report) : null,
                 caller.Scopes.HasFlag(LicenceScope.Alarms)
                     ? active.Select(p => new LicensedAlarmDto(p.IncidentId, Kind(p.AlarmKind),
                         Reality(p.AlarmKind, p.Reality), Cause(p.Cause),
                         ReportedState.AsUtc(p.OnAt ?? p.OnReceivedAt!.Value), p.OnAt is not null, null, null,
                         p.Verified)).ToList()
-                    : null);
+                    : null,
+                disabled);
         }).ToList();
     }
+
+    private static LicensedStatusDto NotArmed(LicensedStatusDto status, bool disabled) =>
+        disabled && status.State is "armed" or "unknown" ? status with { State = "disarmed" } : status;
 
     private static LicensedStatusDto Status(
         bool reports, TowerReport? report, List<IncidentTower> active, bool cleared)

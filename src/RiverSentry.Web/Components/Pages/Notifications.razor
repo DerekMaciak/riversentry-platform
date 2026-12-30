@@ -81,7 +81,9 @@
         "drill" or "drillEnded" => "drill",
         "notHeard" => "unknown",
         "fault" => "fault",
-        "disarmed" => "offline",
+        "disarmed" or "remoteDisabled" => "offline",
+        "remoteProblem" => "fault",
+        "remoteRequested" or "remoteEnabled" or "remoteSilenced" => "tower",
         _ => "bell"
     };
 

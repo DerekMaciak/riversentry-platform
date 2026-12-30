@@ -172,3 +172,14 @@ a.row:hover, button.row:hover { background: var(--surface2); }
 
 .alert .when { display: block; }
 .card .reading-time + .section-title { margin-top: 16px; }
+
+/* Disabled by River Sentry: not protecting. Never drawn like armed or plain offline. */
+.badge.disabled-tower { color: var(--alarm); border-color: var(--alarm); border-style: dashed; white-space: normal; }
+.count.disabled-tower { border: 2px dashed var(--alarm); }
+.count.disabled-tower span { color: var(--alarm); }
+.not-protected { color: var(--alarm); font-weight: 700; }
+
+.remote-controls input, .remote-controls select, .remote-controls textarea { width: 100%; max-width: 100%; }
+.remote-controls textarea.hex { font-family: monospace; min-height: 72px; }
+.remote-controls code { display: block; overflow-wrap: anywhere; font-size: .8125rem; }
+.remote-controls .row { flex-wrap: wrap; }

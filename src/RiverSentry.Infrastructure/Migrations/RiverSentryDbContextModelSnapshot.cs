@@ -632,6 +632,15 @@ namespace RiverSentry.Infrastructure.Migrations
                     b.Property<DateTime?>("RegisteredAt")
                         .HasColumnType("datetime2");
 
+                    b.Property<byte>("RemoteDisable")
+                        .HasColumnType("tinyint");
+
+                    b.Property<DateTime?>("RemoteDisableConfirmedAt")
+                        .HasColumnType("datetime2");
+
+                    b.Property<DateTime?>("RemoteDisabledUntil")
+                        .HasColumnType("datetime2");
+
                     b.Property<int>("State")
                         .HasColumnType("int");
 
@@ -1193,6 +1202,231 @@ namespace RiverSentry.Infrastructure.Migrations
                                     .HasPeriodEnd("PeriodEnd")
                                     .HasColumnName("PeriodEnd");
                             }));
+                });
+
+            modelBuilder.Entity("RiverSentry.Domain.Entities.RemoteCommand", b =>
+                {
+                    b.Property<Guid>("Id")
+                        .ValueGeneratedOnAdd()
+                        .HasColumnType("uniqueidentifier");
+
+                    b.Property<byte>("Action")
+                        .HasColumnType("tinyint");
+
+                    b.Property<DateTime?>("AnsweredAt")
+                        .HasColumnType("datetime2");
+
+                    b.Property<Guid>("BatchId")
+                        .HasColumnType("uniqueidentifier");
+
+                    b.Property<Guid>("DeviceId")
+                        .HasColumnType("uniqueidentifier");
+
+                    b.Property<bool>("Drill")
+                        .HasColumnType("bit");
+
+                    b.Property<DateTime?>("ExpiresAt")
+                        .HasColumnType("datetime2");
+
+                    b.Property<byte[]>("Frame")
+                        .HasMaxLength(161)
+                        .HasColumnType("varbinary(161)");
+
+                    b.Property<long>("FrameBoot")
+                        .HasColumnType("bigint");
+
+                    b.Property<long>("FrameDeadline")
+                        .HasColumnType("bigint");
+
+                    b.Property<string>("Incidents")
+                        .HasMaxLength(200)
+                        .HasColumnType("nvarchar(200)");
+
+                    b.Property<byte[]>("KeyId")
+                        .IsRequired()
+                        .HasMaxLength(8)
+                        .HasColumnType("varbinary(8)");
+
+                    b.Property<long>("Node")
+                        .HasColumnType("bigint");
+
+                    b.Property<string>("Note")
+                        .HasMaxLength(500)
+                        .HasColumnType("nvarchar(500)");
+
+                    b.Property<long>("Number")
+                        .HasColumnType("bigint");
+
+                    b.Property<byte>("Parameter")
+                        .HasColumnType("tinyint");
+
+                    b.Property<byte[]>("PermanentCertificate")
+                        .HasMaxLength(134)
+                        .HasColumnType("varbinary(134)");
+
+                    b.Property<byte[]>("PermanentSignature")
+                        .HasMaxLength(64)
+                        .HasColumnType("varbinary(64)");
+
+                    b.Property<string>("Reason")
+                        .IsRequired()
+                        .HasMaxLength(500)
+                        .HasColumnType("nvarchar(500)");
+
+                    b.Property<byte>("ReasonCode")
+                        .HasColumnType("tinyint");
+
+                    b.Property<DateTime>("RequestedAt")
+                        .HasColumnType("datetime2");
+
+                    b.Property<Guid>("RequestedByUserId")
+                        .HasColumnType("uniqueidentifier");
+
+                    b.Property<byte?>("Result")
+                        .HasColumnType("tinyint");
+
+                    b.Property<Guid>("ScopeId")
+                        .HasColumnType("uniqueidentifier");
+
+                    b.Property<DateTime?>("SentAt")
+                        .HasColumnType("datetime2");
+
+                    b.Property<Guid?>("SentViaDeviceId")
+                        .HasColumnType("uniqueidentifier");
+
+                    b.Property<byte>("Stage")
+                        .HasColumnType("tinyint");
+
+                    b.Property<byte>("Status")
+                        .HasColumnType("tinyint");
+
+                    b.Property<byte[]>("Version")
+                        .IsConcurrencyToken()
+                        .IsRequired()
+                        .ValueGeneratedOnAddOrUpdate()
+                        .HasColumnType("rowversion");
+
+                    b.HasKey("Id");
+
+                    b.HasIndex("Status");
+
+                    b.HasIndex("DeviceId", "Number")
+                        .IsUnique();
+
+                    b.HasIndex("RequestedByUserId", "RequestedAt");
+
+                    b.ToTable("RemoteCommands");
+                });
+
+            modelBuilder.Entity("RiverSentry.Domain.Entities.RemoteEvent", b =>
+                {
+                    b.Property<Guid>("Id")
+                        .ValueGeneratedOnAdd()
+                        .HasColumnType("uniqueidentifier");
+
+                    b.Property<DateTime>("At")
+                        .HasColumnType("datetime2");
+
+                    b.Property<Guid?>("ByUserId")
+                        .HasColumnType("uniqueidentifier");
+
+                    b.Property<Guid?>("CommandId")
+                        .HasColumnType("uniqueidentifier");
+
+                    b.Property<string>("Detail")
+                        .HasMaxLength(600)
+                        .HasColumnType("nvarchar(600)");
+
+                    b.Property<Guid>("DeviceId")
+                        .HasColumnType("uniqueidentifier");
+
+                    b.Property<string>("What")
+                        .IsRequired()
+                        .HasMaxLength(200)
+                        .HasColumnType("nvarchar(200)");
+
+                    b.HasKey("Id");
+
+                    b.HasIndex("DeviceId", "At");
+
+                    b.ToTable("RemoteEvents");
+                });
+
+            modelBuilder.Entity("RiverSentry.Domain.Entities.RemoteFreeze", b =>
+                {
+                    b.Property<int>("Id")
+                        .HasColumnType("int");
+
+                    b.Property<DateTime?>("At")
+                        .HasColumnType("datetime2");
+
+                    b.Property<Guid?>("ByUserId")
+                        .HasColumnType("uniqueidentifier");
+
+                    b.Property<bool>("Frozen")
+                        .HasColumnType("bit");
+
+                    b.Property<string>("Reason")
+                        .HasMaxLength(500)
+                        .HasColumnType("nvarchar(500)");
+
+                    b.HasKey("Id");
+
+                    b.ToTable("RemoteFreezes");
+                });
+
+            modelBuilder.Entity("RiverSentry.Domain.Entities.RemoteTowerState", b =>
+                {
+                    b.Property<Guid>("DeviceId")
+                        .HasColumnType("uniqueidentifier");
+
+                    b.Property<long>("AlarmMark")
+                        .HasColumnType("bigint");
+
+                    b.Property<int>("BadSignatures")
+                        .HasColumnType("int");
+
+                    b.Property<long>("Boot")
+                        .HasColumnType("bigint");
+
+                    b.Property<int>("CommandSerial")
+                        .HasColumnType("int");
+
+                    b.Property<long>("DisableMark")
+                        .HasColumnType("bigint");
+
+                    b.Property<byte[]>("KeyId")
+                        .IsRequired()
+                        .HasMaxLength(8)
+                        .HasColumnType("varbinary(8)");
+
+                    b.Property<bool>("PermanentPending")
+                        .HasColumnType("bit");
+
+                    b.Property<int>("PermanentSerial")
+                        .HasColumnType("int");
+
+                    b.Property<DateTime?>("PolledAt")
+                        .HasColumnType("datetime2");
+
+                    b.Property<DateTime>("ReportedAt")
+                        .HasColumnType("datetime2");
+
+                    b.Property<bool>("StoreFault")
+                        .HasColumnType("bit");
+
+                    b.Property<long>("Uptime")
+                        .HasColumnType("bigint");
+
+                    b.Property<byte[]>("Version")
+                        .IsConcurrencyToken()
+                        .IsRequired()
+                        .ValueGeneratedOnAddOrUpdate()
+                        .HasColumnType("rowversion");
+
+                    b.HasKey("DeviceId");
+
+                    b.ToTable("RemoteTowerStates");
                 });
 
             modelBuilder.Entity("RiverSentry.Domain.Entities.SeedBaseline", b =>
@@ -2115,6 +2349,39 @@ namespace RiverSentry.Infrastructure.Migrations
                 {
                     b.HasOne("RiverSentry.Domain.Entities.Device", "Device")
                         .WithMany("MaintenanceHistory")
+                        .HasForeignKey("DeviceId")
+                        .OnDelete(DeleteBehavior.Cascade)
+                        .IsRequired();
+
+                    b.Navigation("Device");
+                });
+
+            modelBuilder.Entity("RiverSentry.Domain.Entities.RemoteCommand", b =>
+                {
+                    b.HasOne("RiverSentry.Domain.Entities.Device", "Device")
+                        .WithMany()
+                        .HasForeignKey("DeviceId")
+                        .OnDelete(DeleteBehavior.Cascade)
+                        .IsRequired();
+
+                    b.Navigation("Device");
+                });
+
+            modelBuilder.Entity("RiverSentry.Domain.Entities.RemoteEvent", b =>
+                {
+                    b.HasOne("RiverSentry.Domain.Entities.Device", "Device")
+                        .WithMany()
+                        .HasForeignKey("DeviceId")
+                        .OnDelete(DeleteBehavior.Cascade)
+                        .IsRequired();
+
+                    b.Navigation("Device");
+                });
+
+            modelBuilder.Entity("RiverSentry.Domain.Entities.RemoteTowerState", b =>
+                {
+                    b.HasOne("RiverSentry.Domain.Entities.Device", "Device")
+                        .WithMany()
                         .HasForeignKey("DeviceId")
                         .OnDelete(DeleteBehavior.Cascade)
                         .IsRequired();

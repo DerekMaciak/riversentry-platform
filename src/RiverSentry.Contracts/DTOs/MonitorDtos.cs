@@ -16,7 +16,9 @@ public sealed record MonitorTowerDto(
     DeviceState State, bool Reports, bool Current, DateTime? LastHeardAt, bool Disarmed, bool WaterSensorFault,
     string? Health, double? BatteryVolts, double? DcVolts, bool? Water1, bool? Water2, string? Firmware,
     string? Cause, AccessRole? Role, bool IsPublic, bool AwaitingRegistration, bool Simulated, bool Following,
-    [property: JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingNull)] bool? Verified = null);
+    [property: JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingNull)] bool? Verified = null,
+    [property: JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingDefault)] bool Disabled = false,
+    [property: JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingNull)] DateTime? DisabledUntil = null);
 
 public sealed record MonitorGroupDto(Guid Id, string Name);
 
@@ -46,7 +48,7 @@ public sealed record TowerRecordDto(
     DateTime? InstalledAt, DateTime? LastServiceAt, DateTime? RegisteredAt, DateTime? LastUploadAt,
     DateTime CreatedAt, DateTime? UpdatedAt, string? OwnerAddress);
 
-/// <param name="Kind">alarm, drill, armDisarm, command, restart, fault, connection, maintenance, key or other.</param>
+/// <param name="Kind">alarm, drill, armDisarm, remote, command, restart, fault, connection, maintenance, key or other.</param>
 /// <param name="TimeIsReceipt">The tower had no time it could be believed by: this is when the cloud got it.</param>
 public sealed record TowerHistoryEventDto(
     string Id, DateTime At, bool TimeIsReceipt, DateTime? ReceivedAt, string Kind, string What, string? Detail,

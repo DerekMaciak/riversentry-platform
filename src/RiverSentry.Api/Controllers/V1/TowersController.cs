@@ -215,6 +215,8 @@ public sealed class TowersController(
             Capabilities(d.ProductType), d.Latitude, d.Longitude, d.LocationDescription, d.Notes,
             d.ShownState, d.LastStatusAt, d.IsPubliclyVisible, role,
             role >= AccessRole.Administrator ? new TowerOwnerDto(d.OwnerName, d.OwnerPhone, d.OwnerEmail) : null,
-            d.IsSimulated, d.ReportsState, !d.IsSimulated && !listing.Registered(d));
+            d.IsSimulated, d.ReportsState, !d.IsSimulated && !listing.Registered(d),
+            d.IsDisabled,
+            d.IsDisabled && d.RemoteDisabledUntil is { } until ? ReportedState.AsUtc(until) : null);
     }
 }

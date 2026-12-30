@@ -192,10 +192,12 @@
             yield return new("alarm", "Alarm", "alarm", towers.Count(t => t.Urgency == 0));
             yield return new("drill", "Drill", "drill", towers.Count(t => t.State == DeviceState.AlarmDrill));
             yield return new("armed", "Armed", "ok", towers.Count(t => t.State == DeviceState.Armed));
-            yield return new("offline", "Offline", "offline", towers.Count(t => t.State == DeviceState.Offline));
+            yield return new("offline", "Offline", "offline", towers.Count(t => t.State == DeviceState.Offline && !t.Disabled));
+            if (towers.Any(t => t.Disabled))
+                yield return new("disabled-tower", "Disabled", "offline", towers.Count(t => t.Disabled));
             if (towers.Any(t => t.Disarmed && !t.IsAlarm))
                 yield return new("disarmed", "Disarmed", "offline", towers.Count(t => t.Disarmed && !t.IsAlarm));
-            yield return new("unknown", "Unknown", "unknown", towers.Count(t => t.State == DeviceState.Unknown && !t.Disarmed));
+            yield return new("unknown", "Unknown", "unknown", towers.Count(t => t.State == DeviceState.Unknown && !t.Disarmed && !t.Disabled));
         }
     }
 
@@ -227,7 +229,9 @@
             if (silent > 0) second += silent == 1 ? " 1 tower is a model that does not report." : $" {silent} towers are a model that does not report.";
             var disarmed = Scoped.Count(t => t.Disarmed && !t.IsAlarm);
             var faults = Scoped.Count(t => t.Fault);
-            var third = (disarmed > 0 ? $" {disarmed} disarmed: not watching for water." : "")
+            var disabled = Scoped.Count(t => t.Disabled);
+            var third = (disabled > 0 ? $" {disabled} disabled by River Sentry: not protecting." : "")
+                + (disarmed > 0 ? $" {disarmed} disarmed: not watching for water." : "")
                 + (faults > 0 ? $" {faults} reporting a fault." : "");
             return first + second + third;
         }

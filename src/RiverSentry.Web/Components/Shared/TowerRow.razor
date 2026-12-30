@@ -42,6 +42,10 @@ else
         </span>
         <span class="row-end">
             <span class="badge state-badge @Tower.Css"><Icon Name="@Tower.IconName" /><span>@Tower.Word</span></span>
+            @if (Tower.Disabled && Tower.IsAlarm)
+            {
+                <span class="badge disabled-tower">DISABLED</span>
+            }
             @if (Tower.Fault)
             {
                 <span class="badge fault"><Icon Name="fault" /><span>Fault</span></span>

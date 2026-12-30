@@ -1,6 +1,7 @@
 using System.Globalization;
 using RiverSentry.Contracts.DTOs;
 using RiverSentry.Contracts.DTOs.V1;
+using RiverSentry.Domain;
 using RiverSentry.Domain.Enums;
 using RiverSentry.UI.Shared.Components;
 using RiverSentry.UI.Shared.Services;
@@ -15,6 +16,11 @@ public sealed record TowerView(
 {
     /// <summary>Measured recently as disarmed: it is not watching for water.</summary>
     public bool Disarmed { get; init; }
+
+    /// <summary>Disabled by River Sentry: confirmed by the tower, and not protecting.</summary>
+    public bool Disabled { get; init; }
+
+    public DateTime? DisabledUntil { get; init; }
 
     public bool SensorFault { get; init; }
     public string? Health { get; init; }
@@ -41,16 +47,22 @@ public sealed record TowerView(
     public string? Cause => IsAlarm ? CauseText ?? TowerStatus.Cause(State) : null;
 
     public bool Fault => SensorFault || Health is "fault" or "warning";
-    public string Word => Disarmed && !IsAlarm ? "Disarmed" : TowerStatus.Word(State);
-    public string Css => Disarmed && !IsAlarm ? "disarmed" : TowerStatus.CssClass(State);
-    public string IconName => Disarmed && !IsAlarm ? "offline" : TowerStatus.IconName(State);
+    public const string DisabledWord = "Disabled: not protecting";
+
+    public string Word => Disabled && !IsAlarm ? DisabledWord
+        : Disarmed && !IsAlarm ? "Disarmed" : TowerStatus.Word(State);
+    public string Css => Disabled && !IsAlarm ? "disabled-tower"
+        : Disarmed && !IsAlarm ? "disarmed" : TowerStatus.CssClass(State);
+    public string IconName => (Disabled || Disarmed) && !IsAlarm ? "offline" : TowerStatus.IconName(State);
 
     public TowerView With(TowerFlagsDto? flags) => flags is null ? this : this with
     {
         Disarmed = flags.Disarmed, SensorFault = flags.WaterSensorFault, Health = flags.Health,
         Simulated = Simulated || flags.Simulated,
         Unverified = flags.LastReportAt is not null && flags.Verified == false,
-        LastReportAt = flags.LastReportAt is { } at && (LastReportAt is not { } held || at > held) ? at : LastReportAt
+        LastReportAt = flags.LastReportAt is { } at && (LastReportAt is not { } held || at > held) ? at : LastReportAt,
+        Disabled = Disabled || flags.Disabled,
+        DisabledUntil = flags.DisabledUntil ?? DisabledUntil
     };
 
     public const string RiverGuard = "RG-1A";
@@ -67,24 +79,29 @@ public sealed record TowerView(
         DeviceState.AlarmWater or DeviceState.AlarmUpstream or DeviceState.AlarmSilent => 0,
         DeviceState.AlarmDrill => 1,
         DeviceState.Offline => 2,
+        _ when Disabled => 2,
         DeviceState.Armed when !SensorFault && Health != "fault" => 4,
         _ => 3
     };
 
     public MapTower ToMap() => new(Id, Name, FamilyName, Latitude, Longitude, State, LastReportAt, Reports);
 
+    // The API marks a disabled tower at the end of its name, for apps that only know the old shape.
     public static TowerView From(DeviceDto d) => new(
-        d.Id, d.Name, null, d.FamilyName, d.ProductTypeCode, d.Latitude, d.Longitude, d.LocationDescription,
+        d.Id, d.Name.EndsWith(ReportedState.DisabledSuffix, StringComparison.Ordinal)
+            ? d.Name[..^ReportedState.DisabledSuffix.Length] : d.Name, null, d.FamilyName, d.ProductTypeCode, d.Latitude, d.Longitude, d.LocationDescription,
         d.ReportsState ? TowerStatus.Shown(d.State, d.LastStatusAt) : d.State, d.LastStatusAt, null, d.InstalledDate)
     {
-        Reports = d.ReportsState
+        Reports = d.ReportsState,
+        Disabled = d.Name.EndsWith(ReportedState.DisabledSuffix, StringComparison.Ordinal)
     };
 
     public static TowerView From(TowerDto t, DeviceDto? open) => new(
         t.Id, t.Name, t.FamilyId, t.FamilyName, t.TypeCode, t.Latitude, t.Longitude, t.LocationDescription,
         t.ReportsState ? TowerStatus.Shown(t.State, t.LastReportAt) : t.State, t.LastReportAt, t.Role, open?.InstalledDate)
     {
-        Simulated = t.IsSimulated, Reports = t.ReportsState, AwaitingRegistration = t.AwaitingRegistration
+        Simulated = t.IsSimulated, Reports = t.ReportsState, AwaitingRegistration = t.AwaitingRegistration,
+        Disabled = t.Disabled, DisabledUntil = t.DisabledUntil
     };
 }
 

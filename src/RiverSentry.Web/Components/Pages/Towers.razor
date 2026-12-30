@@ -79,7 +79,7 @@
     [SupplyParameterFromQuery] public string? State { get; set; }
 
     private static readonly (string Key, string Word)[] States =
-        [("", "All"), ("alarm", "Alarm"), ("drill", "Drill"), ("armed", "Armed"), ("offline", "Offline"), ("disarmed", "Disarmed"), ("unknown", "Unknown"), ("fault", "Fault")];
+        [("", "All"), ("alarm", "Alarm"), ("drill", "Drill"), ("armed", "Armed"), ("offline", "Offline"), ("disarmed", "Disarmed"), ("disabled-tower", "Disabled"), ("unknown", "Unknown"), ("fault", "Fault")];
 
     private TowerSet _towers = new([], []);
     private IReadOnlyList<AreaDto> _areas = [];
@@ -135,11 +135,13 @@
     {
         var text = towers.Count == 1 ? "1 tower" : $"{towers.Count} towers";
         var alarm = towers.Count(t => t.Urgency == 0);
-        var offline = towers.Count(t => t.State == DeviceState.Offline);
-        var unknown = towers.Count(t => t.State == DeviceState.Unknown && !t.Disarmed);
+        var offline = towers.Count(t => t.State == DeviceState.Offline && !t.Disabled);
+        var disabled = towers.Count(t => t.Disabled);
+        var unknown = towers.Count(t => t.State == DeviceState.Unknown && !t.Disarmed && !t.Disabled);
         var disarmed = towers.Count(t => t.Disarmed && !t.IsAlarm);
         var faults = towers.Count(t => t.Fault);
         if (alarm > 0) text += $" · {alarm} in alarm";
+        if (disabled > 0) text += $" · {disabled} disabled";
         if (offline > 0) text += $" · {offline} offline";
         if (disarmed > 0) text += $" · {disarmed} disarmed";
         if (unknown > 0) text += $" · {unknown} unknown";

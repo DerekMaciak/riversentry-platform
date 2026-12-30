@@ -57,7 +57,7 @@ public sealed class MonitorViews(RiverSentryDbContext db, PublicListing listing,
             var mine = see.Mine(d.Id);
             var heard = Later(report?.MeasuredAt, d.LastStatusAt);
             var current = d.ReportsState && ReportedState.IsFresh(heard);
-            var state = ReportedState.ForDevice(d.ReportsState, d.State, heard);
+            var state = d.ShownStateAt(heard);
             var water = report?.WaterInputs;
             // Wet stays on screen however old; dry is only said of a current report.
             bool? Wet(int bit) => !mine || water is null ? null
@@ -81,7 +81,9 @@ public sealed class MonitorViews(RiverSentryDbContext db, PublicListing listing,
                 d.IsSimulated,
                 follows.Any(x => x.DeviceId == d.Id || x.FamilyId != null && x.FamilyId == d.FamilyId)
                     || areaList.Any(followedAreas.Contains),
-                d.ReportsState && see.Told(d.Id) && report is not null ? ReportTrust.IsTrusted(report) : null);
+                d.ReportsState && see.Told(d.Id) && report is not null ? ReportTrust.IsTrusted(report) : null,
+                d.IsDisabled,
+                d.IsDisabled && d.RemoteDisabledUntil is { } until ? ReportedState.AsUtc(until) : null);
         }).ToList();
 
         var names = devices.ToDictionary(d => d.Id, d => d.Name);

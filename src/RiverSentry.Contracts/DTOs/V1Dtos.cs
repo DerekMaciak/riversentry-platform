@@ -68,7 +68,8 @@ public sealed record TowerDto(
     [property: JsonConverter(typeof(JsonStringEnumConverter<DeviceState>))] DeviceState State,
     DateTime? LastReportAt, bool IsPublic,
     [property: JsonConverter(typeof(JsonStringEnumConverter<AccessRole>))] AccessRole Role,
-    TowerOwnerDto? Owner, bool IsSimulated = false, bool ReportsState = true, bool AwaitingRegistration = false);
+    TowerOwnerDto? Owner, bool IsSimulated = false, bool ReportsState = true, bool AwaitingRegistration = false,
+    bool Disabled = false, DateTime? DisabledUntil = null);
 
 /// <summary>Contact details of the person responsible; administrators of the tower only.</summary>
 public sealed record TowerOwnerDto(string? Name, string? Phone, string? Email);

@@ -1,0 +1,45 @@
+@page "/remote"
+@inherits RsPage
+
+<PageTitle>Remote controls - River Sentry</PageTitle>
+
+<PageFrame Phase="Phase" Stale="Stale" LoadedAt="LoadedAt" OnRetry="ReloadAsync" LoadingTitle="Loading remote controls…"
+           FailedText="Could not load the remote controls. This says nothing about the towers.">
+    <div class="pagehead"><h1>Remote controls</h1></div>
+
+    <section class="card stack">
+        <p class="small muted">One tower or one family at a time. There is no select all. Without a choice, the list shows disabled towers and recent commands.</p>
+        <label class="field">
+            <span>Command</span>
+            <select id="remote-scope" value="@_scope" @onchange="e => _scope = e.Value?.ToString() ?? string.Empty">
+                <option value="">Choose a tower or family…</option>
+                <optgroup label="Families">
+                    @foreach (var family in _data!.Families)
+                    {
+                        <option value="@($"f:{family.Id}")">@family.Name</option>
+                    }
+                </optgroup>
+                <optgroup label="Towers">
+                    @foreach (var tower in _data.Towers)
+                    {
+                        <option value="@($"t:{tower.Id}")">@tower.Name</option>
+                    }
+                </optgroup>
+            </select>
+        </label>
+    </section>
+
+    <RemotePanel TowerId="Picked('t')" FamilyId="Picked('f')" />
+</PageFrame>
+
+@code {
+    private MonitorDto? _data;
+    private string _scope = "";
+
+    protected override string Title => "Remote controls";
+
+    private Guid? Picked(char kind) =>
+        _scope.StartsWith(kind) && Guid.TryParse(_scope.AsSpan(2), out var id) ? id : null;
+
+    protected override async Task LoadAsync() => _data = await Api.GetAsync<MonitorDto>("api/v1/monitor");
+}

@@ -120,7 +120,8 @@ internal sealed class AuditInterceptor : SaveChangesInterceptor
         // What towers measured and recorded is kept in its own tables, which are the history.
         return entries.Where(e => e.Entity is not (AuditEntry or SeedBaseline or DeviceStatus or TowerEvent
             or TowerLog or TowerReport or Incident or IncidentTower or TowerPhone or LicensedEvent
-            or WebhookDelivery or UserNotification or TowerWatch or TowerHistory)).ToList();
+            or WebhookDelivery or UserNotification or TowerWatch or TowerHistory
+            or RemoteTowerState or RemoteEvent)).ToList();
     }
 
     private static void Record(RiverSentryDbContext db, Dictionary<EntityEntry, PropertyValues?> changes)

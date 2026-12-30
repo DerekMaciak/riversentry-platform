@@ -182,6 +182,10 @@
                                 </span>
                                 <span class="row-end">
                                     <span class="badge state-badge @Css(tower)"><Icon Name="@IconFor(tower)" /><span>@Word(tower)</span></span>
+                                    @if (tower.Disabled && TowerStatus.IsAlarm(tower.State))
+                                    {
+                                        <span class="badge disabled-tower">DISABLED</span>
+                                    }
                                     @if (tower.Health is "fault" or "warning" || tower.WaterSensorFault)
                                     {
                                         <span class="badge fault"><Icon Name="fault" /><span>@(tower.WaterSensorFault ? "Sensor fault" : tower.Health == "warning" ? "Warning" : "Fault")</span></span>
@@ -278,6 +282,7 @@
     [
         new("alarm", "Alarm", "alarm", "alarm"), new("drill", "Drill", "drill", "drill"),
         new("fault", "Fault", "fault", "disarmed"), new("disarmed", "Disarmed", "offline", "disarmed"),
+        new("disabled", "Disabled", "offline", "disabled-tower"),
         new("unknown", "Not known", "unknown", "unknown"), new("armed", "Armed", "ok", "armed")
     ];
 
@@ -288,6 +293,7 @@
     private static string Category(MonitorTowerDto t) =>
         t.State == DeviceState.AlarmDrill ? "drill"
         : TowerStatus.IsAlarm(t.State) ? "alarm"
+        : t.Disabled ? "disabled"
         : !t.Reports ? "armed"
         : !t.Current ? "unknown"
         : t.Disarmed ? "disarmed"
@@ -297,12 +303,14 @@
 
     private static int Urgency(MonitorTowerDto t) => Category(t) switch
     {
-        "alarm" => 0, "drill" => 1, "fault" => 2, "disarmed" => 3, "unknown" => 4, _ => t.Reports ? 5 : 6
+        "alarm" => 0, "drill" => 1, "disabled" => 2, "fault" => 2, "disarmed" => 3, "unknown" => 4, _ => t.Reports ? 5 : 6
     };
 
-    private static string Word(MonitorTowerDto t) => t.Disarmed && !TowerStatus.IsAlarm(t.State) ? "Disarmed" : TowerStatus.Word(t.State);
-    private static string Css(MonitorTowerDto t) => t.Disarmed && !TowerStatus.IsAlarm(t.State) ? "disarmed" : TowerStatus.CssClass(t.State);
-    private static string IconFor(MonitorTowerDto t) => t.Disarmed && !TowerStatus.IsAlarm(t.State) ? "offline" : TowerStatus.IconName(t.State);
+    private static string Word(MonitorTowerDto t) => t.Disabled && !TowerStatus.IsAlarm(t.State) ? TowerView.DisabledWord
+        : t.Disarmed && !TowerStatus.IsAlarm(t.State) ? "Disarmed" : TowerStatus.Word(t.State);
+    private static string Css(MonitorTowerDto t) => t.Disabled && !TowerStatus.IsAlarm(t.State) ? "disabled-tower"
+        : t.Disarmed && !TowerStatus.IsAlarm(t.State) ? "disarmed" : TowerStatus.CssClass(t.State);
+    private static string IconFor(MonitorTowerDto t) => (t.Disarmed || t.Disabled) && !TowerStatus.IsAlarm(t.State) ? "offline" : TowerStatus.IconName(t.State);
 
     private string Heard(MonitorTowerDto t) => !t.Reports ? "Does not report"
         : t.LastHeardAt is null ? "Never reported: state not known"

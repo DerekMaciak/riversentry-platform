@@ -8,9 +8,21 @@
 @* Above every page for an administrator until each has said they saw it. *@
 @if (_notices.Count > 0)
 {
-    <section class="stack admin-notices" role="alert" aria-label="Tower key changes">
+    <section class="stack admin-notices" role="alert" aria-label="Notices for administrators">
         @foreach (var notice in _notices)
         {
+            @if (notice.Kind.StartsWith("remote", StringComparison.Ordinal))
+            {
+                <div class="card stack admin-notice" @key="notice.Id">
+                    <strong>@(notice.Kind == "remoteFrozen" ? "Remote command signing was stopped" : "Remote command signing was allowed again")</strong>
+                    <span class="small">@Clock.When(notice.At) by @(notice.By ?? "an unnamed account")@(notice.Reason is null ? "" : $" · {notice.Reason}")</span>
+                    <div class="actions">
+                        <a class="btn" href="@Shell.Href("remote")">Remote controls</a>
+                        <button type="button" class="btn" @onclick="() => AcknowledgeAsync(notice.Id)">I have seen this</button>
+                    </div>
+                </div>
+                continue;
+            }
             <div class="card stack admin-notice" @key="notice.Id">
                 <strong>@(notice.Kind == "keyRevoked" ? "Tower key revoked" : "Tower key replaced"): @notice.TowerName (@notice.PermanentId)</strong>
                 <span class="small">@Clock.When(notice.At) by @(notice.By ?? "an unnamed account")@(notice.Reason is null ? "" : $" · {notice.Reason}")</span>

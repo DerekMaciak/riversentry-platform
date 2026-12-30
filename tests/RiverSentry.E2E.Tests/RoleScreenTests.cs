@@ -29,7 +29,7 @@ public class RoleScreenTests(SiteFixture site)
             _ =>
             [
                 .. everyone, "/areas", $"/areas/{site.AreaId}", "/families", family, "/users", "/users/{me}",
-                "/device-types", "/audit", "/api-clients", "/tower-keys", $"/towers/{site.PrivateDeviceId}/edit", $"/device/{site.PrivateDeviceId}"
+                "/device-types", "/remote", "/audit", "/api-clients", "/tower-keys", $"/towers/{site.PrivateDeviceId}/edit", $"/device/{site.PrivateDeviceId}"
             ]
         };
     }

@@ -18,6 +18,7 @@ public static class EventKinds
     public const string Alarm = "alarm";
     public const string Drill = "drill";
     public const string ArmDisarm = "armDisarm";
+    public const string Remote = "remote";
     public const string Command = "command";
     public const string Restart = "restart";
     public const string Fault = "fault";
@@ -27,7 +28,7 @@ public static class EventKinds
     public const string Other = "other";
 
     public static readonly string[] All =
-        [Alarm, Drill, ArmDisarm, Command, Restart, Fault, Connection, Maintenance, Key, Other];
+        [Alarm, Drill, ArmDisarm, Remote, Command, Restart, Fault, Connection, Maintenance, Key, Other];
 }
 
 /// <param name="Towers">The towers asked about, already cut down to those the caller may see.</param>
@@ -187,6 +188,15 @@ public sealed class EventViews(RiverSentryDbContext db)
         }
 
         // What the cloud noticed.
+        // Disable, enable and remote silence: for those who know the tower, not the public.
+        if (Wants(EventKinds.Remote))
+        {
+            var rows = await db.RemoteEvents.AsNoTracking()
+                .Where(e => mine.Contains(e.DeviceId) && e.At >= from && e.At <= to)
+                .OrderByDescending(e => e.At).ThenByDescending(e => e.Id).Take(need).ToListAsync(ct);
+            found.AddRange(rows.Select(e => Make($"x{e.Id:N}", e.DeviceId, e.At, EventKinds.Remote, e.What, e.Detail)));
+        }
+
         if (Wants(EventKinds.Connection, EventKinds.Fault))
         {
             var noticed = db.TowerHistory.AsNoTracking()

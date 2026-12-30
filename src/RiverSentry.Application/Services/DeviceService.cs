@@ -42,6 +42,8 @@ public class DeviceService
         if (device is null) return null;
 
         var status = await ReadLatestStatusAsync(id, ct);
+        // A stored status row must not say Armed for a tower that is disabled.
+        if (status is not null && device.RemoteDisable != 0) status.State = device.ShownState;
         return new DeviceDetailDto
         {
             Device = MapToDto(device),
@@ -55,7 +57,7 @@ public class DeviceService
         return devices.Where(_listing.Lists).Select(d => new MapMarkerDto
         {
             DeviceId = d.Id,
-            Name = d.Name,
+            Name = NameOf(d),
             Latitude = d.Latitude,
             Longitude = d.Longitude,
             State = d.ShownState,
@@ -68,7 +70,13 @@ public class DeviceService
     }
 
     public async Task<DeviceStatusDto?> GetLatestStatusAsync(Guid deviceId, CancellationToken ct = default)
-        => await GetPublicAsync(deviceId, ct) is null ? null : await ReadLatestStatusAsync(deviceId, ct);
+    {
+        if (await GetPublicAsync(deviceId, ct) is not { } device) return null;
+
+        var status = await ReadLatestStatusAsync(deviceId, ct);
+        if (status is not null && device.RemoteDisable != 0) status.State = device.ShownState;
+        return status;
+    }
 
     private async Task<Device?> GetPublicAsync(Guid id, CancellationToken ct)
     {
@@ -96,12 +104,14 @@ public class DeviceService
 
     // A model without software keeps what is recorded. One that reports is online only while it is heard.
     private static bool OnlineOf(Device d) =>
-        d.IsOnline && (!d.ReportsState || ReportedState.IsFresh(d.LastStatusAt));
+        !d.IsDisabled && d.IsOnline && (!d.ReportsState || ReportedState.IsFresh(d.LastStatusAt));
+
+    private static string NameOf(Device d) => d.IsDisabled ? d.Name + ReportedState.DisabledSuffix : d.Name;
 
     private static DeviceDto MapToDto(Device d) => new()
     {
         Id = d.Id,
-        Name = d.Name,
+        Name = NameOf(d),
         ProductTypeCode = d.ProductType?.Code,
         ProductTypeName = d.ProductType?.Name,
         FamilyName = d.Family?.Name,

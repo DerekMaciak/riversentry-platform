@@ -11,6 +11,11 @@ public static class ReportedState
     /// <summary>Assumed by the mockups. The real limit is the owner's decision (docs/ux/design.md).</summary>
     public static readonly TimeSpan StaleAfter = TimeSpan.FromMinutes(30);
 
+    /// <summary>
+    /// Ends the name of a disabled tower in GET /api/devices, so that apps which only know the old shape say so.
+    /// </summary>
+    public const string DisabledSuffix = " (DISABLED)";
+
     public static bool IsAlarm(DeviceState state) => state is DeviceState.AlarmWater
         or DeviceState.AlarmUpstream or DeviceState.AlarmSilent or DeviceState.AlarmDrill;
 

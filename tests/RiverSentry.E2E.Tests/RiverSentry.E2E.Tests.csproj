@@ -19,6 +19,7 @@
 
   <ItemGroup>
     <Compile Include="..\Shared\TestDatabase.cs" Link="TestDatabase.cs" />
+    <Compile Include="..\RiverSentry.Api.IntegrationTests\RemoteTower.cs" Link="RemoteTower.cs" />
   </ItemGroup>
 
   <ItemGroup>

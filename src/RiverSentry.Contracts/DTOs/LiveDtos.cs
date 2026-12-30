@@ -29,9 +29,13 @@ public sealed record IncidentDto(
 
 /// <param name="Health">fault, warning, incomplete, ok or unknown; null for the public.</param>
 /// <param name="LastReportAt">When the newest report was measured; null if none.</param>
+/// <param name="Disabled">Disabled by River Sentry, as the tower's signed answer said: it is not protecting.</param>
+/// <param name="DisabledUntil">Null for a permanent disable.</param>
 public sealed record TowerFlagsDto(
     Guid TowerId, bool Simulated, bool Disarmed, bool WaterSensorFault, string? Health, DateTime? LastReportAt,
-    [property: JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingNull)] bool? Verified = null);
+    [property: JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingNull)] bool? Verified = null,
+    [property: JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingDefault)] bool Disabled = false,
+    [property: JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingNull)] DateTime? DisabledUntil = null);
 
 public sealed record LiveDto(
     DateTime ServerTime, IReadOnlyList<IncidentDto> Incidents, IReadOnlyList<TowerFlagsDto> Towers);

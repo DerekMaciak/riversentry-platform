@@ -40,7 +40,8 @@ public static class RateLimits
 
         var configuration = context.RequestServices.GetRequiredService<IConfiguration>();
         // Towers have their own allowance: a whole family may sit behind one address.
-        if (request.Path.StartsWithSegments("/api/v1/ingest"))
+        if (request.Path.StartsWithSegments("/api/v1/ingest")
+            || request.Path.StartsWithSegments("/api/v1/tower-commands"))
             return RateLimitPartition.GetFixedWindowLimiter("tower:" + context.Connection.RemoteIpAddress,
                 _ => new FixedWindowRateLimiterOptions
                 {

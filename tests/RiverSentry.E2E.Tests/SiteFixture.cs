@@ -1,5 +1,6 @@
 using Microsoft.EntityFrameworkCore;
 using Microsoft.Playwright;
+using RiverSentry.Api.IntegrationTests;
 using RiverSentry.Domain.Entities;
 using RiverSentry.Domain.Enums;
 using RiverSentry.Infrastructure.Data;
@@ -26,6 +27,9 @@ public sealed class SiteFixture : IAsyncLifetime
     public const string SilentDeviceName = "E2E silent tower";
 
     private readonly TestDatabase _database = new();
+
+    /// <summary>Keys for remote commands; the administrator is the named owner.</summary>
+    internal RemoteKeys Remote { get; } = new();
     private AppProcess? _api;
     private AppProcess? _web;
     private IPlaywright? _playwright;
@@ -45,7 +49,10 @@ public sealed class SiteFixture : IAsyncLifetime
                 ["ConnectionStrings__DefaultConnection"] = _database.ConnectionString,
                 ["Authentication__Test__Enabled"] = "true",
                 ["RateLimits__SignedInPerMinute"] = "100000",
-                ["RateLimits__AnonymousPerMinute"] = "100000"
+                ["RateLimits__AnonymousPerMinute"] = "100000",
+                ["RemoteCommands__CommandKey"] = Remote.CommandKey,
+                ["RemoteCommands__CommandCertificate"] = Convert.ToHexString(Remote.CommandCertificate),
+                ["RemoteCommands__Owner"] = People[Role.Admin].Email
             });
             await AddTestTowerAsync();
             await AddPeopleAsync();

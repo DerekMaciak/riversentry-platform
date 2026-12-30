@@ -24,6 +24,11 @@ public sealed class LiveViews(RiverSentryDbContext db, PublicListing listing)
         DateTime? LastIngestAt, bool Reports)
     {
         public uint? Node => TowerNodeId.FromMac(Mac);
+        public byte RemoteDisable { get; init; }
+        public DateTime? RemoteDisabledUntil { get; init; }
+
+        public bool Disabled => RemoteDisable == 2 || RemoteDisable == 1
+            && RemoteDisabledUntil is { } until && ReportedState.AsUtc(until) > DateTime.UtcNow;
     }
 
     private async Task<List<Tower>> TowersAsync(CancellationToken ct)
@@ -31,7 +36,11 @@ public sealed class LiveViews(RiverSentryDbContext db, PublicListing listing)
         var listed = (await db.Devices.Where(listing.Listed).Select(d => d.Id).ToListAsync(ct)).ToHashSet();
         var towers = await db.Devices.AsNoTracking()
             .Select(d => new Tower(d.Id, d.Name, d.FamilyId, d.Family != null ? d.Family.Name : null, d.MacAddress,
-                false, d.IsSimulated, d.LastIngestAt, d.ProductType.ReportsState != false || d.LastIngestAt != null))
+                false, d.IsSimulated, d.LastIngestAt, d.ProductType.ReportsState != false || d.LastIngestAt != null)
+            {
+                RemoteDisable = d.RemoteDisable,
+                RemoteDisabledUntil = d.RemoteDisabledUntil
+            })
             .ToListAsync(ct);
         return towers.Select(t => t with { Public = listed.Contains(t.Id) && !t.Simulated }).ToList();
     }
@@ -59,7 +68,7 @@ public sealed class LiveViews(RiverSentryDbContext db, PublicListing listing)
 
         var reported = seen.Where(t => t.LastIngestAt != null).Select(t => t.Id).ToList();
         var latest = await ReportTrust.LatestAsync(db, reported, ct);
-        var flags = seen.Where(t => t.LastIngestAt != null || t.Simulated)
+        var flags = seen.Where(t => t.LastIngestAt != null || t.Simulated || t.Disabled)
             .Select(t => Flags(t, latest.GetValueOrDefault(t.Id)?.Shown, access is not null, Told(access, t)))
             .ToList();
 
@@ -132,7 +141,9 @@ public sealed class LiveViews(RiverSentryDbContext db, PublicListing listing)
             report is not null && (report.FaultMask & waterChecks) != 0,
             signedIn ? (report is null ? "unknown" : Overall(report)) : null,
             report is null ? null : ReportedState.AsUtc(report.MeasuredAt),
-            told ? report is not null && ReportTrust.IsTrusted(report) : null);
+            told ? report is not null && ReportTrust.IsTrusted(report) : null,
+            tower.Disabled,
+            tower.Disabled && tower.RemoteDisabledUntil is { } until ? ReportedState.AsUtc(until) : null);
     }
 
     /// <summary>The tower's own verdict, never read as better than its masks, and unknown once old.</summary>

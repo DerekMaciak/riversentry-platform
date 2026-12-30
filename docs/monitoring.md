@@ -45,6 +45,5 @@ Payment: `FollowEntitlements` allows everyone today and is where a plan check go
 
 ## Not built
 
-- Silencing or disabling towers remotely (designed separately). The tower page has a placeholder for staff.
-- Disable, re-enable and shut-off events do not exist yet; arm, disarm and command events do.
+- Daily reminders while a tower stays disabled. Remote disable and alarm off: [remote-commands.md](remote-commands.md).
 - CSV export is not offered inside the app, whose web view cannot save files.

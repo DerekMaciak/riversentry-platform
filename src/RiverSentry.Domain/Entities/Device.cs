@@ -177,7 +177,36 @@ public class Device
     public bool ReportsState => ProductType?.ReportsState != false || LastIngestAt != null;
 
     /// <summary>The state that may be said about this tower now.</summary>
-    public DeviceState ShownState => ReportedState.ForDevice(ReportsState, State, LastStatusAt);
+    public DeviceState ShownState => ShownStateAt(LastStatusAt);
+
+    #region Disabled by River Sentry
+
+    /// <summary>0 none, 1 for a time, 2 until enabled; only ever set from the tower's own signed answer.</summary>
+    public byte RemoteDisable { get; set; }
+
+    public DateTime? RemoteDisabledUntil { get; set; }
+    public DateTime? RemoteDisableConfirmedAt { get; set; }
+
+    public bool IsDisabledAt(DateTime? nowUtc = null) =>
+        RemoteDisable == 2 || RemoteDisable == 1 && RemoteDisabledUntil is { } until
+            && ReportedState.AsUtc(until) > (nowUtc ?? DateTime.UtcNow);
+
+    public bool IsDisabled => IsDisabledAt();
+
+    /// <summary>
+    /// A disabled tower is never Armed: an alarm it is sounding for another tower is still said, anything else
+    /// is Offline. After a timed disable should have ended, only a newer report of its own makes it Armed again.
+    /// </summary>
+    public DeviceState ShownStateAt(DateTime? heardAt, DateTime? nowUtc = null)
+    {
+        var state = ReportedState.ForDevice(ReportsState, State, heardAt, nowUtc);
+        if (RemoteDisable == 0 || ReportedState.IsAlarm(state)) return state;
+        if (IsDisabledAt(nowUtc)) return DeviceState.Offline;
+        return heardAt is { } heard && RemoteDisabledUntil is { } ended
+            && ReportedState.AsUtc(heard) > ReportedState.AsUtc(ended) ? state : DeviceState.Unknown;
+    }
+
+    #endregion
 
     /// <summary>
     /// Changes the type. A tower going from a model without software to one that reports starts again as

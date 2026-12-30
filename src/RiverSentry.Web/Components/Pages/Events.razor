@@ -122,7 +122,7 @@
 
     private static readonly (string Key, string Label)[] Kinds =
     [
-        ("alarm", "Alarms"), ("drill", "Drills"), ("armDisarm", "Arm and disarm"), ("command", "Commands"),
+        ("alarm", "Alarms"), ("drill", "Drills"), ("armDisarm", "Arm and disarm"), ("remote", "Disable and silence"), ("command", "Commands"),
         ("restart", "Restarts"), ("fault", "Faults"), ("connection", "Contact lost"),
         ("maintenance", "Maintenance"), ("key", "Registration and keys"), ("other", "Other")
     ];
@@ -172,7 +172,7 @@
     {
         "alarm" => "alarm",
         "drill" => "drill",
-        "armDisarm" or "command" => "tower",
+        "armDisarm" or "command" or "remote" => "tower",
         "fault" => "fault",
         "connection" => "unknown",
         "maintenance" => "wrench",

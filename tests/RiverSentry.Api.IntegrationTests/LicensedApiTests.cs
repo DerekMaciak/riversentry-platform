@@ -1,4 +1,4 @@
-using System.Net;
+﻿using System.Net;
 using System.Net.Http.Headers;
 using System.Net.Http.Json;
 using System.Security.Cryptography;
@@ -141,6 +141,25 @@ public sealed class LicensedApiTests : IAsyncLifetime
     }
 
     // What a key shows
+
+    [Fact]
+    public async Task A_disabled_tower_is_marked_and_never_called_armed()
+    {
+        var (_, key) = await ClientAsync(families: [_camp.Id]);
+        await _host.DbAsync(async db =>
+        {
+            var device = await db.Devices.SingleAsync(d => d.Id == _camps[0].Id);
+            device.RemoteDisable = 2;
+            return await db.SaveChangesAsync();
+        });
+
+        var seen = (await GetAsync(key, "towers")).EnumerateArray()
+            .ToDictionary(t => t.GetProperty("id").GetGuid());
+
+        Assert.True(seen[_camps[0].Id].GetProperty("disabled").GetBoolean());
+        Assert.Equal("disarmed", seen[_camps[0].Id].GetProperty("status").GetProperty("state").GetString());
+        Assert.False(seen[_camps[1].Id].GetProperty("disabled").GetBoolean());
+    }
 
     [Fact]
     public async Task A_client_sees_only_public_real_towers_of_what_it_was_granted()
