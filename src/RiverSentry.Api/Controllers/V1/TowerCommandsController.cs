@@ -18,7 +18,7 @@ namespace RiverSentry.Api.Controllers.V1;
 [Route("api/v1/tower-commands")]
 [AllowAnonymous] // the key is checked here
 public sealed class TowerCommandsController(
-    RiverSentryDbContext db, RemoteDelivery delivery, IHubContext<AlertHub> hub, IMemoryCache cache,
+    RiverSentryDbContext db, RemoteDelivery delivery, RiverSentry.Api.FollowLists.FollowDelivery follows, IHubContext<AlertHub> hub, IMemoryCache cache,
     ILogger<TowerCommandsController> logger)
     : ControllerBase
 {
@@ -42,7 +42,10 @@ public sealed class TowerCommandsController(
             return BadRequest(new { error = "Not well-formed records. Nothing was saved." });
 
         var outcome = await delivery.PollAsync(key.Device, frames, ct);
-        if (outcome.Unverified > 0)
+        // Follow lists ride the same poll, in whatever room the commands leave.
+        var (lists, taken) = await follows.PollAsync(
+            key.Device, frames, RemoteDelivery.MaxReply - (outcome.Reply?.Length ?? 0), ct);
+        if (outcome.Unverified + taken.Unverified > 0)
         {
             // Once a day for each tower: a tower repeats what was not accepted.
             var seen = $"bad-answer:{key.DeviceId}:{DateTime.UtcNow:yyyyMMdd}";
@@ -50,7 +53,8 @@ public sealed class TowerCommandsController(
             {
                 cache.Set(seen, true, TimeSpan.FromDays(1));
                 await Refusals.RecordAsync(HttpContext, "Device", key.DeviceId.ToString(),
-                    "Unverified answer to a remote command");
+                    outcome.Unverified > 0
+                    ? "Unverified answer to a remote command" : "Unverified follow-list report");
             }
         }
         if (outcome.Reply is not { } reply) return StatusCode(StatusCodes.Status503ServiceUnavailable);
@@ -68,6 +72,6 @@ public sealed class TowerCommandsController(
                 logger.LogWarning(ex, "Screens could not be told of a remote command; they will refresh by themselves.");
             }
         }
-        return File(reply, "application/octet-stream");
+        return File([.. reply, .. lists], "application/octet-stream");
     }
 }

@@ -881,6 +881,170 @@ namespace RiverSentry.Infrastructure.Migrations
                         });
                 });
 
+            modelBuilder.Entity("RiverSentry.Domain.Entities.FollowEntry", b =>
+                {
+                    b.Property<Guid>("Id")
+                        .ValueGeneratedOnAdd()
+                        .HasColumnType("uniqueidentifier");
+
+                    b.Property<DateTime>("AddedAt")
+                        .HasColumnType("datetime2");
+
+                    b.Property<Guid>("AddedByUserId")
+                        .HasColumnType("uniqueidentifier");
+
+                    b.Property<Guid>("FamilyId")
+                        .HasColumnType("uniqueidentifier");
+
+                    b.Property<byte[]>("KeyId")
+                        .IsRequired()
+                        .HasMaxLength(8)
+                        .HasColumnType("varbinary(8)");
+
+                    b.Property<string>("Label")
+                        .IsRequired()
+                        .HasMaxLength(15)
+                        .HasColumnType("nvarchar(15)");
+
+                    b.Property<string>("Name")
+                        .IsRequired()
+                        .HasMaxLength(200)
+                        .HasColumnType("nvarchar(200)");
+
+                    b.Property<DateTime?>("NoAnswerAt")
+                        .HasColumnType("datetime2");
+
+                    b.Property<long>("Node")
+                        .HasColumnType("bigint");
+
+                    b.Property<DateTime?>("PathConfirmedAt")
+                        .HasColumnType("datetime2");
+
+                    b.Property<Guid?>("PathConfirmedByDeviceId")
+                        .HasColumnType("uniqueidentifier");
+
+                    b.Property<byte[]>("PublicKey")
+                        .IsRequired()
+                        .HasMaxLength(64)
+                        .HasColumnType("varbinary(64)");
+
+                    b.Property<Guid>("SourceDeviceId")
+                        .HasColumnType("uniqueidentifier");
+
+                    b.HasKey("Id");
+
+                    b.HasIndex("SourceDeviceId");
+
+                    b.HasIndex("FamilyId", "SourceDeviceId")
+                        .IsUnique();
+
+                    b.ToTable("FollowEntries");
+                });
+
+            modelBuilder.Entity("RiverSentry.Domain.Entities.FollowList", b =>
+                {
+                    b.Property<Guid>("FamilyId")
+                        .HasColumnType("uniqueidentifier");
+
+                    b.Property<long>("ListVersion")
+                        .HasColumnType("bigint");
+
+                    b.Property<DateTime>("UpdatedAt")
+                        .HasColumnType("datetime2");
+
+                    b.Property<Guid>("UpdatedByUserId")
+                        .HasColumnType("uniqueidentifier");
+
+                    b.Property<byte[]>("Version")
+                        .IsConcurrencyToken()
+                        .IsRequired()
+                        .ValueGeneratedOnAddOrUpdate()
+                        .HasColumnType("rowversion");
+
+                    b.HasKey("FamilyId");
+
+                    b.ToTable("FollowLists");
+                });
+
+            modelBuilder.Entity("RiverSentry.Domain.Entities.FollowTowerState", b =>
+                {
+                    b.Property<Guid>("DeviceId")
+                        .HasColumnType("uniqueidentifier");
+
+                    b.Property<long>("AcceptedVersion")
+                        .HasColumnType("bigint");
+
+                    b.Property<long>("Boot")
+                        .HasColumnType("bigint");
+
+                    b.Property<DateTime?>("CarriedAt")
+                        .HasColumnType("datetime2");
+
+                    b.Property<long>("CarriedVersion")
+                        .HasColumnType("bigint");
+
+                    b.Property<int>("Count")
+                        .HasColumnType("int");
+
+                    b.Property<byte[]>("Digest")
+                        .IsRequired()
+                        .HasMaxLength(32)
+                        .HasColumnType("varbinary(32)");
+
+                    b.Property<string>("EntriesJson")
+                        .IsRequired()
+                        .HasColumnType("nvarchar(max)");
+
+                    b.Property<Guid?>("FieldByUserId")
+                        .HasColumnType("uniqueidentifier");
+
+                    b.Property<DateTime?>("FieldChangedAt")
+                        .HasColumnType("datetime2");
+
+                    b.Property<string>("FieldEntriesJson")
+                        .HasColumnType("nvarchar(max)");
+
+                    b.Property<DateTime?>("HandedAt")
+                        .HasColumnType("datetime2");
+
+                    b.Property<byte[]>("KeyId")
+                        .IsRequired()
+                        .HasMaxLength(8)
+                        .HasColumnType("varbinary(8)");
+
+                    b.Property<byte>("Origin")
+                        .HasColumnType("tinyint");
+
+                    b.Property<byte[]>("ReplaceDigest")
+                        .HasMaxLength(32)
+                        .HasColumnType("varbinary(32)");
+
+                    b.Property<DateTime?>("ReportedAt")
+                        .HasColumnType("datetime2");
+
+                    b.Property<byte>("Result")
+                        .HasColumnType("tinyint");
+
+                    b.Property<int>("StagingNext")
+                        .HasColumnType("int");
+
+                    b.Property<long>("StagingVersion")
+                        .HasColumnType("bigint");
+
+                    b.Property<long>("Uptime")
+                        .HasColumnType("bigint");
+
+                    b.Property<byte[]>("Version")
+                        .IsConcurrencyToken()
+                        .IsRequired()
+                        .ValueGeneratedOnAddOrUpdate()
+                        .HasColumnType("rowversion");
+
+                    b.HasKey("DeviceId");
+
+                    b.ToTable("FollowTowerStates");
+                });
+
             modelBuilder.Entity("RiverSentry.Domain.Entities.Incident", b =>
                 {
                     b.Property<Guid>("Id")
@@ -2450,6 +2614,39 @@ namespace RiverSentry.Infrastructure.Migrations
                     b.Navigation("Family");
 
                     b.Navigation("User");
+                });
+
+            modelBuilder.Entity("RiverSentry.Domain.Entities.FollowEntry", b =>
+                {
+                    b.HasOne("RiverSentry.Domain.Entities.FollowList", "List")
+                        .WithMany()
+                        .HasForeignKey("FamilyId")
+                        .OnDelete(DeleteBehavior.Cascade)
+                        .IsRequired();
+
+                    b.Navigation("List");
+                });
+
+            modelBuilder.Entity("RiverSentry.Domain.Entities.FollowList", b =>
+                {
+                    b.HasOne("RiverSentry.Domain.Entities.Family", "Family")
+                        .WithMany()
+                        .HasForeignKey("FamilyId")
+                        .OnDelete(DeleteBehavior.Cascade)
+                        .IsRequired();
+
+                    b.Navigation("Family");
+                });
+
+            modelBuilder.Entity("RiverSentry.Domain.Entities.FollowTowerState", b =>
+                {
+                    b.HasOne("RiverSentry.Domain.Entities.Device", "Device")
+                        .WithMany()
+                        .HasForeignKey("DeviceId")
+                        .OnDelete(DeleteBehavior.Cascade)
+                        .IsRequired();
+
+                    b.Navigation("Device");
                 });
 
             modelBuilder.Entity("RiverSentry.Domain.Entities.IncidentTower", b =>

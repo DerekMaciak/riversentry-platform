@@ -54,6 +54,9 @@ builder.Services.AddSingleton(services => RiverSentry.Api.Remote.RemoteMfaPolicy
 builder.Services.AddScoped<RiverSentry.Api.Remote.RemoteJournal>();
 builder.Services.AddScoped<RiverSentry.Api.Remote.RemoteCommandService>();
 builder.Services.AddScoped<RiverSentry.Api.Remote.RemoteDelivery>();
+// Which towers of other families a family follows (docs/follow-lists.md)
+builder.Services.AddScoped<RiverSentry.Api.FollowLists.FollowListService>();
+builder.Services.AddScoped<RiverSentry.Api.FollowLists.FollowDelivery>();
 
 // Phone certificates (docs/phone-certificates.md)
 builder.Services.AddSingleton<RiverSentry.Api.Credentials.PhoneIssuer>();

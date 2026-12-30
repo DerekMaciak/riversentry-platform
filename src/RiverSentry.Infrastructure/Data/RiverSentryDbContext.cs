@@ -53,6 +53,9 @@ public class RiverSentryDbContext : DbContext
     public DbSet<RemoteTowerState> RemoteTowerStates => Set<RemoteTowerState>();
     public DbSet<RemoteEvent> RemoteEvents => Set<RemoteEvent>();
     public DbSet<RemoteFreeze> RemoteFreezes => Set<RemoteFreeze>();
+    public DbSet<FollowList> FollowLists => Set<FollowList>();
+    public DbSet<FollowEntry> FollowEntries => Set<FollowEntry>();
+    public DbSet<FollowTowerState> FollowTowerStates => Set<FollowTowerState>();
 
     public DbSet<PhoneCredential> PhoneCredentials => Set<PhoneCredential>();
     public DbSet<PhoneRevocationList> PhoneRevocationLists => Set<PhoneRevocationList>();
@@ -182,6 +185,34 @@ public class RiverSentryDbContext : DbContext
             e.HasKey(f => f.Id);
             e.Property(f => f.Id).ValueGeneratedNever();
             e.Property(f => f.Reason).HasMaxLength(500);
+        });
+
+        // Which towers of other families a family follows
+        modelBuilder.Entity<FollowList>(e =>
+        {
+            e.HasKey(l => l.FamilyId);
+            e.Property(l => l.Version).IsRowVersion();
+            e.HasOne(l => l.Family).WithMany().HasForeignKey(l => l.FamilyId).OnDelete(DeleteBehavior.Cascade);
+        });
+        modelBuilder.Entity<FollowEntry>(e =>
+        {
+            e.HasKey(x => x.Id);
+            e.HasIndex(x => new { x.FamilyId, x.SourceDeviceId }).IsUnique();
+            e.HasIndex(x => x.SourceDeviceId);
+            e.Property(x => x.PublicKey).HasMaxLength(64);
+            e.Property(x => x.KeyId).HasMaxLength(8);
+            e.Property(x => x.Name).HasMaxLength(200);
+            e.Property(x => x.Label).HasMaxLength(15);
+            e.HasOne(x => x.List).WithMany().HasForeignKey(x => x.FamilyId).OnDelete(DeleteBehavior.Cascade);
+        });
+        modelBuilder.Entity<FollowTowerState>(e =>
+        {
+            e.HasKey(s => s.DeviceId);
+            e.Property(s => s.KeyId).HasMaxLength(8);
+            e.Property(s => s.Digest).HasMaxLength(32);
+            e.Property(s => s.ReplaceDigest).HasMaxLength(32);
+            e.Property(s => s.Version).IsRowVersion();
+            e.HasOne(s => s.Device).WithMany().HasForeignKey(s => s.DeviceId).OnDelete(DeleteBehavior.Cascade);
         });
 
         // DeviceStatus
