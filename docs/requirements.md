@@ -67,7 +67,10 @@ controller, website and mobile apps. A technician picks the type from a list at 
 uses LoRa and Bluetooth and may carry data and internet for its family. Lights and speaker are
 separate capabilities. Health checks and voltage limits differ by type. New types must be easy to
 add. RS-1B is the reference tower. RG-1A (River Guard) is a house unit with everything except a
-water sensor, and is a family member like a tower.
+water sensor, and is a family member like a tower. CT-1A and CT-1B have everything except a water sensor.
+EW-1A has a water sensor, battery, charger, Wi-Fi and cellular, and no lights or speaker.
+Cellular is optional hardware wherever a type has it: report its health only when fitted, never a fault or
+warning for a unit without it. CS-1A is not yet defined.
 
 ## Towers, alarms and data
 

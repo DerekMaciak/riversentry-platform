@@ -15,14 +15,20 @@ public static class SeedData
 
         // Types from docs/accounts-and-access-design.md. No Id: they are matched by code, and the
         // database assigns the number. Only capabilities the owner has stated are set; null is "not yet defined".
+        // Cellular is optional hardware on every type that has it: true means a unit may have the modem.
         new() { Code = "RG-1A", Name = "River Guard residential flood warning", IsActive = true, DisplayOrder = 3,
                 HasWaterSensor = false, HasLights = true, HasSpeaker = true, HasBattery = true, HasCharger = true,
                 HasWifi = true, IsPublicByDefault = false },
-        new() { Code = "CT-1A", Name = "Camp Tower", IsActive = true, DisplayOrder = 4 },
-        new() { Code = "CT-1B", Name = "City Tower", IsActive = true, DisplayOrder = 5 },
+        new() { Code = "CT-1A", Name = "Camp Tower", IsActive = true, DisplayOrder = 4,
+                HasWaterSensor = false, HasLights = true, HasSpeaker = true, HasBattery = true, HasCharger = true,
+                HasWifi = true, HasCellular = true },
+        new() { Code = "CT-1B", Name = "City Tower", IsActive = true, DisplayOrder = 5,
+                HasWaterSensor = false, HasLights = true, HasSpeaker = true, HasBattery = true, HasCharger = true,
+                HasWifi = true, HasCellular = true },
         new() { Code = "CS-1A", Name = "Crossing Sentry low water warning", IsActive = true, DisplayOrder = 6 },
         new() { Code = "EW-1A", Name = "Early Warning remote high water sensor", IsActive = true, DisplayOrder = 7,
-                HasWaterSensor = true },
+                HasWaterSensor = true, HasLights = false, HasSpeaker = false, HasBattery = true, HasCharger = true,
+                HasWifi = true, HasCellular = true },
     ];
 
     private static readonly DateTime FamilyCreatedDate = new(2024, 2, 1, 0, 0, 0, DateTimeKind.Utc);

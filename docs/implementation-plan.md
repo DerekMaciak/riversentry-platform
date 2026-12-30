@@ -35,8 +35,8 @@ in the firmware repo, `docs/alarm-event-mesh-design.md`.
   and keep private devices out of any public view (including maintenance history).
 - Area grants are view-only on private devices (`AccessRules`); the owner has not confirmed this.
 - A family with no devices at all is still listed publicly; decide before residential families can be created.
-- Device type capabilities: RS-1B and RG-1A are set (owner, 2026-12-29); RS-1A, CT-1A, CT-1B and CS-1A are
-  undefined, as is cellular for RG-1A. No images are linked yet.
+- Device type capabilities (owner, 2026-12-29 and 2026-12-30): RS-1B, RG-1A, CT-1A, CT-1B and EW-1A are
+  set; RS-1A and CS-1A are undefined, as is cellular for RG-1A. Cellular is optional wherever a type has it. No images are linked yet.
 - Phase 4: state reports on `Devices` will add a temporal history row each time.
 
 ## Phase 2 notes (for later phases)

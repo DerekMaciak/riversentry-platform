@@ -244,12 +244,49 @@ public sealed class SeedingTests : IAsyncLifetime
         Assert.True(house.HasWifi);
         Assert.Null(house.HasCellular);
         Assert.False(house.IsPublicByDefault);
-        Assert.True(types["EW-1A"].HasWaterSensor);
-        var tower = types["RS-1B"];
-        Assert.All(new[] { tower.HasWaterSensor, tower.HasLights, tower.HasSpeaker, tower.HasBattery,
-            tower.HasCharger, tower.HasWifi, tower.HasCellular }, has => Assert.True(has));
-        foreach (var code in new[] { "RS-1A", "CT-1A", "CT-1B", "CS-1A" })
-            Assert.Null(types[code].HasLights);
+        static bool?[] Fitted(ProductType t) =>
+            [t.HasWaterSensor, t.HasLights, t.HasSpeaker, t.HasBattery, t.HasCharger, t.HasWifi, t.HasCellular];
+        Assert.Equal([true, true, true, true, true, true, true], Fitted(types["RS-1B"]));
+        Assert.Equal([false, true, true, true, true, true, true], Fitted(types["CT-1A"]));
+        Assert.Equal([false, true, true, true, true, true, true], Fitted(types["CT-1B"]));
+        Assert.Equal([true, false, false, true, true, true, true], Fitted(types["EW-1A"]));
+        foreach (var code in new[] { "RS-1A", "CS-1A" })
+            Assert.All(Fitted(types[code]), Assert.Null);
         Assert.All(types.Values.Where(t => t.Code != "RG-1A"), t => Assert.True(t.IsPublicByDefault));
+    }
+
+    [Fact]
+    public async Task A_type_seeded_before_its_capabilities_were_known_gains_them_unless_a_person_edited_it()
+    {
+        // As the previous seed data left them: nothing defined, and the baseline says so.
+        await _db.RunAsync(async db =>
+        {
+            foreach (var code in new[] { "CT-1A", "CT-1B" })
+            {
+                var baseline = await db.SeedBaselines.SingleAsync(b =>
+                    b.EntityType == nameof(ProductType) && b.EntityKey == code);
+                var values = System.Text.Json.JsonSerializer
+                    .Deserialize<Dictionary<string, string?>>(baseline.Values)!;
+                foreach (var field in values.Keys.Where(k => k.StartsWith("Has")).ToList()) values[field] = null;
+                baseline.Values = System.Text.Json.JsonSerializer.Serialize(
+                    new SortedDictionary<string, string?>(values, StringComparer.Ordinal));
+            }
+
+            await db.SaveChangesAsync();
+            await db.Database.ExecuteSqlRawAsync(
+                "UPDATE ProductTypes SET HasWaterSensor = NULL, HasLights = NULL, HasSpeaker = NULL, "
+                + "HasBattery = NULL, HasCharger = NULL, HasWifi = NULL, HasCellular = NULL "
+                + "WHERE Code IN ('CT-1A', 'CT-1B')");
+            (await db.ProductTypes.SingleAsync(t => t.Code == "CT-1B")).HasWaterSensor = true; // a person's answer
+            await db.SaveChangesAsync();
+        });
+
+        await _db.SeedAsync();
+
+        var types = await _db.QueryAsync(db => db.ProductTypes.AsNoTracking().ToDictionaryAsync(t => t.Code));
+        Assert.False(types["CT-1A"].HasWaterSensor);
+        Assert.True(types["CT-1A"].HasLights);
+        Assert.True(types["CT-1B"].HasWaterSensor);
+        Assert.Null(types["CT-1B"].HasLights);
     }
 }

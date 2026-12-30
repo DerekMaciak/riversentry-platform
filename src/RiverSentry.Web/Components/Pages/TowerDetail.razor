@@ -154,7 +154,7 @@
                         <div><dt>Lights</dt><dd class="disabled-value">@Unchecked(_capabilities?.Lights)</dd></div>
                         <div><dt>Speaker</dt><dd class="disabled-value">@Unchecked(_capabilities?.Speaker)</dd></div>
                         <div><dt>Wi-Fi</dt><dd>@(_capabilities?.Wifi == false ? "Not fitted" : Fresh ? (_status!.WifiConnected ? "Connected" : "Not connected") : "Unknown")</dd></div>
-                        <div><dt>Cellular</dt><dd class="disabled-value">@Unchecked(_capabilities?.Cellular)</dd></div>
+                        <div><dt>Cellular</dt><dd class="disabled-value">@Modem(_capabilities?.Cellular)</dd></div>
                     </dl>
                     @if (_live?.Health is null)
                     {
@@ -511,6 +511,14 @@
         fitted == false ? "Not fitted"
         : !Fresh ? "Unknown"
         : volts is > 0 ? volts.Value.ToString(format) + "V" : "Not measured";
+
+    /// <summary>The modem is optional, and no tower report says yet whether this one has it: never a fault.</summary>
+    private static string Modem(bool? mayHave) => mayHave switch
+    {
+        true => "Optional, not reported",
+        false => "Not fitted",
+        null => "Unknown"
+    };
 
     private static string Unchecked(bool? fitted) => fitted switch
     {

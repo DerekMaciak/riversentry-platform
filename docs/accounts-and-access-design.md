@@ -107,16 +107,18 @@ A type is data, not code: code, name, image and a list of capabilities. The exis
 `ProductTypes` table is extended to hold them, and admins add new types there.
 
 Capabilities, each independent: water sensor, lights, speaker, battery, charger, Wi-Fi,
-cellular. Every device has LoRa and Bluetooth.
+cellular. Every device has LoRa and Bluetooth. Cellular is optional hardware on every type that lists it: a unit
+may or may not have the modem. Its health is reported only when the unit has it, and a unit without it shows no
+fault or warning.
 
 | Code | Name | Known so far |
 |---|---|---|
 | RS-1B | River Sentry flash flood warning | reference tower |
 | RG-1A | River Guard residential flood warning | lights, alarm, internet, Bluetooth; no water sensor |
-| CT-1A | Camp Tower | to be defined |
-| CT-1B | City Tower | to be defined |
+| CT-1A | Camp Tower | everything except a water sensor |
+| CT-1B | City Tower | everything except a water sensor |
 | CS-1A | Crossing Sentry low water warning | to be defined |
-| EW-1A | Early Warning remote high water sensor | water sensor; rest to be defined |
+| EW-1A | Early Warning remote high water sensor | water sensor, battery, charger, Wi-Fi and cellular; no lights or speaker |
 
 - Devices report their type code and capabilities. The website and apps draw health from the
   reported capabilities, so an unrecognised type still shows correctly with a generic image.
