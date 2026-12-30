@@ -63,20 +63,29 @@ public sealed class TowerIdentityController(
         if (sameNode.Any(t => !string.Equals(t.MacAddress, mac, StringComparison.OrdinalIgnoreCase)) || sameNode.Count > 1)
             return await RefusedAsync(permanent, "Another tower already uses this tower number.");
 
+        var now = DateTime.UtcNow;
+        var type = string.IsNullOrWhiteSpace(request.TypeCode) ? null
+            : await Db.ProductTypes.SingleOrDefaultAsync(t => t.Code == request.TypeCode, ct);
         var known = await Db.TowerIdentityKeys.AsNoTracking().Include(k => k.Device)
             .SingleOrDefaultAsync(k => k.PublicKey == publicKey, ct);
         if (known is not null)
         {
             if (sameNode.Count == 1 && known.DeviceId == sameNode[0].Id && known.Status == IdentityKeyStatus.Active)
-                return await AnswerAsync(known.Device, known, permanent, ct);
+            {
+                // Registered again with the key it has: only the entry's type and name can change.
+                var id = sameNode[0].Id;
+                var same = await Db.Devices.Include(d => d.ProductType).SingleAsync(d => d.Id == id, ct);
+                if (Retype(same, request.TypeCode, type, now) is { } why)
+                    return await RefusedAsync(permanent, why);
+                Rename(same, request.Name, now);
+                await Db.SaveChangesAsync(ct);
+                return await AnswerAsync(same, known, permanent, ct);
+            }
             return await RefusedAsync(permanent, known.Status == IdentityKeyStatus.Revoked
                 ? "This key has been revoked and cannot be used again. The tower needs a new key."
                 : "This key is already registered and cannot be used again.");
         }
 
-        var now = DateTime.UtcNow;
-        var type = string.IsNullOrWhiteSpace(request.TypeCode) ? null
-            : await Db.ProductTypes.SingleOrDefaultAsync(t => t.Code == request.TypeCode, ct);
         Device tower;
         if (request.ReplacesTowerId is { } replaced)
         {
@@ -101,14 +110,8 @@ public sealed class TowerIdentityController(
         {
             var id = sameNode[0].Id;
             tower = await Db.Devices.Include(d => d.ProductType).SingleAsync(d => d.Id == id, ct);
-            if (!tower.ReportsState)
-            {
-                if (type is null || type.ReportsState == false)
-                    return await RefusedAsync(permanent,
-                        "This tower is recorded as a model without software. Give the model it is now.");
-                tower.ChangeType(type, listing.Lists(tower), now);
-                tower.ManuallyEditedAt = tower.UpdatedAt = now;
-            }
+            if (Retype(tower, request.TypeCode, type, now) is { } why)
+                return await RefusedAsync(permanent, why);
         }
         else
         {
@@ -135,6 +138,9 @@ public sealed class TowerIdentityController(
         if (active is not null && !string.Equals(request.Confirm?.Trim(), permanent, StringComparison.OrdinalIgnoreCase))
             return await RefusedAsync(permanent,
                 $"{tower.Name} ({permanent}) already has a key. Confirm that you are replacing it.", true);
+
+        // After every check and confirmation, which speak of the entry by the name it had.
+        Rename(tower, request.Name, now);
 
         var key = new TowerIdentityKey
         {
@@ -176,6 +182,33 @@ public sealed class TowerIdentityController(
         if (active is not null)
             logger.LogWarning("The identity key of {Tower} was replaced by user {User}.", permanent, UserId);
         return await AnswerAsync(tower, key, permanent, ct);
+    }
+
+    /// <summary>
+    /// Gives an existing entry the model the technician named; none keeps the one it has, unless that is a model
+    /// without software. Answers why not, when it cannot.
+    /// </summary>
+    private string? Retype(Device tower, string? code, ProductType? type, DateTime now)
+    {
+        if (tower.ReportsState && (string.IsNullOrWhiteSpace(code) || type?.Id == tower.ProductTypeId)) return null;
+        if (type is null || type.ReportsState == false)
+        {
+            if (!tower.ReportsState)
+                return "This tower is recorded as a model without software. Give the model it is now.";
+            return type is null ? "No such device type." : "That model has no software, so it has no key.";
+        }
+
+        tower.ChangeType(type, listing.Lists(tower), now);
+        tower.ManuallyEditedAt = tower.UpdatedAt = now;
+        return null;
+    }
+
+    /// <summary>A blank name keeps the one the entry has.</summary>
+    private static void Rename(Device tower, string? wanted, DateTime now)
+    {
+        if (Blank(wanted) is not { } name || name == tower.Name) return;
+        tower.Name = name;
+        tower.ManuallyEditedAt = tower.UpdatedAt = now;
     }
 
     /// <summary>Stored records are checked against the key; also on a repeat, in case that did not finish.</summary>

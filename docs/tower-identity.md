@@ -45,6 +45,15 @@ confirmation is missing. Malformed requests get 400.
 board's `mac`, `typeCode` of a reporting model, and the new permanent ID as `confirm`. The tower record, its
 place and its history stay; only the board and type change.
 
+**One device entry per tower.** A tower that already has an entry (same tower number, or `replacesTowerId`) keeps
+it: there is no second entry and no "being replaced" state, and every tower is registered as it is put in. A
+`typeCode` or `name` sent with the registration changes that entry, once every check and confirmation has passed;
+left out or blank, the entry keeps what it has. The type must be a model with software, and an entry of a model
+without software needs one. The same applies to registering a tower again with the key it already has. The change
+is audited like any other, and the new name is what the public list (`GET /api/devices`) and the store app show.
+Administrators can also edit a tower's name, and River Sentry administrators its type, on the website
+(**Edit tower** on the tower's page).
+
 The proof shows the sender holds the private key, not that it came from that physical tower. The controls are
 who may submit, the second sign-in step, the audit log, and the notices below.
 

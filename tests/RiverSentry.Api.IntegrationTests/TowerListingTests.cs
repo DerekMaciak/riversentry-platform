@@ -83,6 +83,20 @@ public sealed class TowerListingTests : IAsyncLifetime
         await SignedInHost.JsonAsync(await _host.As(_admin).GetAsync($"api/v1/towers/{id}"));
 
     [Fact]
+    public async Task An_unregistered_tower_is_shown_to_those_with_access_and_not_to_the_public()
+    {
+        foreach (var user in new[] { _admin, _owner, _viewer })
+        {
+            var mine = await _host.As(user).GetFromJsonAsync<List<JsonElement>>("api/v1/towers");
+            var tower = Assert.Single(mine!, t => t.GetProperty("id").GetGuid() == _new.Id);
+            Assert.True(tower.GetProperty("awaitingRegistration").GetBoolean());
+            (await _host.As(user).GetAsync($"api/v1/towers/{_new.Id}/live")).EnsureSuccessStatusCode();
+        }
+
+        Assert.Null(await PublicAsync(_new.Id));
+    }
+
+    [Fact]
     public async Task A_new_reporting_tower_is_public_only_once_registered()
     {
         Assert.Null(await PublicAsync(_new.Id));
@@ -121,6 +135,68 @@ public sealed class TowerListingTests : IAsyncLifetime
         Assert.Equal("02AB000000AA", stored.MacAddress);
         Assert.NotNull(stored.GrandfatheredAt);
         Assert.Equal(1, await _host.DbAsync(db => db.MaintenanceRecords.CountAsync(m => m.DeviceId == _site.Id)));
+    }
+
+    [Fact]
+    public async Task A_replaced_RS1A_entry_takes_the_new_name_only_once_the_replacement_is_confirmed()
+    {
+        var request = Request("02AB000000AC");
+        (request.ReplacesTowerId, request.TypeCode, request.Name) = (_site.Id, "RS-1B", "  Low water crossing ");
+
+        Assert.Equal(HttpStatusCode.Conflict, (await RegisterAsync(request)).StatusCode);
+        Assert.Equal(_site.Name, (await PublicAsync(_site.Id))!.Name);
+
+        request.Confirm = "RS_AB000000AC";
+        var answer = await SignedInHost.JsonAsync(await RegisterAsync(request));
+
+        Assert.Equal("Low water crossing", answer.GetProperty("towerName").GetString());
+        var listed = await PublicAsync(_site.Id);
+        Assert.Equal(("Low water crossing", "RS-1B"), (listed!.Name, listed.ProductTypeCode));
+        Assert.True(await _host.DbAsync(db => db.AuditEntries
+            .AnyAsync(a => a.EntityType == "Device" && a.ActorId == _technician.Id.ToString())));
+    }
+
+    [Theory]
+    [InlineData(null)]
+    [InlineData("   ")]
+    public async Task A_blank_name_keeps_the_entrys_name(string? name)
+    {
+        var request = Request(_new.MacAddress);
+        request.Name = name;
+
+        await SignedInHost.JsonAsync(await RegisterAsync(request));
+
+        Assert.Equal(_new.Name, (await PublicAsync(_new.Id))!.Name);
+    }
+
+    [Fact]
+    public async Task Registering_a_tower_that_has_an_entry_updates_its_name_and_type()
+    {
+        var key = SimulatorKey.Create();
+        var first = Request(_new.MacAddress, key);
+        first.Name = "First name";
+        await SignedInHost.JsonAsync(await RegisterAsync(first));
+        Assert.Equal("First name", (await PublicAsync(_new.Id))!.Name);
+
+        // The same key again.
+        var again = Request(_new.MacAddress, key);
+        (again.Name, again.TypeCode) = ("Second name", "RS-1A");
+        Assert.Equal(HttpStatusCode.Conflict, (await RegisterAsync(again)).StatusCode);
+        Assert.Equal("First name", (await PublicAsync(_new.Id))!.Name);
+        again.TypeCode = null;
+        await SignedInHost.JsonAsync(await RegisterAsync(again));
+        Assert.Equal("Second name", (await PublicAsync(_new.Id))!.Name);
+
+        // A new key: nothing changes until the replacement is confirmed.
+        var replacement = Request(_new.MacAddress);
+        replacement.Name = "Third name";
+        Assert.Equal(HttpStatusCode.Conflict, (await RegisterAsync(replacement)).StatusCode);
+        Assert.Equal("Second name", (await PublicAsync(_new.Id))!.Name);
+        replacement.Confirm = "RS_AB00000002";
+        await SignedInHost.JsonAsync(await RegisterAsync(replacement));
+
+        Assert.Equal("Third name", (await PublicAsync(_new.Id))!.Name);
+        Assert.Equal(1, await _host.DbAsync(db => db.Devices.CountAsync(d => d.MacAddress == _new.MacAddress)));
     }
 
     [Fact]

@@ -33,7 +33,8 @@ public sealed class TowerRegistrationRequest
     /// </summary>
     public Guid? ReplacesTowerId { get; set; }
 
-    // For a tower the platform does not know yet.
+    // For a tower the platform does not know yet, all of these. For one it has an entry for, TypeCode and Name
+    // change that entry when given.
     [MaxLength(20)] public string? TypeCode { get; set; }
     [MaxLength(200)] public string? Name { get; set; }
     public Guid? FamilyId { get; set; }
