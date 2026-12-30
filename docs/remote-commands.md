@@ -4,8 +4,9 @@ River Sentry can turn a tower's alarm off, disable it for up to 72 hours, disabl
 again. The tower side and the wire format are in the firmware repository:
 `docs/remote-commands-tower-contract.md` (the design is `docs/remote-commands-design.md`).
 
-**A command is done only when the tower's own signature says so.** Screens show requested, delivered,
-confirmed, refused, expired or cancelled.
+**A command is done only when the tower's own signature says so.** Screens show queued, on a phone,
+delivered, applied, refused, expired or cancelled. "Delivered" is never "applied". (The API's `status` values are
+`requested`, `onPhone`, `delivered`, `confirmed`, `refused`, `expired`, `cancelled`.)
 
 ## Who may
 
@@ -61,6 +62,29 @@ given certificates, commands and receipts, for itself and for family towers that
 (it carries those by radio). A command is signed when it is handed over, dated against the tower's own clock,
 so a tower never heard from cannot be commanded until it reports.
 
+## Carried by a phone (towers without internet)
+
+The controller app carries the same signed frames over Bluetooth. The phone decides nothing: the tower checks
+every signature, key, boot, deadline and number exactly as it does for any other route.
+
+Who: River Sentry administrators and technicians for any tower; family administrators and owners for theirs.
+Commanding is still the named owner's alone.
+
+| Route (signed in) | What it does |
+|---|---|
+| `POST /api/v1/remote/carry/collect` | signs what the caller may carry and returns certificates, command frame, `usableSeconds` and the towers it can be given to. Recorded: the screens then say "on a phone" |
+| `POST /api/v1/remote/carry/report` | `handed`: which commands the phone gave to which tower (shown as delivered, the phone's word); `answers`: the towers' signed answers and statuses, verified like a tower's own poll. Returns receipts |
+
+* A command is dated against the tower's clock. A tower never heard from cannot be commanded until a signed
+  status reaches the platform, which a phone at the tower can bring (`getRemoteStatus`, then `report`).
+* A held frame runs out: at most 10 minutes for alarm off and 60 minutes for the others, and never past the
+  command's own end. A tower that restarted refuses it (`restarted`) and it is queued again.
+* `ageSeconds` on an answer says how long the phone held it. At most one hour is believed. Too small an age only
+  makes the next command run out early; the tower refuses one dated too far ahead.
+* A disable a phone has collected has left the server: cancelling it sends an enable. A cancelled alarm off may
+  still be delivered by that phone until it runs out.
+* While signing is stopped, phones are given only enables. A frame a phone already holds cannot be recalled.
+
 ## What a disabled tower looks like
 
 Never "Armed". `GET /api/devices` (store app): same fields; `state` is 6 (Offline) unless alarming, `isOnline`
@@ -70,7 +94,6 @@ history (`types=remote`) and the monitor.
 
 ## Not built
 
-- A route for the controller app to fetch command frames and take them to a tower over Bluetooth.
 - Email or push notifications, and daily reminders while a tower stays disabled.
 - A fresh or phishing-resistant sign-in step immediately before each command.
 - A separate signing service or hardware key store: the command key is an app setting.
