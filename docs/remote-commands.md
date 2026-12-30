@@ -104,3 +104,9 @@ history (`types=remote`) and the monitor.
 platform was also run once against the firmware's `rs_remote.c` built on a PC: disable, enable, permanent
 (both signatures), enable and alarm off were all accepted by the tower code and its answers by the platform.
 That is not a test on a tower.
+
+Phone carry, lab Tower 1 (2026-12-30): a locally run platform with the lab command key, the controller's own
+carry classes and HTTP client, and Bluetooth from a Windows PC (not a phone). A disable and an enable were
+collected, delivered with the platform unreachable, applied by the tower and shown confirmed only after its signed
+answers were uploaded. Not run on hardware: alarm off, permanent disable, a command sent on by radio, a tower
+restart between collect and delivery, iOS or Android.
