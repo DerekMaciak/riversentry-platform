@@ -137,7 +137,10 @@ public sealed class SignInTests : IAsyncLifetime
             .SelectMany(e => (e.Metadata.GetMetadata<HttpMethodMetadata>()?.HttpMethods ?? [])
                 .Select(method => (method, path: "/" + e.RoutePattern.RawText!.TrimStart('/'))))
             .ToList();
-        var open = new[] { "/api/v1/device-types", "/api/v1/public/maintenance", "/api/v1/public/live" };
+        var open = new[]
+        {
+            "/api/v1/device-types", "/api/v1/public/maintenance", "/api/v1/public/live", "/api/v1/public/monitor"
+        };
 
         var writes = endpoints.Where(e => e.method is not ("GET" or "HEAD" or "OPTIONS")).ToList();
         var guardedReads = endpoints.Where(e => e.method == "GET" && e.path.StartsWith("/api/v1") && !open.Contains(e.path))

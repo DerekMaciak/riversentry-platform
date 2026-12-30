@@ -22,7 +22,8 @@ namespace RiverSentry.Api.Controllers.V1;
 [AllowAnonymous] // the key is checked here
 public sealed class IngestController(
     RiverSentryDbContext db, TowerIngestService ingest, IHubContext<AlertHub> hub, IMemoryCache cache,
-    ILogger<IngestController> logger, Licensing.WebhookSignal webhooks)
+    ILogger<IngestController> logger, Licensing.WebhookSignal webhooks,
+    Notifications.NotificationSignal notifications)
     : ControllerBase
 {
     public const string Scheme = "Tower ";
@@ -85,6 +86,8 @@ public sealed class IngestController(
         {
             cache.Remove(LiveController.PublicKey);
             webhooks.Nudge();
+            cache.Remove(Monitoring.MonitorController.PublicKey);
+            notifications.Nudge();
             try
             {
                 await hub.Clients.All.SendAsync(ChangedMessage, CancellationToken.None);

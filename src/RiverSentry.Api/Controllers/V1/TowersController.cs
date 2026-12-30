@@ -1,13 +1,16 @@
 using Microsoft.AspNetCore.Mvc;
 using Microsoft.EntityFrameworkCore;
 using RiverSentry.Application.Interfaces;
+using RiverSentry.Api.Services;
 using RiverSentry.Application.Services;
 using RiverSentry.Contracts.DTOs;
 using RiverSentry.Contracts.DTOs.V1;
 using RiverSentry.Domain;
 using RiverSentry.Domain.Entities;
 using RiverSentry.Domain.Enums;
+using RiverSentry.Contracts.Ingest;
 using RiverSentry.Infrastructure.Data;
+using RiverSentry.Infrastructure.Ingest;
 
 namespace RiverSentry.Api.Controllers.V1;
 
@@ -82,6 +85,74 @@ public sealed class TowersController(
             WifiConnected = latest.WifiConnected,
             ReceivedAt = DateTime.SpecifyKind(latest.ReceivedAt, DateTimeKind.Utc)
         };
+    }
+
+    /// <summary>What the tower has reported over time, newest first. Each row is what was measured then.</summary>
+    [HttpGet("{id:guid}/reports")]
+    public async Task<ActionResult<IReadOnlyList<TowerReportRowDto>>> Reports(
+        Guid id, int take = 50, CancellationToken ct = default)
+    {
+        var access = await AccessAsync();
+        if (await RefuseAsync(PermissionService.Tower(access, id, AccessRole.Viewer), "Device", id) is { } refused)
+            return refused;
+
+        var told = access.IsPlatformAdmin || access.IsPlatformTechnician
+            || access.Devices.TryGetValue(id, out var held) && held.Role >= AccessRole.Administrator;
+        var rows = await Db.TowerReports.AsNoTracking().Where(r => r.DeviceId == id)
+            .OrderByDescending(r => r.MeasuredAt).Take(Math.Clamp(take, 1, 200)).ToListAsync(ct);
+        var gateways = rows.Select(r => r.GatewayDeviceId).Distinct().ToList();
+        var names = await Db.Devices.AsNoTracking().Where(d => gateways.Contains(d.Id))
+            .ToDictionaryAsync(d => d.Id, d => d.Name, ct);
+        string? Carried(Guid gateway) => gateway == id ? "its own connection"
+            : access.IsPlatformAdmin || access.Devices.ContainsKey(gateway) ? names.GetValueOrDefault(gateway)
+            : "another tower";
+
+        return rows.Select(r => new TowerReportRowDto(
+            ReportedState.AsUtc(r.MeasuredAt), ReportedState.AsUtc(r.ReceivedAt), StateText(r.State), Verdict(r),
+            r.BatteryVolts, r.DcVolts,
+            r.WaterInputs is { } w ? (w & 1) != 0 : null, r.WaterInputs is { } x ? (x & 2) != 0 : null,
+            TowerChecks.All.Where((_, bit) => (r.FaultMask & (1L << bit)) != 0).Select(c => c.Label).ToList(),
+            LiveViews.FirmwareText(r.FirmwareVersion), r.UptimeSeconds, r.BootCounter, Carried(r.GatewayDeviceId),
+            told ? ReportTrust.IsTrusted(r) : null)).ToList();
+    }
+
+    /// <summary>The verdict the report carried, as of when it was measured.</summary>
+    private static string Verdict(TowerReport r) =>
+        r.HealthFormat != 1 ? "unknown"
+        : r.FaultMask != 0 || r.HealthOverall is 3 or 4 ? r.HealthOverall == 3 ? "warning" : "fault"
+        : r.HealthOverall == 1 && r.UnknownMask == 0 && r.PassMask != 0 ? "ok" : "incomplete";
+
+    private static string StateText(byte state) => (TowerState)state switch
+    {
+        TowerState.Init => "Starting up",
+        TowerState.Armed => "Armed",
+        TowerState.Disarmed => "Disarmed",
+        TowerState.AlarmWater => "Water alarm",
+        TowerState.AlarmMessage or TowerState.AlarmUpstream => "Upstream alarm",
+        TowerState.AlarmDrill => "Drill",
+        TowerState.AlarmFire => "Fire alarm",
+        TowerState.AlarmTornado => "Tornado alarm",
+        TowerState.AlarmStorm => "Storm alarm",
+        TowerState.AlarmShooter => "Active shooter alarm",
+        _ => "Unknown"
+    };
+
+    [HttpGet("{id:guid}/record")]
+    public async Task<ActionResult<TowerRecordDto>> Record(Guid id, CancellationToken ct)
+    {
+        var access = await AccessAsync();
+        if (await RefuseAsync(PermissionService.Tower(access, id, AccessRole.Administrator), "Device", id) is { } refused)
+            return refused;
+
+        var d = await Db.Devices.AsNoTracking().SingleOrDefaultAsync(x => x.Id == id, ct);
+        if (d is null) return NotFound();
+        var address = string.Join(", ", new[] { d.OwnerAddress1, d.OwnerAddress2, d.OwnerCity, d.OwnerState, d.OwnerZip }
+            .Where(p => !string.IsNullOrWhiteSpace(p)));
+        static DateTime? Utc(DateTime? at) => at is { } value ? ReportedState.AsUtc(value) : null;
+        return new TowerRecordDto(d.MacAddress, d.HardwareVersion, d.FirmwareVersion, d.WifiSsid, d.WifiIpAddress,
+            d.WifiRssi, d.Elevation, d.Altitude, d.WaterElevation, d.HeightAboveWater, Utc(d.InstalledAt),
+            Utc(d.LastServiceAt), Utc(d.RegisteredAt), Utc(d.LastIngestAt), ReportedState.AsUtc(d.CreatedAt),
+            Utc(d.UpdatedAt), address.Length == 0 ? null : address);
     }
 
     [HttpPatch("{id:guid}")]

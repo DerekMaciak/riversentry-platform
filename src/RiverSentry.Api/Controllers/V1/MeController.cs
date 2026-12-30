@@ -45,6 +45,8 @@ public sealed class MeController(RiverSentryDbContext db, PermissionService perm
         }
 
         Db.Subscriptions.RemoveRange(await Db.Subscriptions.Where(s => s.UserId == id).ToListAsync(ct));
+        Db.Follows.RemoveRange(await Db.Follows.Where(f => f.UserId == id).ToListAsync(ct));
+        Db.UserNotifications.RemoveRange(await Db.UserNotifications.Where(n => n.UserId == id).ToListAsync(ct));
         Db.DeviceRegistrations.RemoveRange(await Db.DeviceRegistrations.Where(r => r.UserId == id).ToListAsync(ct));
 
         user.ExternalId = $"deleted:{id}";

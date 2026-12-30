@@ -3,6 +3,8 @@ using Microsoft.AspNetCore.HttpOverrides;
 using Microsoft.EntityFrameworkCore;
 using RiverSentry.Api.Hubs;
 using RiverSentry.Api.Licensing;
+using RiverSentry.Api.Monitoring;
+using RiverSentry.Api.Notifications;
 using RiverSentry.Api.Security;
 using RiverSentry.Api.Services;
 using RiverSentry.Application.Interfaces;
@@ -34,6 +36,14 @@ builder.Services.AddSingleton(services => new RiverSentry.Domain.PublicListing(
     services.GetRequiredService<IConfiguration>().GetValue<DateTime?>(RiverSentry.Domain.PublicListing.CutoffSetting)
         ?.ToUniversalTime()));
 builder.Services.AddScoped<LiveViews>();
+
+// Central monitor, event history, following and notifications
+builder.Services.AddScoped<MonitorViews>();
+builder.Services.AddScoped<EventViews>();
+builder.Services.AddScoped<NotificationEvaluator>();
+builder.Services.AddSingleton<NotificationSignal>();
+builder.Services.AddSingleton<FollowEntitlements>();
+builder.Services.AddHostedService<NotificationWorker>();
 builder.Services.AddMemoryCache();
 
 // Licensed API and its webhooks

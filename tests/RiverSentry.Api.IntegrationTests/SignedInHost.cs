@@ -24,6 +24,8 @@ internal sealed class SignedInHost : IAsyncDisposable
             builder.UseEnvironment("Testing");
             builder.UseSetting("ConnectionStrings:DefaultConnection", _database.ConnectionString);
             builder.UseSetting("Authentication:Test:Enabled", "true");
+            // Tests run the notification evaluator themselves.
+            builder.UseSetting("Notifications:Worker", "false");
             builder.UseSetting("Admin:FirstAdminEmail", FirstAdminEmail);
             builder.UseSetting("RateLimits:SignedInPerMinute", "100000");
             builder.UseSetting("RateLimits:AnonymousPerMinute", "100000");

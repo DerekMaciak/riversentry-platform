@@ -117,6 +117,12 @@ public sealed class LiveViews(RiverSentryDbContext db, PublicListing listing)
         return new TowerLiveDto(Flags(tower, report, true, told), health, cloud, events, incidents);
     }
 
+    /// <summary>Incidents as the caller is told them, for the towers in <paramref name="visible"/> only.</summary>
+    public async Task<IReadOnlyList<IncidentDto>> IncidentsForAsync(
+        IQueryable<Incident> query, IReadOnlySet<Guid> visible, EffectiveAccess? access, CancellationToken ct,
+        int take = 100) =>
+        await IncidentsAsync(query, await TowersAsync(ct), visible.ToHashSet(), access, ct, take);
+
     private static TowerFlagsDto Flags(Tower tower, TowerReport? report, bool signedIn, bool told)
     {
         const long waterChecks = (1 << 4) | (1 << 5);

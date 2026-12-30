@@ -45,6 +45,10 @@ public class RiverSentryDbContext : DbContext
     public DbSet<IncidentTower> IncidentTowers => Set<IncidentTower>();
     public DbSet<TowerPhone> TowerPhones => Set<TowerPhone>();
     public DbSet<TowerIdentityKey> TowerIdentityKeys => Set<TowerIdentityKey>();
+    public DbSet<Follow> Follows => Set<Follow>();
+    public DbSet<UserNotification> UserNotifications => Set<UserNotification>();
+    public DbSet<TowerWatch> TowerWatches => Set<TowerWatch>();
+    public DbSet<TowerHistory> TowerHistory => Set<TowerHistory>();
 
     public DbSet<ApiClient> ApiClients => Set<ApiClient>();
     public DbSet<ApiClientKey> ApiClientKeys => Set<ApiClientKey>();
@@ -436,6 +440,48 @@ public class RiverSentryDbContext : DbContext
             e.Property(d => d.LastError).HasMaxLength(200);
             e.HasOne(d => d.Webhook).WithMany().HasForeignKey(d => d.WebhookId).OnDelete(DeleteBehavior.Cascade);
             e.HasOne(d => d.Event).WithMany().HasForeignKey(d => d.EventId).OnDelete(DeleteBehavior.Cascade);
+        });
+
+        // Following and notifications
+        modelBuilder.Entity<Follow>(e =>
+        {
+            e.ToTable(t => t.HasCheckConstraint("CK_Follows_OneScope",
+                "(CASE WHEN [DeviceId] IS NULL THEN 0 ELSE 1 END) + (CASE WHEN [FamilyId] IS NULL THEN 0 ELSE 1 END)"
+                + " + (CASE WHEN [AreaId] IS NULL THEN 0 ELSE 1 END) = 1"));
+            e.HasKey(f => f.Id);
+            e.HasIndex(f => new { f.UserId, f.DeviceId }).IsUnique().HasFilter("[DeviceId] IS NOT NULL");
+            e.HasIndex(f => new { f.UserId, f.FamilyId }).IsUnique().HasFilter("[FamilyId] IS NOT NULL");
+            e.HasIndex(f => new { f.UserId, f.AreaId }).IsUnique().HasFilter("[AreaId] IS NOT NULL");
+            e.HasOne(f => f.User).WithMany().HasForeignKey(f => f.UserId).OnDelete(DeleteBehavior.Cascade);
+            e.HasOne(f => f.Device).WithMany().HasForeignKey(f => f.DeviceId).OnDelete(DeleteBehavior.Cascade);
+            e.HasOne(f => f.Family).WithMany().HasForeignKey(f => f.FamilyId).OnDelete(DeleteBehavior.Cascade);
+            e.HasOne(f => f.Area).WithMany().HasForeignKey(f => f.AreaId).OnDelete(DeleteBehavior.Cascade);
+        });
+        modelBuilder.Entity<UserNotification>(e =>
+        {
+            e.HasKey(n => n.Id);
+            e.HasIndex(n => new { n.UserId, n.DedupKey }).IsUnique();
+            e.HasIndex(n => new { n.UserId, n.CreatedAt });
+            e.HasIndex(n => n.CreatedAt);
+            e.Property(n => n.DedupKey).HasMaxLength(120).IsRequired();
+            e.Property(n => n.Title).HasMaxLength(300).IsRequired();
+            e.Property(n => n.Body).HasMaxLength(600).IsRequired();
+            e.HasOne(n => n.User).WithMany().HasForeignKey(n => n.UserId).OnDelete(DeleteBehavior.Cascade);
+            e.HasOne(n => n.Device).WithMany().HasForeignKey(n => n.DeviceId).OnDelete(DeleteBehavior.Cascade);
+        });
+        modelBuilder.Entity<TowerWatch>(e =>
+        {
+            e.HasKey(w => w.DeviceId);
+            e.Property(w => w.DeviceId).ValueGeneratedNever();
+            e.Property(w => w.Version).IsRowVersion();
+            e.HasOne(w => w.Device).WithMany().HasForeignKey(w => w.DeviceId).OnDelete(DeleteBehavior.Cascade);
+        });
+        modelBuilder.Entity<TowerHistory>(e =>
+        {
+            e.HasKey(h => h.Id);
+            e.HasIndex(h => new { h.DeviceId, h.At });
+            e.HasIndex(h => h.At);
+            e.HasOne(h => h.Device).WithMany().HasForeignKey(h => h.DeviceId).OnDelete(DeleteBehavior.Cascade);
         });
 
         // Reference and tower data is applied at startup by DatabaseSeeder, not by migrations:
