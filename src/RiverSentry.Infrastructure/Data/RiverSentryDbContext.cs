@@ -24,6 +24,8 @@ public class RiverSentryDbContext : DbContext
     public DbSet<ProductType> ProductTypes => Set<ProductType>();
     public DbSet<Family> Families => Set<Family>();
     public DbSet<Device> Devices => Set<Device>();
+    public DbSet<AdminNotice> AdminNotices => Set<AdminNotice>();
+    public DbSet<AdminNoticeAcknowledgement> AdminNoticeAcknowledgements => Set<AdminNoticeAcknowledgement>();
     public DbSet<DeviceStatus> DeviceStatuses => Set<DeviceStatus>();
     public DbSet<MaintenanceRecord> MaintenanceRecords => Set<MaintenanceRecord>();
     public DbSet<AlertEvent> AlertEvents => Set<AlertEvent>();
@@ -117,6 +119,8 @@ public class RiverSentryDbContext : DbContext
             e.Ignore(d => d.IsAlarming);
             e.Ignore(d => d.WifiSignalBars);
             e.Ignore(d => d.IsPubliclyVisible);
+            e.Ignore(d => d.ReportsState);
+            e.Ignore(d => d.ShownState);
 
             // Relationships
             e.HasOne(d => d.ProductType)
@@ -346,6 +350,21 @@ public class RiverSentryDbContext : DbContext
             e.HasIndex(k => k.DeviceId, "IX_TowerIdentityKeys_OneActive").IsUnique()
                 .HasFilter($"[Status] = {(int)IdentityKeyStatus.Active}");
             e.HasOne(k => k.Device).WithMany().HasForeignKey(k => k.DeviceId).OnDelete(DeleteBehavior.Cascade);
+        });
+        modelBuilder.Entity<AdminNotice>(e =>
+        {
+            e.HasKey(n => n.Id);
+            e.Property(n => n.Kind).HasMaxLength(30).IsRequired();
+            e.Property(n => n.TowerName).HasMaxLength(200);
+            e.Property(n => n.PermanentId).HasMaxLength(20);
+            e.Property(n => n.KeyId).HasMaxLength(16);
+            e.Property(n => n.Reason).HasMaxLength(500);
+            e.HasIndex(n => n.At);
+        });
+        modelBuilder.Entity<AdminNoticeAcknowledgement>(e =>
+        {
+            e.HasKey(a => a.Id);
+            e.HasIndex(a => new { a.NoticeId, a.UserId }).IsUnique();
         });
         // Signatures are fixed lengths.
         modelBuilder.Entity<TowerEvent>(e =>

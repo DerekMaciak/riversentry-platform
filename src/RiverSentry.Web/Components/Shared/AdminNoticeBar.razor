@@ -1,0 +1,97 @@
+@implements IDisposable
+@inject Session Session
+@inject PlatformApi Api
+@inject NavigationManager Nav
+@inject ShellState Shell
+@inject ClientClock Clock
+
+@* Above every page for an administrator until each has said they saw it. *@
+@if (_notices.Count > 0)
+{
+    <section class="stack admin-notices" role="alert" aria-label="Tower key changes">
+        @foreach (var notice in _notices)
+        {
+            <div class="card stack admin-notice" @key="notice.Id">
+                <strong>@(notice.Kind == "keyRevoked" ? "Tower key revoked" : "Tower key replaced"): @notice.TowerName (@notice.PermanentId)</strong>
+                <span class="small">@Clock.When(notice.At) by @(notice.By ?? "an unnamed account")@(notice.Reason is null ? "" : $" · {notice.Reason}")</span>
+                <span class="small">If you do not expect this, check the tower key history now.</span>
+                @if (_failed == notice.Id)
+                {
+                    <span class="small">Could not be saved. Try again.</span>
+                }
+                <div class="actions">
+                    <a class="btn" href="@Shell.Href($"tower-keys/{notice.TowerId}")">Key history</a>
+                    <button type="button" class="btn" @onclick="() => AcknowledgeAsync(notice.Id)">I have seen this</button>
+                </div>
+            </div>
+        }
+    </section>
+}
+
+@code {
+    private IReadOnlyList<AdminNoticeDto> _notices = [];
+    private Guid? _failed;
+    private readonly CancellationTokenSource _closed = new();
+
+    protected override async Task OnInitializedAsync()
+    {
+        Nav.LocationChanged += OnLocationChanged;
+        await LoadAsync();
+        _ = RepeatAsync();
+    }
+
+    private async Task LoadAsync()
+    {
+        try
+        {
+            _notices = (await Session.MeAsync())?.IsPlatformAdmin == true
+                ? await Api.GetAsync<List<AdminNoticeDto>>("api/v1/admin-notices")
+                : [];
+        }
+        catch (Exception ex) when (ex is ApiProblem or HttpRequestException or TaskCanceledException)
+        {
+            // What is already shown stays; the page itself says what went wrong.
+        }
+    }
+
+    private async Task AcknowledgeAsync(Guid id)
+    {
+        _failed = null;
+        try
+        {
+            await Api.SendAsync(HttpMethod.Post, $"api/v1/admin-notices/{id}/acknowledge");
+            await LoadAsync();
+        }
+        catch (ApiProblem)
+        {
+            _failed = id;
+        }
+    }
+
+    private void OnLocationChanged(object? sender, Microsoft.AspNetCore.Components.Routing.LocationChangedEventArgs e) =>
+        _ = RefreshAsync();
+
+    private Task RefreshAsync() => InvokeAsync(async () =>
+    {
+        await LoadAsync();
+        StateHasChanged();
+    });
+
+    private async Task RepeatAsync()
+    {
+        using var timer = new PeriodicTimer(TimeSpan.FromSeconds(30));
+        try
+        {
+            while (await timer.WaitForNextTickAsync(_closed.Token)) await RefreshAsync();
+        }
+        catch (Exception ex) when (ex is OperationCanceledException or ObjectDisposedException)
+        {
+        }
+    }
+
+    public void Dispose()
+    {
+        Nav.LocationChanged -= OnLocationChanged;
+        _closed.Cancel();
+    }
+}

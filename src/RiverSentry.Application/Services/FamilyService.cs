@@ -1,4 +1,5 @@
 using RiverSentry.Application.Interfaces;
+using RiverSentry.Domain;
 using RiverSentry.Domain.Entities;
 
 namespace RiverSentry.Application.Services;
@@ -16,9 +17,9 @@ public class FamilyService
     /// How many towers of this family anonymous callers may know about, or null when the family
     /// itself must be hidden because everything in it is private (a residence, with its address).
     /// </summary>
-    public static int? PublicDeviceCount(Family family)
+    public static int? PublicDeviceCount(Family family, PublicListing listing)
     {
-        var count = family.Devices.Count(d => d.IsPubliclyVisible);
+        var count = family.Devices.Count(listing.Lists);
         return count == 0 && (family.Devices.Count > 0 || family.HiddenWhileEmpty) ? null : count;
     }
 

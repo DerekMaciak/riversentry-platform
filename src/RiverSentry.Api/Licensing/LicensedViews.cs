@@ -46,6 +46,7 @@ public sealed class LicensedViews(RiverSentryDbContext db)
         var towers = await query.OrderBy(d => d.Name).ThenBy(d => d.Id).Select(d => new
         {
             d.Id, d.Name, FamilyId = d.FamilyId!.Value, FamilyName = d.Family!.Name, TypeCode = d.ProductType.Code,
+            Reports = d.ProductType.ReportsState != false || d.LastIngestAt != null,
             d.Latitude, d.Longitude, d.LocationDescription
         }).ToListAsync(ct);
         if (towers.Count == 0) return [];
@@ -69,7 +70,7 @@ public sealed class LicensedViews(RiverSentryDbContext db)
             return new LicensedTowerDto(
                 t.Id, t.Name, new LicensedFamilyDto(t.FamilyId, t.FamilyName), t.TypeCode,
                 status ? new LicensedLocationDto(t.Latitude, t.Longitude, t.LocationDescription) : null,
-                status ? Status(report, active, cleared) : null,
+                status ? Status(t.Reports, report, active, cleared) : null,
                 caller.Scopes.HasFlag(LicenceScope.Health) ? Health(report) : null,
                 caller.Scopes.HasFlag(LicenceScope.Alarms)
                     ? active.Select(p => new LicensedAlarmDto(p.IncidentId, Kind(p.AlarmKind),
@@ -80,13 +81,16 @@ public sealed class LicensedViews(RiverSentryDbContext db)
         }).ToList();
     }
 
-    private static LicensedStatusDto Status(TowerReport? report, List<IncidentTower> active, bool cleared)
+    private static LicensedStatusDto Status(
+        bool reports, TowerReport? report, List<IncidentTower> active, bool cleared)
     {
         var measured = report is null ? (DateTime?)null : ReportedState.AsUtc(report.MeasuredAt);
         if (active.Count > 0)
             return new LicensedStatusDto("alarm",
                 active.All(p => TowerIngestService.IsDrill(p.AlarmKind, p.Reality)), measured,
                 active.Any(p => p.Verified));
+        // A model with no software is armed and nothing else; it is never measured.
+        if (!reports) return new LicensedStatusDto("armed", false, null, false);
         var verified = report is not null && ReportTrust.IsTrusted(report);
 
         var state = report is null ? TowerState.Init : (TowerState)report.State;

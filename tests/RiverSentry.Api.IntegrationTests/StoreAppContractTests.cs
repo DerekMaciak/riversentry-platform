@@ -2,6 +2,7 @@ using System.Net;
 using System.Text.Json;
 using Microsoft.EntityFrameworkCore;
 using RiverSentry.Domain.Enums;
+using RiverSentry.Infrastructure.Data;
 
 namespace RiverSentry.Api.IntegrationTests;
 
@@ -131,6 +132,50 @@ public class StoreAppContractTests(ApiFixture api)
         Assert.Equal(
             ["0=Unknown", "1=Armed", "2=AlarmWater", "3=AlarmUpstream", "4=AlarmSilent", "5=AlarmDrill", "6=Offline"],
             actual);
+    }
+
+    [Fact]
+    public async Task An_RS1A_is_armed_as_it_has_always_been()
+    {
+        // The bare tower is an RS-1A with no state stored and never heard from.
+        var bare = Find(await GetDevicesAsync(), api.BareDeviceId);
+
+        Assert.Equal((int)DeviceState.Armed, bare.GetProperty("state").GetInt32());
+        Assert.False(bare.GetProperty("isAlarming").GetBoolean());
+    }
+
+    [Fact]
+    public async Task Seeded_towers_are_RS1A_armed_online_and_listed()
+    {
+        var devices = await GetDevicesAsync();
+
+        foreach (var seed in SeedData.GetDevices())
+        {
+            var device = Find(devices, seed.Id);
+            Assert.Equal("RS-1A", device.GetProperty("productTypeCode").GetString());
+            Assert.Equal((int)DeviceState.Armed, device.GetProperty("state").GetInt32());
+            Assert.True(device.GetProperty("isOnline").GetBoolean());
+        }
+    }
+
+    [Fact]
+    public async Task A_reporting_tower_never_heard_from_is_unknown_and_not_online()
+    {
+        var tower = Database.NewDevice("NEVER0000001");
+        tower.State = DeviceState.Armed;
+        tower.IsOnline = true;
+        await api.WithDbAsync(db => { db.Add(tower); return db.SaveChangesAsync(); });
+        try
+        {
+            var device = Find(await GetDevicesAsync(), tower.Id);
+
+            Assert.Equal((int)DeviceState.Unknown, device.GetProperty("state").GetInt32());
+            Assert.False(device.GetProperty("isOnline").GetBoolean());
+        }
+        finally
+        {
+            await api.WithDbAsync(db => db.Devices.Where(d => d.Id == tower.Id).ExecuteDeleteAsync());
+        }
     }
 
     [Theory]

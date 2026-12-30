@@ -22,6 +22,10 @@ public class DeviceDto
     public string? Notes { get; set; }
     public DeviceState State { get; set; }
     public bool IsOnline { get; set; }
+
+    /// <summary>False for a model with no software: its state is Armed, and it is never heard from.</summary>
+    public bool ReportsState { get; set; } = true;
+
     public DateTime? LastStatusAt { get; set; }
     public DateTime? LastCommunicationCheckAt { get; set; }
     public DateTime? InstalledDate { get; set; }
@@ -83,6 +87,7 @@ public class MapMarkerDto
     public double Longitude { get; set; }
     public DeviceState State { get; set; }
     public bool IsOnline { get; set; }
+    public bool ReportsState { get; set; } = true;
     public DateTime? LastStatusAt { get; set; }
     public string? FamilyName { get; set; }
     public string? ProductTypeCode { get; set; }

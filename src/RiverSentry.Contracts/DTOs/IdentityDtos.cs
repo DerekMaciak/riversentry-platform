@@ -27,6 +27,12 @@ public sealed class TowerRegistrationRequest
     /// <summary>Needed when the tower already has a key: its permanent ID, <c>RS_</c> and ten digits.</summary>
     [MaxLength(20)] public string? Confirm { get; set; }
 
+    /// <summary>
+    /// The record of a tower of a model without software that this tower takes the place of. Its site and history
+    /// are kept and it becomes this tower. Needs <see cref="Confirm"/> and <see cref="TypeCode"/>.
+    /// </summary>
+    public Guid? ReplacesTowerId { get; set; }
+
     // For a tower the platform does not know yet.
     [MaxLength(20)] public string? TypeCode { get; set; }
     [MaxLength(200)] public string? Name { get; set; }

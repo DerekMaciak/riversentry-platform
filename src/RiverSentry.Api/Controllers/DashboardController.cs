@@ -1,6 +1,7 @@
 using Microsoft.AspNetCore.Mvc;
 using RiverSentry.Application.Services;
 using RiverSentry.Contracts.DTOs;
+using RiverSentry.Domain;
 
 namespace RiverSentry.Api.Controllers;
 
@@ -11,8 +12,11 @@ public class DashboardController : ControllerBase
     private readonly DeviceService _deviceService;
     private readonly FamilyService _familyService;
 
-    public DashboardController(DeviceService deviceService, FamilyService familyService)
+    private readonly PublicListing _listing;
+
+    public DashboardController(DeviceService deviceService, FamilyService familyService, PublicListing listing)
     {
+        _listing = listing;
         _deviceService = deviceService;
         _familyService = familyService;
     }
@@ -26,7 +30,7 @@ public class DashboardController : ControllerBase
         return Ok(new DashboardStats
         {
             TotalDevices = devices.Count,
-            TotalFamilies = families.Count(f => FamilyService.PublicDeviceCount(f) is not null),
+            TotalFamilies = families.Count(f => FamilyService.PublicDeviceCount(f, _listing) is not null),
             OnlineDevices = 0, // RS-1B
             OfflineDevices = 0, // RS-1B
             ActiveAlerts = 0 // RS-1B

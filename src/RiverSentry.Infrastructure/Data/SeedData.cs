@@ -7,10 +7,11 @@ public static class SeedData
 {
     public static ProductType[] GetProductTypes() =>
     [
-        new() { Id = 1, Code = "RS-1A", Name = "River Sentry 1A", Description = "Standard flood warning unit", IsActive = true, DisplayOrder = 1 },
+        new() { Id = 1, Code = "RS-1A", Name = "River Sentry 1A", Description = "Standard flood warning unit", IsActive = true, DisplayOrder = 1,
+                ReportsState = false },
         new() { Id = 2, Code = "RS-1B", Name = "River Sentry 1B", Description = "Enhanced unit with upstream relay", IsActive = true, DisplayOrder = 2,
                 HasWaterSensor = true, HasLights = true, HasSpeaker = true, HasBattery = true, HasCharger = true,
-                HasWifi = true, HasCellular = true },
+                HasWifi = true, HasCellular = true, ReportsState = true },
 
         // Types from docs/accounts-and-access-design.md. No Id: they are matched by code, and the
         // database assigns the number. Only capabilities the owner has stated are set; null is "not yet defined".
@@ -429,6 +430,8 @@ public static class SeedData
                 : null,
             LocationDescription = locationDesc,
             State = DeviceState.Armed,
+            // These are installed towers, listed before registration was required.
+            GrandfatheredAt = CreatedDate,
             IsOnline = true,
             FirmwareVersion = "1.0.0",
             HardwareVersion = "1.0.0",

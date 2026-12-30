@@ -79,10 +79,12 @@ internal sealed class Database : IAsyncDisposable
         await _database.DisposeAsync();
     }
 
-    public static Device NewDevice(string mac, Guid? familyId = null, int productTypeId = 1) => new()
+    public static Device NewDevice(string mac, Guid? familyId = null, int productTypeId = 2) => new()
     {
         Id = Guid.NewGuid(), Name = "Test " + mac, MacAddress = mac, ProductTypeId = productTypeId,
-        FamilyId = familyId, Latitude = 30, Longitude = -99, CreatedAt = DateTime.UtcNow
+        FamilyId = familyId, Latitude = 30, Longitude = -99, CreatedAt = DateTime.UtcNow,
+        // An RS-1B that was listed before registration was required.
+        GrandfatheredAt = DateTime.UtcNow
     };
 
     public static AppUser NewUser(bool admin = false)

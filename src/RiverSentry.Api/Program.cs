@@ -28,6 +28,11 @@ builder.Services.AddRiverSentryRateLimits();
 // SignalR
 builder.Services.AddSignalR();
 builder.Services.AddScoped<IAlertBroadcaster, SignalRAlertBroadcaster>();
+builder.Services.AddSingleton(services => RiverSentry.Api.Security.MfaPolicy.From(
+    services.GetRequiredService<IConfiguration>(), services.GetRequiredService<IHostEnvironment>()));
+builder.Services.AddSingleton(services => new RiverSentry.Domain.PublicListing(
+    services.GetRequiredService<IConfiguration>().GetValue<DateTime?>(RiverSentry.Domain.PublicListing.CutoffSetting)
+        ?.ToUniversalTime()));
 builder.Services.AddScoped<LiveViews>();
 builder.Services.AddMemoryCache();
 

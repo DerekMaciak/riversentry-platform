@@ -1,6 +1,7 @@
 using Microsoft.AspNetCore.Authorization;
 using Microsoft.AspNetCore.Mvc;
 using Microsoft.EntityFrameworkCore;
+using RiverSentry.Domain;
 using RiverSentry.Application.Services;
 using RiverSentry.Contracts.DTOs;
 using RiverSentry.Contracts.DTOs.V1;
@@ -12,7 +13,7 @@ namespace RiverSentry.Api.Controllers.V1;
 
 [Route("api/v1")]
 public sealed class MaintenanceHistoryController(
-    RiverSentryDbContext db, PermissionService permissions, MaintenanceService maintenance)
+    RiverSentryDbContext db, PermissionService permissions, MaintenanceService maintenance, PublicListing listing)
     : V1Controller(db, permissions)
 {
     /// <summary>The history of publicly visible towers, for anyone, without private details.</summary>
@@ -21,7 +22,7 @@ public sealed class MaintenanceHistoryController(
     public async Task<ActionResult<IReadOnlyList<PublicMaintenanceDto>>> Public(
         Guid? deviceId, int count = 50, CancellationToken ct = default) =>
         await Db.MaintenanceRecords.AsNoTracking()
-            .Where(m => m.Device.PublicVisibility ?? m.Device.ProductType.IsPublicByDefault)
+            .Where(m => Db.Devices.Where(listing.Listed).Any(d => d.Id == m.DeviceId))
             .Where(m => deviceId == null || m.DeviceId == deviceId)
             .OrderByDescending(m => m.PerformedAt)
             .Take(Math.Clamp(count, 1, 200))

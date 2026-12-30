@@ -32,6 +32,12 @@ public class ProductType
     public bool? HasWifi { get; set; }
     public bool? HasCellular { get; set; }
 
+    /// <summary>
+    /// False for a model with no software (RS-1A): it is always shown Armed, is never stale, needs no registration
+    /// and carries no verification label. Null means it reports, so an unstated type is never shown as Armed unheard.
+    /// </summary>
+    public bool? ReportsState { get; set; }
+
     /// <summary>Picture of this type, as a path or URL. Null until one is published.</summary>
     public string? ImageRef { get; set; }
 

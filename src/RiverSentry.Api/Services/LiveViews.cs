@@ -15,21 +15,34 @@ namespace RiverSentry.Api.Services;
 /// Turns what towers uploaded into what may be said about it. <c>access</c> null is the public: public towers
 /// only, and nothing about phones, health or receipts.
 /// </summary>
-public sealed class LiveViews(RiverSentryDbContext db)
+public sealed class LiveViews(RiverSentryDbContext db, PublicListing listing)
 {
     private static readonly TimeSpan RecentlyEnded = TimeSpan.FromDays(7);
 
     private sealed record Tower(
         Guid Id, string Name, Guid? FamilyId, string? FamilyName, string Mac, bool Public, bool Simulated,
-        DateTime? LastIngestAt)
+        DateTime? LastIngestAt, bool Reports)
     {
         public uint? Node => TowerNodeId.FromMac(Mac);
     }
 
-    private Task<List<Tower>> TowersAsync(CancellationToken ct) => db.Devices.AsNoTracking()
-        .Select(d => new Tower(d.Id, d.Name, d.FamilyId, d.Family != null ? d.Family.Name : null, d.MacAddress,
-            (d.PublicVisibility ?? d.ProductType.IsPublicByDefault) && !d.IsSimulated, d.IsSimulated, d.LastIngestAt))
-        .ToListAsync(ct);
+    private async Task<List<Tower>> TowersAsync(CancellationToken ct)
+    {
+        var listed = (await db.Devices.Where(listing.Listed).Select(d => d.Id).ToListAsync(ct)).ToHashSet();
+        var towers = await db.Devices.AsNoTracking()
+            .Select(d => new Tower(d.Id, d.Name, d.FamilyId, d.Family != null ? d.Family.Name : null, d.MacAddress,
+                false, d.IsSimulated, d.LastIngestAt, d.ProductType.ReportsState != false || d.LastIngestAt != null))
+            .ToListAsync(ct);
+        return towers.Select(t => t with { Public = listed.Contains(t.Id) && !t.Simulated }).ToList();
+    }
+
+    /// <summary>
+    /// Only River Sentry staff and those who manage a tower are told whether it was verified; never for a model
+    /// that signs nothing.
+    /// </summary>
+    private static bool Told(EffectiveAccess? access, Tower t) => access is not null && t.Reports
+        && (access.IsPlatformAdmin || access.IsPlatformTechnician
+            || access.Devices.TryGetValue(t.Id, out var d) && d.Role >= AccessRole.Administrator);
 
     private static bool Sees(EffectiveAccess? access, Tower t) =>
         access is null ? t.Public : access.IsPlatformAdmin || access.Devices.ContainsKey(t.Id);
@@ -47,7 +60,7 @@ public sealed class LiveViews(RiverSentryDbContext db)
         var reported = seen.Where(t => t.LastIngestAt != null).Select(t => t.Id).ToList();
         var latest = await ReportTrust.LatestAsync(db, reported, ct);
         var flags = seen.Where(t => t.LastIngestAt != null || t.Simulated)
-            .Select(t => Flags(t, latest.GetValueOrDefault(t.Id)?.Shown, access is not null))
+            .Select(t => Flags(t, latest.GetValueOrDefault(t.Id)?.Shown, access is not null, Told(access, t)))
             .ToList();
 
         return new LiveDto(DateTime.UtcNow, incidents, flags);
@@ -64,6 +77,7 @@ public sealed class LiveViews(RiverSentryDbContext db)
         string? Name(Guid gateway) => gateway == id ? "its own connection"
             : access.IsPlatformAdmin || access.Devices.ContainsKey(gateway) ? names.GetValueOrDefault(gateway) : "another tower";
 
+        var told = Told(access, tower);
         TowerHealthDto? health = null;
         if (report is not null)
         {
@@ -73,8 +87,8 @@ public sealed class LiveViews(RiverSentryDbContext db)
                 Checks(report), report.BatteryVolts, report.DcVolts,
                 report.WaterInputs is { } w ? (w & 1) != 0 : null, report.WaterInputs is { } x ? (x & 2) != 0 : null,
                 report.FullTestAgeMinutes, FirmwareText(report.FirmwareVersion), Name(report.GatewayDeviceId),
-                ReportTrust.IsTrusted(report),
-                latest!.Any is var newer && newer.Id != report.Id && newer.MeasuredAt > report.MeasuredAt
+                told ? ReportTrust.IsTrusted(report) : null,
+                told && latest!.Any is var newer && newer.Id != report.Id && newer.MeasuredAt > report.MeasuredAt
                     && !ReportTrust.IsTrusted(newer)
                     ? new UnverifiedReportDto(ReportedState.AsUtc(newer.MeasuredAt),
                         StateWord((TowerState)newer.State), Name(newer.GatewayDeviceId))
@@ -93,16 +107,17 @@ public sealed class LiveViews(RiverSentryDbContext db)
         var events = stored.Select(e => new TowerLogEntryDto(
             e.Sequence, EventWord((TowerEventType)e.Type), EventDetail(e),
             e.OccurredAt is { } at ? ReportedState.AsUtc(at) : null, ReportedState.AsUtc(e.ReceivedAt),
-            Name(e.GatewayDeviceId), e.Verification == ReportTrust.Verified, e.NeedsReview)).ToList();
+            Name(e.GatewayDeviceId),
+            told ? e.Verification == ReportTrust.Verified : null, told && e.NeedsReview)).ToList();
 
         var seen = towers.Where(t => Sees(access, t)).Select(t => t.Id).ToHashSet();
         var incidents = await IncidentsAsync(db.Incidents.Where(i => i.Towers.Any(t => t.DeviceId == id)),
             towers, seen, access, ct, 20);
 
-        return new TowerLiveDto(Flags(tower, report, true), health, cloud, events, incidents);
+        return new TowerLiveDto(Flags(tower, report, true, told), health, cloud, events, incidents);
     }
 
-    private static TowerFlagsDto Flags(Tower tower, TowerReport? report, bool signedIn)
+    private static TowerFlagsDto Flags(Tower tower, TowerReport? report, bool signedIn, bool told)
     {
         const long waterChecks = (1 << 4) | (1 << 5);
         var fresh = report is not null && ReportedState.IsFresh(report.MeasuredAt);
@@ -111,7 +126,7 @@ public sealed class LiveViews(RiverSentryDbContext db)
             report is not null && (report.FaultMask & waterChecks) != 0,
             signedIn ? (report is null ? "unknown" : Overall(report)) : null,
             report is null ? null : ReportedState.AsUtc(report.MeasuredAt),
-            report is not null && ReportTrust.IsTrusted(report));
+            told ? report is not null && ReportTrust.IsTrusted(report) : null);
     }
 
     /// <summary>The tower's own verdict, never read as better than its masks, and unknown once old.</summary>
@@ -203,7 +218,7 @@ public sealed class LiveViews(RiverSentryDbContext db)
                     return new IncidentTowerDto(p.DeviceId, byId[p.DeviceId].Name, p.IsActive, cause, p.Hops,
                         Utc(p.OnAt), Utc(p.OnReceivedAt ?? p.OffReceivedAt)!.Value, Utc(ended),
                         p.EndedByReportAt is not null,
-                        phone is null ? null : Phone(phone), p.Verified);
+                        phone is null ? null : Phone(phone), Told(access, byId[p.DeviceId]) ? p.Verified : null);
                 })
                 .ToList();
 
@@ -233,7 +248,9 @@ public sealed class LiveViews(RiverSentryDbContext db)
                 origin is not null && visible.Contains(origin.Id) ? origin.Id : null, parts,
                 !active ? [] : family.Where(t => visible.Contains(t.Id) && !recorded.Contains(t.Id))
                     .Select(t => t.Name).OrderBy(n => n).ToList(),
-                incident.Towers.Any(p => (!active || p.IsActive) && p.Verified)));
+                !incident.Towers.Any(p => byId.TryGetValue(p.DeviceId, out var t) && visible.Contains(t.Id)
+                    && Told(access, t)) ? null
+                    : incident.Towers.Any(p => (!active || p.IsActive) && p.Verified)));
         }
         return result;
     }

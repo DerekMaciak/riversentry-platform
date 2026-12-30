@@ -1,8 +1,11 @@
 using System.ComponentModel.DataAnnotations;
+using System.Text.Json.Serialization;
 
 namespace RiverSentry.Contracts.DTOs.V1;
 
 // What towers have uploaded, as /api/v1 reports it. Anything not measured is null.
+// "Verified" is left out for people who are not told (the public, and viewers) and for models with no software:
+// left out says nothing either way.
 
 /// <summary>The phone behind a session. For the family's administrators; the details are the phone's own claims.</summary>
 public sealed record PhoneDto(
@@ -13,20 +16,22 @@ public sealed record PhoneDto(
 /// <param name="EndedByReport">No "off" event arrived; a later report says the tower is not alarming.</param>
 public sealed record IncidentTowerDto(
     Guid TowerId, string Name, bool Active, string Cause, int Hops, DateTime? StartedAt, DateTime ReceivedAt,
-    DateTime? EndedAt, bool EndedByReport, PhoneDto? Phone, bool Verified = false);
+    DateTime? EndedAt, bool EndedByReport, PhoneDto? Phone,
+    [property: JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingNull)] bool? Verified = null);
 
 /// <param name="Number">Starting tower and its number for the incident, as the towers name it.</param>
 /// <param name="NotHeardFrom">Family towers from which no record of this incident has arrived.</param>
 public sealed record IncidentDto(
     Guid Id, string Number, string Title, bool Drill, bool Active, DateTime StartedAt, DateTime? EndedAt,
     string? FamilyName, string Cause, Guid? OriginTowerId, IReadOnlyList<IncidentTowerDto> Towers,
-    IReadOnlyList<string> NotHeardFrom, bool Verified = false);
+    IReadOnlyList<string> NotHeardFrom,
+    [property: JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingNull)] bool? Verified = null);
 
 /// <param name="Health">fault, warning, incomplete, ok or unknown; null for the public.</param>
 /// <param name="LastReportAt">When the newest report was measured; null if none.</param>
 public sealed record TowerFlagsDto(
     Guid TowerId, bool Simulated, bool Disarmed, bool WaterSensorFault, string? Health, DateTime? LastReportAt,
-    bool Verified = false);
+    [property: JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingNull)] bool? Verified = null);
 
 public sealed record LiveDto(
     DateTime ServerTime, IReadOnlyList<IncidentDto> Incidents, IReadOnlyList<TowerFlagsDto> Towers);
@@ -37,7 +42,8 @@ public sealed record HealthCheckDto(string Name, string Label, string Status, st
 public sealed record TowerHealthDto(
     DateTime MeasuredAt, bool Fresh, string State, string Overall, IReadOnlyList<HealthCheckDto> Checks,
     double? BatteryVolts, double? DcVolts, bool? Water1, bool? Water2, int? FullTestAgeMinutes,
-    string? FirmwareVersion, string? CarriedBy, bool Verified = false, UnverifiedReportDto? Unverified = null);
+    string? FirmwareVersion, string? CarriedBy,
+    [property: JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingNull)] bool? Verified = null, UnverifiedReportDto? Unverified = null);
 
 /// <summary>Something newer that arrived unverified, so it does not replace what the tower signed.</summary>
 public sealed record UnverifiedReportDto(DateTime MeasuredAt, string State, string? CarriedBy);
@@ -48,7 +54,7 @@ public sealed record TowerCloudDto(
 
 public sealed record TowerLogEntryDto(
     long Sequence, string What, string? Detail, DateTime? OccurredAt, DateTime ReceivedAt, string? CarriedBy,
-    bool Verified = false, bool NeedsReview = false);
+    [property: JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingNull)] bool? Verified = null, bool NeedsReview = false);
 
 public sealed record TowerLiveDto(
     TowerFlagsDto Flags, TowerHealthDto? Health, TowerCloudDto? Cloud, IReadOnlyList<TowerLogEntryDto> Events,

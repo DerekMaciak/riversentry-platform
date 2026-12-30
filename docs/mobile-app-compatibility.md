@@ -36,7 +36,13 @@ The app keeps its own compiled copy of `DeviceDto` and the `DeviceState` enum. R
 - **Do not** move it, wrap the array in an envelope object, or page it.
 - `notes` is always `null` on anonymous routes (since 2026-12-29): notes can hold private details. The property
   stays, with the same type. The app does not read it.
-- **OK:** adding new properties to `DeviceDto`. The app ignores unknown fields.
+- **OK:** adding new properties to `DeviceDto`. The app ignores unknown fields. `reportsState` (false for
+  RS-1A) was added this way.
+- **Meaning, not shape (2026-12-29):** a reporting tower that has never reported is `state` 0 (Unknown) and
+  `isOnline` false; RS-1A stays 1 (Armed). New towers are listed only once registered
+  ([tower-identity.md](tower-identity.md)). The current app shows the word "Unknown" on cards and detail, but
+  its Android and iOS map pins draw state 0 as white text on a white badge, so the label cannot be read
+  there: fixing that needs a store release.
 - **OK:** adding new endpoints or new routes (for example `/api/v2/...`).
 
 ## 2. Website pages the app displays (inside WebViews)

@@ -51,7 +51,7 @@ ignore those you do not know, and treat an unknown word (a new alarm kind, say) 
 - `location` and `status` need `status`; `health` needs `health`; `activeAlarms` needs `alarms`. Otherwise null.
 - `status.state`: `armed`, `disarmed`, `alarm` or `unknown`.
 - `health.overall`: `ok`, `warning`, `fault`, `incomplete` or `unknown`.
-- **A tower not measured in the last 30 minutes is `unknown`**, with no voltages or water readings. Known
+- A model without software (RS-1A) is always `armed` with `lastMeasuredAt` null. **Otherwise a tower not measured in the last 30 minutes is `unknown`**, with no voltages or water readings. Known
   faults stay listed. An alarm is never cleared just because it is old.
 - `null` means not measured. It never means good.
 

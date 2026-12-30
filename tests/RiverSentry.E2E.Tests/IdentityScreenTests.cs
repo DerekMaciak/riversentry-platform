@@ -1,6 +1,7 @@
 using System.Text.Json;
 using Microsoft.Playwright;
 using RiverSentry.Contracts.Ingest;
+using RiverSentry.Domain.Entities;
 using RiverSentry.Infrastructure.Data;
 using RiverSentry.TowerSimulator;
 using static Microsoft.Playwright.Assertions;
@@ -25,6 +26,44 @@ public class IdentityScreenTests(SiteFixture site) : IClassFixture<SiteFixture>
                 Path = Path.Combine(shots, $"identity-{path.Trim('/').Replace('/', '_')}.png"), FullPage = true
             });
         return problems;
+    }
+
+    [Fact]
+    public async Task An_unregistered_tower_says_it_is_not_public_and_an_RS1A_says_it_does_not_report()
+    {
+        var id = Guid.NewGuid();
+        await site.DbAsync(db =>
+        {
+            db.Devices.Add(new Device
+            {
+                Id = id, Name = "E2E unregistered", MacAddress = "E2E0000000F1", ProductTypeId = 2,
+                Latitude = 30.07, Longitude = -99.37, CreatedAt = DateTime.UtcNow
+            });
+            return db.SaveChangesAsync();
+        });
+        var silent = SeedData.GetDevices()[0].Id;
+        var problems = new List<string>();
+        await using var admin = await site.OpenPageAsync(Small, Role.Admin);
+
+        foreach (var (path, expected) in new[]
+        {
+            ($"/device/{id}", "Not yet public: not registered."),
+            ($"/device/{silent}", "does not report")
+        })
+        {
+            await admin.Page.GotoAsync(path);
+            await RoleScreenTests.Settled(admin.Page);
+            await Expect(admin.Page.GetByText(expected).First).ToBeVisibleAsync();
+            problems.AddRange(await ProblemsAsync(admin.Page, path));
+            await admin.AssertHealthyAsync();
+        }
+
+        await using var anyone = await site.OpenPageAsync(Small);
+        await anyone.Page.GotoAsync("/devices");
+        await RoleScreenTests.Settled(anyone.Page);
+        await Expect(anyone.Page.GetByText("E2E unregistered")).ToHaveCountAsync(0);
+
+        Assert.True(problems.Count == 0, string.Join("\n", problems.Distinct()));
     }
 
     [Fact]
@@ -84,7 +123,16 @@ public class IdentityScreenTests(SiteFixture site) : IClassFixture<SiteFixture>
         await Expect(revoke).ToBeDisabledAsync();
         await dialog.GetByRole(AriaRole.Textbox).FillAsync("RS_5151000001");
         await revoke.ClickAsync();
-        await Expect(page.GetByText("Board taken from the site")).ToBeVisibleAsync();
+        await Expect(page.GetByText("Board taken from the site").First).ToBeVisibleAsync();
+
+        // Every page tells the administrator until they say they have seen it.
+        await page.GotoAsync("/");
+        await RoleScreenTests.Settled(page);
+        var notice = page.Locator(".admin-notice").Filter(new() { HasText = "Tower key revoked: SIMULATED tower 1" });
+        await Expect(notice).ToBeVisibleAsync();
+        problems.AddRange(await ProblemsAsync(page, "/notice"));
+        await notice.GetByRole(AriaRole.Button, new() { Name = "I have seen this" }).ClickAsync();
+        await Expect(page.Locator(".admin-notice")).ToHaveCountAsync(0);
 
         // Someone without the role sees neither the menu entry nor the page.
         await using var viewer = await site.OpenPageAsync(Small, Role.Viewer);

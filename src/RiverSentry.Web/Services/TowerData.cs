@@ -23,6 +23,18 @@ public sealed record TowerView(
     /// <summary>There is a report, and the tower did not sign it (or has no key to check it with).</summary>
     public bool Unverified { get; init; }
 
+    /// <summary>False for a model with no software: it is Armed and is never heard from.</summary>
+    public bool Reports { get; init; } = true;
+
+    /// <summary>The public cannot see it yet because it has not been registered.</summary>
+    public bool AwaitingRegistration { get; init; }
+
+    /// <summary>When it was last heard, in words.</summary>
+    public string Heard => Reports ? TowerStatus.Age(LastReportAt) : "Does not report";
+
+    /// <summary>Heard recently, or of a model whose state does not depend on being heard.</summary>
+    public bool Current => !Reports || TowerStatus.IsFresh(LastReportAt);
+
     /// <summary>Why it is alarming, from the incident it is in; otherwise what the state alone tells.</summary>
     public string? CauseText { get; init; }
 
@@ -37,7 +49,7 @@ public sealed record TowerView(
     {
         Disarmed = flags.Disarmed, SensorFault = flags.WaterSensorFault, Health = flags.Health,
         Simulated = Simulated || flags.Simulated,
-        Unverified = flags.LastReportAt is not null && !flags.Verified,
+        Unverified = flags.LastReportAt is not null && flags.Verified == false,
         LastReportAt = flags.LastReportAt is { } at && (LastReportAt is not { } held || at > held) ? at : LastReportAt
     };
 
@@ -59,17 +71,20 @@ public sealed record TowerView(
         _ => 3
     };
 
-    public MapTower ToMap() => new(Id, Name, FamilyName, Latitude, Longitude, State, LastReportAt);
+    public MapTower ToMap() => new(Id, Name, FamilyName, Latitude, Longitude, State, LastReportAt, Reports);
 
     public static TowerView From(DeviceDto d) => new(
         d.Id, d.Name, null, d.FamilyName, d.ProductTypeCode, d.Latitude, d.Longitude, d.LocationDescription,
-        TowerStatus.Shown(d.State, d.LastStatusAt), d.LastStatusAt, null, d.InstalledDate);
+        d.ReportsState ? TowerStatus.Shown(d.State, d.LastStatusAt) : d.State, d.LastStatusAt, null, d.InstalledDate)
+    {
+        Reports = d.ReportsState
+    };
 
     public static TowerView From(TowerDto t, DeviceDto? open) => new(
         t.Id, t.Name, t.FamilyId, t.FamilyName, t.TypeCode, t.Latitude, t.Longitude, t.LocationDescription,
-        TowerStatus.Shown(t.State, t.LastReportAt), t.LastReportAt, t.Role, open?.InstalledDate)
+        t.ReportsState ? TowerStatus.Shown(t.State, t.LastReportAt) : t.State, t.LastReportAt, t.Role, open?.InstalledDate)
     {
-        Simulated = t.IsSimulated
+        Simulated = t.IsSimulated, Reports = t.ReportsState, AwaitingRegistration = t.AwaitingRegistration
     };
 }
 

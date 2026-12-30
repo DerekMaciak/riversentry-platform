@@ -85,8 +85,11 @@
         {
             var active = _incidents.Count(i => i.Active && !i.Drill);
             var alarms = active == 0 ? "No active alarm has been reported." : active == 1 ? "1 alarm is active." : $"{active} alarms are active.";
-            var heard = $" {_heard} of {_towers.Count} towers reported in the last 30 minutes.";
-            return alarms + heard + (_heard < _towers.Count ? " The state of the others is not known." : "");
+            var reporting = _towers.Count(t => t.Reports);
+            var silent = _towers.Count - reporting;
+            var heard = reporting == 0 ? "" : $" {_heard} of {reporting} towers reported in the last 30 minutes."
+                + (_heard < reporting ? " The state of the others is not known." : "");
+            return alarms + heard + (silent == 0 ? "" : $" {silent} of a model that does not report.");
         }
     }
 
@@ -107,6 +110,6 @@
             (_towers, _incidents) = ((await Open.GetDevicesAsync()).Select(TowerView.From).ToList(), open.Incidents);
             _reporting = TowerSet.Uploaders(open).Count;
         }
-        _heard = _towers.Count(t => TowerStatus.IsFresh(t.LastReportAt));
+        _heard = _towers.Count(t => t.Reports && TowerStatus.IsFresh(t.LastReportAt));
     }
 }

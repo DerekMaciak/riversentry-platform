@@ -41,9 +41,62 @@ tower the platform does not know `typeCode`, `name`, `familyId`, `latitude`, `lo
 The answer is `status` `active` (200) or `refused` (409) with `error`, and `needsConfirmation` when only the
 confirmation is missing. Malformed requests get 400.
 
+`replacesTowerId` is for swapping an RS-1A (no software) for a registered RS-1B at the same site: send the new
+board's `mac`, `typeCode` of a reporting model, and the new permanent ID as `confirm`. The tower record, its
+place and its history stay; only the board and type change.
+
 The proof shows the sender holds the private key, not that it came from that physical tower. The controls are
-who may submit, the audit log, and the list of replacements on the Tower keys page. Administrators are not
-sent a message. Multi-factor sign-in is **not** enforced (not set up in Entra).
+who may submit, the second sign-in step, the audit log, and the notices below.
+
+## Second sign-in step (MFA)
+
+Register, replace and revoke are refused (403, and the refusal is recorded) unless the access token's `amr`
+claim holds `mfa` or `ngcmfa`. Setting `Authentication:RequireMfaForTowerKeys`; **on by default** everywhere
+except Development and Testing. The check fails closed: a token without `amr` is refused. Nothing else needs
+MFA, so public sign-up and sign-in are unaffected. The legacy upload keys (`TowerKeysController`) are not
+behind it.
+
+**DEV state: enforcement is OFF** (`Authentication__RequireMfaForTowerKeys=false` on `riversentry-api-dev`),
+because no one can complete MFA there yet. The DEV API app registration now asks for `amr` in access tokens.
+Whether an external-tenant token really carries `amr=mfa` has **not** been seen; check it before turning the
+setting on. The Azure CLI cannot do the rest (no policy permissions). In the Entra admin center, in the
+**riversentrydev** tenant only:
+
+1. Entra ID > Authentication methods > Policies: enable **Email OTP** (and/or a software OATH token /
+   Microsoft Authenticator). SMS is a paid add-on: leave it off.
+2. Groups: create `tower-key-staff` and add the River Sentry administrators and technicians. Keep one
+   emergency administrator out of it.
+3. Conditional Access > New policy: Users = `tower-key-staff`; Target resources = the River Sentry dev app
+   registrations (API and website); Grant = require multifactor authentication; state On. External tenants may
+   require security defaults to be off first. Do not target "All users": the public must sign in without MFA.
+4. Sign in as a member on the DEV website, complete the second step, and confirm the access token has
+   `amr` containing `mfa`.
+5. `az webapp config appsettings set -g rg-riversentry-dev -n riversentry-api-dev --settings
+   Authentication__RequireMfaForTowerKeys=true`, then register or revoke a simulated tower's key.
+
+A member who is added later, or staff left out of the group, is simply refused at registration.
+
+## Administrators are told
+
+Replacing or revoking a key writes an `AdminNotice` in the same transaction. Every platform administrator sees
+a red bar on every page until **they** press "I have seen this" (`GET /api/v1/admin-notices`,
+`POST /api/v1/admin-notices/{id}/acknowledge`); the notice and each acknowledgement are audited. No email or
+push is sent: the platform has no sender (`StubNotificationDispatcher` only). Email would need a provider such
+as Azure Communication Services Email (a new, paid resource), a verified sending domain and a sender worker.
+
+## What the public sees
+
+- A **new** tower of a reporting model is in the public map, anonymous routes and the store app's
+  `/api/devices` only once it has been registered at least once (revoking later does not hide it). An alarm
+  from a tower that is not yet public is therefore not shown publicly. Staff and owners see all their towers,
+  with "Not yet public: not registered".
+- Towers that existed before carry `GrandfatheredAt` (set by the migration) and stay public.
+  `PublicListing:GrandfatherCutoffUtc` can end that; it is left unset.
+- A model without software (`ProductTypes.ReportsState = false`, today only **RS-1A**) is always **Armed**,
+  never stale, never labelled, and public as before. Replacing it keeps the record listed: until the new
+  board is registered the record is still the RS-1A (Armed, although the hardware may already be out); once
+  converted it is Unknown until the new tower reports. A record that has ever uploaded counts as reporting.
+- A reporting tower that has never reported is **Unknown** (0) and offline, never Armed.
 
 ## What signatures are worth
 
@@ -65,7 +118,9 @@ verifies upgrades the stored row. Revoking with `compromisedSince` flags records
 they stay stored, but a flagged report no longer counts as verified and a flagged "off" no longer ends a
 verified alarm.
 
-`verified` is on `/api/v1/live`, tower pages, incidents and the licensed feed. A revocation does not remove a
+`verified` is on `/api/v1/live`, tower pages, incidents and the licensed feed. On the website's routes it is
+sent only to administrators, technicians and that tower's Owners and Administrators; for everyone else, and
+for RS-1A, the property is left out (never turned into "verified"). Alarms show to everyone as before. A revocation does not remove a
 board from its radio family.
 
 ## Differences from the design, and not built

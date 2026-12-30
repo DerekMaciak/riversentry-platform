@@ -203,16 +203,22 @@
             var alarms = Scoped.Count(t => t.Urgency == 0);
             var drills = Scoped.Count(t => t.State == DeviceState.AlarmDrill);
             var total = Scoped.Count;
-            var heard = Scoped.Count(t => TowerStatus.IsFresh(t.LastReportAt));
+            // Models without software are never heard from, so they are not counted as silent.
+            var reporting = Scoped.Count(t => t.Reports);
+            var heard = Scoped.Count(t => t.Reports && TowerStatus.IsFresh(t.LastReportAt));
             var towers = total == 1 ? "tower" : "towers";
 
             var first = alarms > 0 ? $"{alarms} of {total} {towers} in alarm{(drills > 0 ? $", {drills} in a drill" : "")}."
                 : drills > 0 ? $"{drills} of {total} {towers} in a drill. No real alarm reported."
                 : _active.Count > 0 ? "An alarm is reported above."
                 : "No alarm reported.";
-            var second = heard == total ? $" All {total} {towers} reported in the last 30 minutes."
-                : heard == 0 ? $" No tower has reported in the last 30 minutes ({total} {towers}), so their state is not known."
-                : $" {heard} of {total} {towers} reported in the last 30 minutes. The state of the others is not known.";
+            var plural = reporting == 1 ? "tower" : "towers";
+            var silent = total - reporting;
+            var second = reporting == 0 ? ""
+                : heard == reporting ? $" All {reporting} {plural} that report did so in the last 30 minutes."
+                : heard == 0 ? $" No tower has reported in the last 30 minutes ({reporting} {plural}), so their state is not known."
+                : $" {heard} of {reporting} {plural} reported in the last 30 minutes. The state of the others is not known.";
+            if (silent > 0) second += silent == 1 ? " 1 tower is a model that does not report." : $" {silent} towers are a model that does not report.";
             var disarmed = Scoped.Count(t => t.Disarmed && !t.IsAlarm);
             var faults = Scoped.Count(t => t.Fault);
             var third = (disarmed > 0 ? $" {disarmed} disarmed: not watching for water." : "")

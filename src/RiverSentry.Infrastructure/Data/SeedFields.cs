@@ -28,7 +28,7 @@ internal static class SeedFields
             nameof(ProductType.DisplayOrder), nameof(ProductType.HasWaterSensor), nameof(ProductType.HasLights),
             nameof(ProductType.HasSpeaker), nameof(ProductType.HasBattery), nameof(ProductType.HasCharger),
             nameof(ProductType.HasWifi), nameof(ProductType.HasCellular), nameof(ProductType.ImageRef),
-            nameof(ProductType.IsPublicByDefault)
+            nameof(ProductType.IsPublicByDefault), nameof(ProductType.ReportsState)
         ]
     };
 

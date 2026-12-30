@@ -24,6 +24,10 @@ This is life-safety equipment: never show success, "healthy" or "all clear" that
 
 - Everything lives in the API; the website, mobile apps and licensed customers call the same API.
 - Every website feature is reachable from the platform mobile app. Screens are responsive.
+- A new tower is public only once registered; existing towers stay public. RS-1A has no software, is armed and
+  is shown so until replaced by a registered RS-1B; a reporting tower never heard from is Unknown.
+- Changing a tower key needs a second sign-in step, and administrators are told on screen.
+  "Unverified" labels are for staff and owners only. ([tower-identity.md](tower-identity.md))
 - Public content needs no sign-in; other content does. Sign-up, sign-in, forgot and reset password.
 - Sign-in: Microsoft Entra External ID; email/password, Google, Apple; Facebook optional.
 - Anyone can sign up as a user; admins elevate people to River Sentry admin or owner.

@@ -87,14 +87,14 @@ public sealed class SiteFixture : IAsyncLifetime
 
         db.Devices.Add(new Device
         {
-            Id = DeviceId, Name = DeviceName, MacAddress = "E2E000000001", ProductTypeId = 1,
+            Id = DeviceId, Name = DeviceName, MacAddress = "E2E000000001", ProductTypeId = 2, GrandfatheredAt = now,
             FamilyId = SeedData.GetFamilies()[0].Id, Latitude = 30.05, Longitude = -99.35,
             LocationDescription = DeviceLocation, State = DeviceState.Armed, IsOnline = true,
             InstalledAt = now, CreatedAt = now, LastStatusAt = now, Notes = "private e2e note"
         });
         db.Devices.Add(new Device
         {
-            Id = SilentDeviceId, Name = SilentDeviceName, MacAddress = "E2E000000002", ProductTypeId = 1,
+            Id = SilentDeviceId, Name = SilentDeviceName, MacAddress = "E2E000000002", ProductTypeId = 2, GrandfatheredAt = now,
             Latitude = 30.06, Longitude = -99.36, State = DeviceState.Armed, IsOnline = true, CreatedAt = now
         });
         db.DeviceStatuses.Add(new DeviceStatus
@@ -168,7 +168,7 @@ public sealed class SiteFixture : IAsyncLifetime
         });
         db.Devices.Add(new Device
         {
-            Id = AlarmDeviceId, Name = AlarmDeviceName, MacAddress = "E2E000000004", ProductTypeId = 2,
+            Id = AlarmDeviceId, Name = AlarmDeviceName, MacAddress = "E2E000000004", ProductTypeId = 2, GrandfatheredAt = DateTime.UtcNow,
             FamilyId = FamilyId, Latitude = 30.055, Longitude = -99.345, State = DeviceState.AlarmWater,
             LastStatusAt = now.AddDays(-1), CreatedAt = now
         });

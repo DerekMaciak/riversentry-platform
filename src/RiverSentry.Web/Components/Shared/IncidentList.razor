@@ -10,7 +10,7 @@
             <div class="cardhead">
                 <b>@incident.Title · @Clock.When(incident.StartedAt)</b>
                 <span class="badge @(incident.Active ? (incident.Drill ? "drill" : "alarm") : "plain")">@(incident.Active ? "Active" : "Ended")</span>
-                @if (!incident.Verified)
+                @if (incident.Verified == false)
                 {
                     <span class="badge unknown">Unverified</span>
                 }
@@ -29,7 +29,7 @@
                         <li class="row">
                             <span class="grow">
                                 <button type="button" class="linklike" @onclick="() => OpenAsync(tower.TowerId)">@tower.Name</button>
-                                @if (!tower.Verified)
+                                @if (tower.Verified == false)
                                 {
                                     <span class="badge unknown">Unverified</span>
                                 }

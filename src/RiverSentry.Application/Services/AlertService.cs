@@ -1,5 +1,6 @@
 using RiverSentry.Application.Interfaces;
 using RiverSentry.Contracts.DTOs;
+using RiverSentry.Domain;
 using RiverSentry.Domain.Entities;
 using RiverSentry.Domain.Enums;
 
@@ -12,12 +13,16 @@ public class AlertService
     private readonly INotificationDispatcher _notificationDispatcher;
     private readonly IAlertBroadcaster _alertBroadcaster;
 
+    private readonly PublicListing _listing;
+
     public AlertService(
         IAlertRepository alertRepo,
         IDeviceRepository deviceRepo,
         INotificationDispatcher notificationDispatcher,
-        IAlertBroadcaster alertBroadcaster)
+        IAlertBroadcaster alertBroadcaster,
+        PublicListing listing)
     {
+        _listing = listing;
         _alertRepo = alertRepo;
         _deviceRepo = deviceRepo;
         _notificationDispatcher = notificationDispatcher;
@@ -66,7 +71,7 @@ public class AlertService
 
         // Broadcast to connected clients and send push notifications
         // The hub is anonymous, so a private device is not announced on it.
-        if (device.IsPubliclyVisible) await _alertBroadcaster.BroadcastAlertAsync(dto, ct);
+        if (_listing.Lists(device)) await _alertBroadcaster.BroadcastAlertAsync(dto, ct);
         await _notificationDispatcher.SendAlertNotificationAsync(alert, device, ct);
 
         return dto;

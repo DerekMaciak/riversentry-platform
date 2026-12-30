@@ -20,6 +20,10 @@ public static class ReportedState
     public static DeviceState Shown(DeviceState state, DateTime? reportedAt, DateTime? nowUtc = null) =>
         IsAlarm(state) || IsFresh(reportedAt, nowUtc) ? state : DeviceState.Unknown;
 
+    /// <summary>A model with no software is Armed and nothing else, apart from an alarm recorded for it.</summary>
+    public static DeviceState ForDevice(bool reports, DeviceState state, DateTime? reportedAt, DateTime? nowUtc = null) =>
+        reports ? Shown(state, reportedAt, nowUtc) : IsAlarm(state) ? state : DeviceState.Armed;
+
     /// <summary>The database returns times without a kind; all of them are stored as UTC.</summary>
     public static DateTime AsUtc(DateTime at) =>
         at.Kind == DateTimeKind.Local ? at.ToUniversalTime() : DateTime.SpecifyKind(at, DateTimeKind.Utc);

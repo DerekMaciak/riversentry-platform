@@ -41,14 +41,16 @@
             {
                 var parts = incident.Towers.Where(t => t.Active).ToList();
                 covered.UnionWith(parts.Select(t => t.TowerId));
-                var heard = Towers.Where(t => parts.Any(x => x.TowerId == t.Id)).Max(t => t.LastReportAt);
+                var involved = Towers.Where(t => parts.Any(x => x.TowerId == t.Id)).ToList();
+                var heard = involved.Max(t => t.LastReportAt);
                 var detail = string.Join(" · ", new[]
                 {
                     incident.FamilyName,
                     parts.Count == 1 ? "1 tower" : $"{parts.Count} towers",
                     $"started {TowerStatus.Age(incident.StartedAt).ToLowerInvariant()}",
-                    TowerStatus.IsFresh(heard) ? null : "Current state not known",
-                    incident.Verified ? null : "Unverified",
+                    TowerStatus.IsFresh(heard) || involved.Count > 0 && involved.All(t => !t.Reports) ? null
+                        : "Current state not known",
+                    incident.Verified == false ? "Unverified" : null,
                     incident.NotHeardFrom.Count == 0 ? null : $"Nothing heard about it from {string.Join(", ", incident.NotHeardFrom)}"
                 }.Where(x => x is not null));
                 list.Add(new Alarm(incident.Drill,
@@ -68,7 +70,8 @@
                     : towers.All(t => t.State == DeviceState.AlarmSilent) ? "SILENT ALARM" : "FLOOD ALARM";
                 var cause = first.State == DeviceState.AlarmWater ? $"Water detected at {first.Name}{others}"
                     : first.Name + others;
-                var heard = TowerStatus.IsFresh(first.LastReportAt)
+                var heard = !first.Reports ? "This model does not report."
+                    : TowerStatus.IsFresh(first.LastReportAt)
                     ? $"Heard {TowerStatus.Age(first.LastReportAt).ToLowerInvariant()}"
                     : first.LastReportAt is null ? "No report time. Current state not known."
                     : $"Last heard {TowerStatus.Age(first.LastReportAt)}. Current state not known.";

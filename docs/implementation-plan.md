@@ -58,9 +58,10 @@ in the firmware repo, `docs/alarm-event-mesh-design.md`.
 - Publishing or hiding a tower needs a direct Owner grant (or River Sentry). Device type edits can never turn
   off water sensor, lights, speaker, battery or charger once a type has them.
 - Families made through the API are not listed publicly until they have a public tower.
-- `GET /api/devices` still sends the stored state (seeded towers say Armed although none has reported). The
-  website and `/api/v1` show Unknown. Changing the old route recolours the store app's map: owner decision.
-- Not done: multi-factor for privileged roles, account linking, subscriptions under `/me`.
+- `GET /api/devices`, the website and `/api/v1` show the same state. RS-1A (no software) is Armed; a
+  reporting tower never heard from is Unknown (owner decision, 2026-12-29).
+- Not done: multi-factor for privileged roles other than tower keys (built, off on DEV:
+  [tower-identity.md](tower-identity.md)), account linking, subscriptions under `/me`.
 - Before phase 3, `riversentry-web-dev` was given `Authentication__Entra__TenantId`, `__ClientId` (the web app
   registration) and `__ClientSecret` (created 2026-12-29, expires after one year).
 
@@ -98,8 +99,8 @@ Needs the owner: whether the public may see health readings; whether 30 minutes 
   tower** (the mesh design asks for that; it needs a per-tower secret or signature in firmware).
 - Ingest does not create the old `AlertEvent` rows, so the store app's alert routes and push are unchanged.
   Website alarms from towers come from incidents (`/api/v1/live`, `/api/v1/public/live`).
-- On the old routes, a tower that has uploaded goes Unknown after 30 minutes of silence. Towers that never
-  uploaded are sent as stored, as before. A disarmed tower is Unknown there; the website says "Disarmed".
+- On the old routes, a reporting tower goes Unknown after 30 minutes of silence, and is Unknown before its
+  first report. RS-1A is always Armed. A disarmed tower is Unknown there; the website says "Disarmed".
 - Simulated towers: app setting `Simulation__KeyHashes` on the dev API creates them (private); removing it
   deletes them. Never set it in production.
 - `POST /api/v1/towers` registers a tower (River Sentry administrators); only simulated towers can be deleted.

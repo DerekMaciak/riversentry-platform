@@ -77,3 +77,7 @@ main:focus { outline: none; }
 /* Shown until the first page has been drawn. */
 #rs-starting { padding: 24px 16px; text-align: center; color: var(--text2); }
 body:has(.app) #rs-starting { display: none; }
+
+/* Tower key changes an administrator has not yet acknowledged. */
+.admin-notices { margin-bottom: 1rem; }
+.admin-notice { border: 2px solid var(--alarm); overflow-wrap: anywhere; }

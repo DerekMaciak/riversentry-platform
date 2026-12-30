@@ -15,8 +15,11 @@ public class DeviceService
     private readonly IDeviceRepository _deviceRepo;
     private readonly IDeviceStatusRepository _statusRepo;
 
-    public DeviceService(IDeviceRepository deviceRepo, IDeviceStatusRepository statusRepo)
+    private readonly PublicListing _listing;
+
+    public DeviceService(IDeviceRepository deviceRepo, IDeviceStatusRepository statusRepo, PublicListing listing)
     {
+        _listing = listing;
         _deviceRepo = deviceRepo;
         _statusRepo = statusRepo;
     }
@@ -24,7 +27,7 @@ public class DeviceService
     public async Task<IReadOnlyList<DeviceDto>> GetAllDevicesAsync(CancellationToken ct = default)
     {
         var devices = await _deviceRepo.GetAllAsync(ct);
-        return devices.Where(d => d.IsPubliclyVisible).Select(MapToDto).ToList();
+        return devices.Where(_listing.Lists).Select(MapToDto).ToList();
     }
 
     public async Task<DeviceDto?> GetDeviceByIdAsync(Guid id, CancellationToken ct = default)
@@ -49,14 +52,15 @@ public class DeviceService
     public async Task<IReadOnlyList<MapMarkerDto>> GetMapMarkersAsync(CancellationToken ct = default)
     {
         var devices = await _deviceRepo.GetAllAsync(ct);
-        return devices.Where(d => d.IsPubliclyVisible).Select(d => new MapMarkerDto
+        return devices.Where(_listing.Lists).Select(d => new MapMarkerDto
         {
             DeviceId = d.Id,
             Name = d.Name,
             Latitude = d.Latitude,
             Longitude = d.Longitude,
-            State = StateOf(d),
-            IsOnline = d.IsOnline && (d.LastIngestAt is null || ReportedState.IsFresh(d.LastStatusAt)),
+            State = d.ShownState,
+            IsOnline = OnlineOf(d),
+            ReportsState = d.ReportsState,
             LastStatusAt = d.LastStatusAt,
             FamilyName = d.Family?.Name,
             ProductTypeCode = d.ProductType?.Code
@@ -69,7 +73,7 @@ public class DeviceService
     private async Task<Device?> GetPublicAsync(Guid id, CancellationToken ct)
     {
         var device = await _deviceRepo.GetByIdAsync(id, ct);
-        return device is { IsPubliclyVisible: true } ? device : null;
+        return device is not null && _listing.Lists(device) ? device : null;
     }
 
     private async Task<DeviceStatusDto?> ReadLatestStatusAsync(Guid deviceId, CancellationToken ct)
@@ -90,10 +94,9 @@ public class DeviceService
         };
     }
 
-    // A tower that uploads goes Unknown when it falls silent. One that never has is sent as stored, as the store
-    // app has always had it (docs/implementation-plan.md, phase 2 notes).
-    private static DeviceState StateOf(Device d) =>
-        d.LastIngestAt is null ? d.State : ReportedState.Shown(d.State, d.LastStatusAt);
+    // A model without software keeps what is recorded. One that reports is online only while it is heard.
+    private static bool OnlineOf(Device d) =>
+        d.IsOnline && (!d.ReportsState || ReportedState.IsFresh(d.LastStatusAt));
 
     private static DeviceDto MapToDto(Device d) => new()
     {
@@ -111,8 +114,9 @@ public class DeviceService
         LocationDescription = d.LocationDescription,
         // Notes are for signed-in users with access; this service only serves anonymous routes.
         Notes = null,
-        State = StateOf(d),
-        IsOnline = d.IsOnline && (d.LastIngestAt is null || ReportedState.IsFresh(d.LastStatusAt)),
+        State = d.ShownState,
+        IsOnline = OnlineOf(d),
+        ReportsState = d.ReportsState,
         LastStatusAt = d.LastStatusAt,
         LastCommunicationCheckAt = d.LastCommunicationCheckAt,
         InstalledDate = d.InstalledAt,

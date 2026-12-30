@@ -1,6 +1,7 @@
 using Microsoft.AspNetCore.Mvc;
 using RiverSentry.Application.Services;
 using RiverSentry.Contracts.DTOs;
+using RiverSentry.Domain;
 
 namespace RiverSentry.Api.Controllers;
 
@@ -10,8 +11,11 @@ public class FamiliesController : ControllerBase
 {
     private readonly FamilyService _familyService;
 
-    public FamiliesController(FamilyService familyService)
+    private readonly PublicListing _listing;
+
+    public FamiliesController(FamilyService familyService, PublicListing listing)
     {
+        _listing = listing;
         _familyService = familyService;
     }
 
@@ -21,7 +25,7 @@ public class FamiliesController : ControllerBase
         var families = await _familyService.GetAllFamiliesAsync(ct);
 
         var dtos = families
-            .Where(f => FamilyService.PublicDeviceCount(f) is not null)
+            .Where(f => FamilyService.PublicDeviceCount(f, _listing) is not null)
             .Select(f => new DeviceFamilyDto
         {
             Id = f.Id,
@@ -31,7 +35,7 @@ public class FamiliesController : ControllerBase
             LogoUrl = f.LogoUrl,
             Address = f.Address,
             ContactEmail = f.ContactEmail,
-            DeviceCount = FamilyService.PublicDeviceCount(f)!.Value,
+            DeviceCount = FamilyService.PublicDeviceCount(f, _listing)!.Value,
             OnlineCount = 0, // RS-1B
             OfflineCount = 0 // RS-1B
         }).OrderBy(f => f.Name).ToList();
@@ -44,7 +48,7 @@ public class FamiliesController : ControllerBase
     {
         var family = await _familyService.GetFamilyByIdAsync(id, ct);
 
-        if (family == null || FamilyService.PublicDeviceCount(family) is not { } deviceCount)
+        if (family == null || FamilyService.PublicDeviceCount(family, _listing) is not { } deviceCount)
             return NotFound();
 
         return Ok(new DeviceFamilyDto

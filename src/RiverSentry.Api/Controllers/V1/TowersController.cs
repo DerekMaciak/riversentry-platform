@@ -12,7 +12,8 @@ using RiverSentry.Infrastructure.Data;
 namespace RiverSentry.Api.Controllers.V1;
 
 [Route("api/v1/towers")]
-public sealed class TowersController(RiverSentryDbContext db, PermissionService permissions)
+public sealed class TowersController(
+    RiverSentryDbContext db, PermissionService permissions, PublicListing listing)
     : V1Controller(db, permissions)
 {
     /// <summary>The towers the caller has been given access to (all of them for River Sentry).</summary>
@@ -101,8 +102,7 @@ public sealed class TowersController(RiverSentryDbContext db, PermissionService 
         {
             var type = await Db.ProductTypes.SingleOrDefaultAsync(t => t.Code == code, ct);
             if (type is null) return Invalid("No such device type.");
-            tower.ProductType = type;
-            tower.ProductTypeId = type.Id;
+            tower.ChangeType(type, listing.Lists(tower), DateTime.UtcNow);
         }
 
         tower.UpdatedAt = DateTime.UtcNow;
@@ -113,14 +113,14 @@ public sealed class TowersController(RiverSentryDbContext db, PermissionService 
     private Task<Device?> FindAsync(Guid id, CancellationToken ct) =>
         Db.Devices.Include(d => d.ProductType).Include(d => d.Family).SingleOrDefaultAsync(d => d.Id == id, ct);
 
-    private static TowerDto ToDto(Device d, EffectiveAccess access)
+    private TowerDto ToDto(Device d, EffectiveAccess access)
     {
         var role = access.Devices.TryGetValue(d.Id, out var tower) ? tower.Role : AccessRole.Owner;
 
         return new TowerDto(d.Id, d.Name, d.FamilyId, d.Family?.Name, d.ProductType.Code, d.ProductType.Name,
             Capabilities(d.ProductType), d.Latitude, d.Longitude, d.LocationDescription, d.Notes,
-            ReportedState.Shown(d.State, d.LastStatusAt), d.LastStatusAt, d.IsPubliclyVisible, role,
+            d.ShownState, d.LastStatusAt, d.IsPubliclyVisible, role,
             role >= AccessRole.Administrator ? new TowerOwnerDto(d.OwnerName, d.OwnerPhone, d.OwnerEmail) : null,
-            d.IsSimulated);
+            d.IsSimulated, d.ReportsState, d.IsPubliclyVisible && !d.IsSimulated && !listing.Lists(d));
     }
 }

@@ -72,7 +72,9 @@ public sealed class ApiFixture : IAsyncLifetime
                 db.Devices.Add(new Device
                 {
                     Id = id, Name = $"Contract state {state}", MacAddress = $"TEST000000{number++}",
-                    ProductTypeId = 1, Latitude = 30.3, Longitude = -99.4, State = state, CreatedAt = now
+                    // Heard just now, from a model that reports: each state is passed on as it is.
+                    ProductTypeId = 2, Latitude = 30.3, Longitude = -99.4, State = state, CreatedAt = now,
+                    LastStatusAt = now, GrandfatheredAt = now
                 });
             }
 

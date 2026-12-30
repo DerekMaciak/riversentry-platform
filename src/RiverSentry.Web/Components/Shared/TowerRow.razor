@@ -34,7 +34,11 @@ else
             {
                 <span class="small">@cause</span>
             }
-            <span class="small muted device-state-word">@Tower.Word · @TowerStatus.Age(Tower.LastReportAt)</span>
+            <span class="small muted device-state-word">@Tower.Word · @Tower.Heard</span>
+            @if (Tower.AwaitingRegistration)
+            {
+                <span class="small">Not yet public: not registered</span>
+            }
         </span>
         <span class="row-end">
             <span class="badge state-badge @Tower.Css"><Icon Name="@Tower.IconName" /><span>@Tower.Word</span></span>

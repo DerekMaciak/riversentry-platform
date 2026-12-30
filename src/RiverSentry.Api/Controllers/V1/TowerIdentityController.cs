@@ -17,6 +17,7 @@ namespace RiverSentry.Api.Controllers.V1;
 [Route("api/v1")]
 public sealed class TowerIdentityController(
     RiverSentryDbContext db, PermissionService permissions, TowerIngestService ingest, IMemoryCache cache,
+    PublicListing listing, MfaPolicy mfa,
     ILogger<TowerIdentityController> logger) : V1Controller(db, permissions)
 {
     [HttpPost("tower-registrations")]
@@ -24,6 +25,7 @@ public sealed class TowerIdentityController(
     {
         if (await RefuseAsync(PermissionService.Identity(await AccessAsync()), "TowerIdentityKey", null) is { } no)
             return no;
+        if (await RefuseWithoutMfaAsync() is { } unproven) return unproven;
 
         var mac = request.Mac.ToUpperInvariant();
         var permanent = PermanentId(mac);
@@ -73,19 +75,49 @@ public sealed class TowerIdentityController(
         }
 
         var now = DateTime.UtcNow;
+        var type = string.IsNullOrWhiteSpace(request.TypeCode) ? null
+            : await Db.ProductTypes.SingleOrDefaultAsync(t => t.Code == request.TypeCode, ct);
         Device tower;
-        if (sameNode.Count == 1)
+        if (request.ReplacesTowerId is { } replaced)
+        {
+            // A tower of a model without software is swapped for one with: the site and its history stay.
+            if (sameNode.Count != 0)
+                return await RefusedAsync(permanent, "This tower number already has its own record.");
+            var old = await Db.Devices.Include(d => d.ProductType).SingleOrDefaultAsync(d => d.Id == replaced, ct);
+            if (old is null) return await RefusedAsync(permanent, "No such tower to replace.");
+            if (old.IsSimulated || old.ReportsState)
+                return await RefusedAsync(permanent, "Only a tower of a model without software can be replaced this way.");
+            if (type is null || type.ReportsState == false)
+                return await RefusedAsync(permanent, "Give the model of the new tower (one with software).");
+            if (!string.Equals(request.Confirm?.Trim(), permanent, StringComparison.OrdinalIgnoreCase))
+                return await RefusedAsync(permanent,
+                    $"{old.Name} will become this tower ({permanent}). Confirm that you are replacing it.", true);
+            tower = old;
+            tower.ChangeType(type, listing.Lists(old), now);
+            tower.MacAddress = mac;
+            tower.ManuallyEditedAt = tower.UpdatedAt = now;
+        }
+        else if (sameNode.Count == 1)
         {
             var id = sameNode[0].Id;
-            tower = await Db.Devices.SingleAsync(d => d.Id == id, ct);
+            tower = await Db.Devices.Include(d => d.ProductType).SingleAsync(d => d.Id == id, ct);
+            if (!tower.ReportsState)
+            {
+                if (type is null || type.ReportsState == false)
+                    return await RefusedAsync(permanent,
+                        "This tower is recorded as a model without software. Give the model it is now.");
+                tower.ChangeType(type, listing.Lists(tower), now);
+                tower.ManuallyEditedAt = tower.UpdatedAt = now;
+            }
         }
         else
         {
             if (Blank(request.Name) is not { } name || request.Latitude is not { } latitude
                 || request.Longitude is not { } longitude)
                 return await RefusedAsync(permanent, "This tower is new: give its name, type and location.");
-            var type = await Db.ProductTypes.SingleOrDefaultAsync(t => t.Code == request.TypeCode, ct);
             if (type is null) return await RefusedAsync(permanent, "No such device type.");
+            if (type.ReportsState == false)
+                return await RefusedAsync(permanent, "That model has no software, so it has no key.");
             if (request.FamilyId is { } family && !await Db.Families.AnyAsync(f => f.Id == family, ct))
                 return await RefusedAsync(permanent, "No such family.");
             tower = new Device
@@ -96,6 +128,7 @@ public sealed class TowerIdentityController(
             };
             Db.Devices.Add(tower);
         }
+        tower.RegisteredAt ??= now;
 
         var active = await Db.TowerIdentityKeys
             .SingleOrDefaultAsync(k => k.DeviceId == tower.Id && k.Status == IdentityKeyStatus.Active, ct);
@@ -112,6 +145,10 @@ public sealed class TowerIdentityController(
             Firmware = Blank(request.Firmware), ReplacedKeyId = active?.KeyId
         };
 
+        var notice = active is null
+            ? null
+            : Notice(AdminNotice.KeyReplaced, tower.Id, tower.Name, permanent, keyId, null);
+
         try
         {
             var strategy = Db.Database.CreateExecutionStrategy();
@@ -125,6 +162,7 @@ public sealed class TowerIdentityController(
                     await Db.SaveChangesAsync(ct);
                 }
                 Db.TowerIdentityKeys.Add(key);
+                if (notice is not null) Db.AdminNotices.Add(notice);
                 await Db.SaveChangesAsync(ct);
                 await transaction.CommitAsync(ct);
             });
@@ -250,6 +288,7 @@ public sealed class TowerIdentityController(
     {
         if (await RefuseAsync(PermissionService.Identity(await AccessAsync()), "TowerIdentityKey", id) is { } no)
             return no;
+        if (await RefuseWithoutMfaAsync() is { } unproven) return unproven;
 
         var mac = await Db.Devices.Where(d => d.Id == id).Select(d => d.MacAddress).SingleOrDefaultAsync(ct);
         if (mac is null || keyId.Length != 16 || !keyId.All(Uri.IsHexDigit)) return NotFound();
@@ -269,11 +308,28 @@ public sealed class TowerIdentityController(
             key.RevokedByUserId = UserId;
             key.RevokedReason = reason;
             key.CompromisedSince = since;
+            var name = await Db.Devices.Where(d => d.Id == id).Select(d => d.Name).SingleAsync(ct);
+            Db.AdminNotices.Add(Notice(AdminNotice.KeyRevoked, id, name, PermanentId(mac), key.KeyId, reason));
             await Db.SaveChangesAsync(ct);
             logger.LogWarning("The identity key of {Tower} was revoked by user {User}.", PermanentId(mac), UserId);
         }
         await RecheckAsync(id, ct);
         return NoContent();
+    }
+
+    private AdminNotice Notice(
+        string kind, Guid towerId, string towerName, string permanent, byte[] keyId, string? reason) => new()
+    {
+        Id = Guid.CreateVersion7(), At = DateTime.UtcNow, Kind = kind, DeviceId = towerId, TowerName = towerName,
+        PermanentId = permanent, KeyId = Hex(keyId), ByUserId = UserId, Reason = reason
+    };
+
+    /// <summary>Changing a tower's key needs a second sign-in step, shown by the token.</summary>
+    private async Task<IActionResult?> RefuseWithoutMfaAsync()
+    {
+        if (mfa.Satisfies(User)) return null;
+        await Refusals.RecordAsync(HttpContext, "TowerIdentityKey", null, "No second sign-in step");
+        return StatusCode(StatusCodes.Status403Forbidden, new { error = MfaPolicy.Refusal });
     }
 
     private async Task<Dictionary<Guid, string>> NamesAsync(IEnumerable<Guid?> ids, CancellationToken ct)

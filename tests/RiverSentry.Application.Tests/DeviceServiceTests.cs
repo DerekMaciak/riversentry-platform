@@ -1,5 +1,6 @@
 using RiverSentry.Application.Interfaces;
 using RiverSentry.Application.Services;
+using RiverSentry.Domain;
 using RiverSentry.Domain.Entities;
 using RiverSentry.Domain.Enums;
 
@@ -17,7 +18,7 @@ public class DeviceServiceTests
             {
                 Id = deviceId,
                 Name = "Tower 1",
-                ProductType = new ProductType { Id = 1, Code = "RS-1A" },
+                ProductType = new ProductType { Id = 1, Code = "RS-1A", ReportsState = false },
                 Latitude = 30.1,
                 Longitude = -99.2,
                 State = DeviceState.Armed,
@@ -33,7 +34,7 @@ public class DeviceServiceTests
                 WaterWitch2 = false,
                 WifiConnected = true,
                 ReceivedAt = receivedAt
-            }));
+            }), new PublicListing());
 
         var detail = await service.GetDeviceDetailAsync(deviceId);
 
@@ -51,7 +52,7 @@ public class DeviceServiceTests
     {
         var service = new DeviceService(
             new FakeDeviceRepository(null),
-            new FakeDeviceStatusRepository(null));
+            new FakeDeviceStatusRepository(null), new PublicListing());
 
         var detail = await service.GetDeviceDetailAsync(Guid.NewGuid());
 

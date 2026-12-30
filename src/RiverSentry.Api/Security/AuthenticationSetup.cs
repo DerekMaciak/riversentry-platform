@@ -151,6 +151,10 @@ internal sealed class TestIdentityHandler(
         var name = Request.Headers["X-Test-Name"].ToString();
         if (name.Length > 0) claims.Add(new Claim("name", name));
 
+        // As Entra lists the steps of a sign-in: one claim each.
+        foreach (var method in Request.Headers["X-Test-Amr"].ToString().Split(',', StringSplitOptions.RemoveEmptyEntries))
+            claims.Add(new Claim("amr", method.Trim()));
+
         var principal = new ClaimsPrincipal(new ClaimsIdentity(claims, Scheme));
         return Task.FromResult(AuthenticateResult.Success(new AuthenticationTicket(principal, Scheme)));
     }

@@ -44,7 +44,7 @@
             lng = t.Longitude,
             css = TowerStatus.CssClass(t.State),
             stateWord = TowerStatus.Word(t.State),
-            age = TowerStatus.Age(t.LastReportAt),
+            age = t.Reports ? TowerStatus.Age(t.LastReportAt) : "Does not report",
             familyName = t.FamilyName ?? ""
         }).ToArray();
 

@@ -162,6 +162,45 @@ public class Device
 
     #endregion
 
+    #region Registration and reporting
+
+    /// <summary>When an identity key was first registered for this tower; null if never.</summary>
+    public DateTime? RegisteredAt { get; set; }
+
+    /// <summary>
+    /// Set on towers that were already listed before registration was required (by the migration and the seed
+    /// data), and when a listed model without software is retyped. It keeps them on the public map.
+    /// </summary>
+    public DateTime? GrandfatheredAt { get; set; }
+
+    /// <summary>Needs ProductType loaded. A tower that has in fact uploaded reports whatever its type says.</summary>
+    public bool ReportsState => ProductType?.ReportsState != false || LastIngestAt != null;
+
+    /// <summary>The state that may be said about this tower now.</summary>
+    public DeviceState ShownState => ReportedState.ForDevice(ReportsState, State, LastStatusAt);
+
+    /// <summary>
+    /// Changes the type. A tower going from a model without software to one that reports starts again as
+    /// unheard, and if it was on the public map it stays there.
+    /// </summary>
+    public void ChangeType(ProductType type, bool listedNow, DateTime now)
+    {
+        if (!ReportsState && type.ReportsState != false)
+        {
+            if (listedNow) GrandfatheredAt ??= now;
+            if (!IsAlarming) State = DeviceState.Unknown;
+            IsOnline = false;
+            LastStatusAt = null;
+            FirmwareVersion = null;
+            HardwareVersion = null;
+        }
+
+        ProductType = type;
+        ProductTypeId = type.Id;
+    }
+
+    #endregion
+
     #region Navigation Properties
 
     public ProductType ProductType { get; set; } = null!;
