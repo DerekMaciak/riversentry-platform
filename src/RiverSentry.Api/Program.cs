@@ -55,6 +55,10 @@ builder.Services.AddScoped<RiverSentry.Api.Remote.RemoteJournal>();
 builder.Services.AddScoped<RiverSentry.Api.Remote.RemoteCommandService>();
 builder.Services.AddScoped<RiverSentry.Api.Remote.RemoteDelivery>();
 
+// Phone certificates (docs/phone-certificates.md)
+builder.Services.AddSingleton<RiverSentry.Api.Credentials.PhoneIssuer>();
+builder.Services.AddScoped<RiverSentry.Api.Credentials.PhoneCredentialService>();
+
 // Licensed API and its webhooks
 builder.AddRiverSentryLicensing();
 

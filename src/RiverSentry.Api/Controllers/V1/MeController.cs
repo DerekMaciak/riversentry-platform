@@ -1,5 +1,6 @@
 using Microsoft.AspNetCore.Mvc;
 using Microsoft.EntityFrameworkCore;
+using RiverSentry.Api.Credentials;
 using RiverSentry.Api.Security;
 using RiverSentry.Application.Services;
 using RiverSentry.Contracts.DTOs.V1;
@@ -8,7 +9,8 @@ using RiverSentry.Infrastructure.Data;
 namespace RiverSentry.Api.Controllers.V1;
 
 [Route("api/v1/me")]
-public sealed class MeController(RiverSentryDbContext db, PermissionService permissions)
+public sealed class MeController(
+    RiverSentryDbContext db, PermissionService permissions, PhoneCredentialService credentials)
     : V1Controller(db, permissions)
 {
     [HttpGet]
@@ -48,6 +50,14 @@ public sealed class MeController(RiverSentryDbContext db, PermissionService perm
         Db.Follows.RemoveRange(await Db.Follows.Where(f => f.UserId == id).ToListAsync(ct));
         Db.UserNotifications.RemoveRange(await Db.UserNotifications.Where(n => n.UserId == id).ToListAsync(ct));
         Db.DeviceRegistrations.RemoveRange(await Db.DeviceRegistrations.Where(r => r.UserId == id).ToListAsync(ct));
+
+        // Their phones stop renewing and go on the revocation list; the rows stay, without the personal data.
+        await credentials.RevokeForUserAsync(id, null, id, "Account deleted", ct);
+        foreach (var phone in await Db.PhoneCredentials.Where(c => c.UserId == id).ToListAsync(ct))
+        {
+            phone.DeviceName = "Removed";
+            phone.Attestation = null;
+        }
 
         user.ExternalId = $"deleted:{id}";
         user.Email = $"{id}@deleted.invalid";

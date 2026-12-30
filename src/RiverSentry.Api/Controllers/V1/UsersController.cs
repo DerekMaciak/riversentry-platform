@@ -1,15 +1,18 @@
 using Microsoft.AspNetCore.Mvc;
 using Microsoft.EntityFrameworkCore;
+using RiverSentry.Api.Credentials;
 using RiverSentry.Api.Security;
 using RiverSentry.Application.Services;
 using RiverSentry.Contracts.DTOs.V1;
+using RiverSentry.Domain.Entities;
 using RiverSentry.Infrastructure.Data;
 
 namespace RiverSentry.Api.Controllers.V1;
 
 /// <summary>River Sentry administrators only.</summary>
 [Route("api/v1/users")]
-public sealed class UsersController(RiverSentryDbContext db, PermissionService permissions)
+public sealed class UsersController(
+    RiverSentryDbContext db, PermissionService permissions, PhoneCredentialService credentials)
     : V1Controller(db, permissions)
 {
     [HttpGet]
@@ -66,8 +69,7 @@ public sealed class UsersController(RiverSentryDbContext db, PermissionService p
         if (user is null) return NotFound();
 
         user.IsPlatformTechnician = request.IsPlatformTechnician!.Value;
-        await Db.SaveChangesAsync(ct);
-        return NoContent();
+        return await SaveStaffAsync(user, ct);
     }
 
     [HttpPut("{id:guid}/platform-admin")]
@@ -84,7 +86,21 @@ public sealed class UsersController(RiverSentryDbContext db, PermissionService p
             return Clash("There must be at least one River Sentry administrator.");
 
         user.IsPlatformAdmin = make;
+        return await SaveStaffAsync(user, ct);
+    }
+
+    /// <summary>Someone who is no longer River Sentry staff loses their technician certificates with the role.</summary>
+    private async Task<IActionResult> SaveStaffAsync(AppUser user, CancellationToken ct)
+    {
+        IReadOnlyList<PhoneCredential> revoked = [];
+        if (!user.IsPlatformAdmin && !user.IsPlatformTechnician)
+            revoked = await credentials.RevokeForUserAsync(
+                user.Id, PhoneCredentialKind.Technician, UserId, "No longer River Sentry staff", ct);
         await Db.SaveChangesAsync(ct);
-        return NoContent();
+
+        var now = DateTime.UtcNow;
+        return revoked.Any(c => credentials.Unlisted(c, now))
+            ? Clash("The role was removed. " + PhoneCredentialService.NotOnListWarning)
+            : NoContent();
     }
 }

@@ -26,6 +26,8 @@
   <ItemGroup>
     <!-- Copied from the firmware repository; the towers use the same bytes. Lab public keys only. -->
     <None Include="Vectors\rs_remote_vectors.json" CopyToOutputDirectory="PreserveNewest" />
+    <!-- Phone certificates and revocation lists; test keys only. -->
+    <None Include="Vectors\rs_cert_vectors.json" CopyToOutputDirectory="PreserveNewest" />
   </ItemGroup>
 
 </Project>
