@@ -19,6 +19,8 @@ contract changed.
 
 ## Rules
 
+- A model without software (RS-1A) is Armed, its only state, with a note that it does not report. No health
+  is claimed for it.
 - A tower not heard from for 30 minutes is "not known", never armed or healthy. A dry water input is only
   said of a current report; a wet one stays on screen. Voltages are only shown from a current report.
 - Following gives no access. Visibility is worked out again each time something is told or listed.

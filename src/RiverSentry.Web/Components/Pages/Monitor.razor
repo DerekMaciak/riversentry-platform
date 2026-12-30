@@ -64,6 +64,10 @@
                         aria-pressed="@(_show == tile.Key ? "true" : "false")" @onclick="() => Toggle(tile.Key)">
                     <b>@number</b>
                     <span><Icon Name="@tile.Icon" />@tile.Word</span>
+                    @if (tile.Key == "armed" && Filtered.Count(t => !t.Reports && Category(t) == "armed") is > 0 and var quiet)
+                    {
+                        <small class="muted">@quiet @(quiet == 1 ? "does" : "do") not report</small>
+                    }
                 </button>
             }
         </div>
@@ -170,25 +174,14 @@
                                     {
                                         <span class="small">@tower.Cause</span>
                                     }
-                                    @if (tower.Reports)
-                                    {
-                                        <span class="small muted">@Heard(tower)@Readings(tower)</span>
-                                    }
+                                    <span class="small muted">@Heard(tower)@Readings(tower)</span>
                                     @if (tower.AwaitingRegistration || (_platform && !tower.IsPublic))
                                     {
                                         <span class="small">@(tower.AwaitingRegistration ? "Not registered yet" : "")@(_platform && !tower.IsPublic ? " · Private" : "")</span>
                                     }
                                 </span>
                                 <span class="row-end">
-                                    @* A model that reports nothing is not called armed here. *@
-                                    @if (Category(tower) == "noreport")
-                                    {
-                                        <span class="badge plain state-badge">Does not report</span>
-                                    }
-                                    else
-                                    {
-                                        <span class="badge state-badge @Css(tower)"><Icon Name="@IconFor(tower)" /><span>@Word(tower)</span></span>
-                                    }
+                                    <span class="badge state-badge @Css(tower)"><Icon Name="@IconFor(tower)" /><span>@Word(tower)</span></span>
                                     @if (tower.Health is "fault" or "warning" || tower.WaterSensorFault)
                                     {
                                         <span class="badge fault"><Icon Name="fault" /><span>@(tower.WaterSensorFault ? "Sensor fault" : tower.Health == "warning" ? "Warning" : "Fault")</span></span>
@@ -285,15 +278,17 @@
     [
         new("alarm", "Alarm", "alarm", "alarm"), new("drill", "Drill", "drill", "drill"),
         new("fault", "Fault", "fault", "disarmed"), new("disarmed", "Disarmed", "offline", "disarmed"),
-        new("unknown", "Not known", "unknown", "unknown"), new("armed", "Armed", "ok", "armed"),
-        new("noreport", "Does not report", "none", "offline")
+        new("unknown", "Not known", "unknown", "unknown"), new("armed", "Armed", "ok", "armed")
     ];
 
-    /// <summary>One per tower, the most urgent first. Only a tower heard lately can count as armed.</summary>
+    /// <summary>
+    /// One per tower. A model without software is Armed, its only state; one that reports counts as armed only
+    /// when heard lately.
+    /// </summary>
     private static string Category(MonitorTowerDto t) =>
         t.State == DeviceState.AlarmDrill ? "drill"
         : TowerStatus.IsAlarm(t.State) ? "alarm"
-        : !t.Reports ? "noreport"
+        : !t.Reports ? "armed"
         : !t.Current ? "unknown"
         : t.Disarmed ? "disarmed"
         : t.Health is "fault" or "warning" || t.WaterSensorFault ? "fault"
@@ -302,7 +297,7 @@
 
     private static int Urgency(MonitorTowerDto t) => Category(t) switch
     {
-        "alarm" => 0, "drill" => 1, "fault" => 2, "disarmed" => 3, "unknown" => 4, "armed" => 5, _ => 6
+        "alarm" => 0, "drill" => 1, "fault" => 2, "disarmed" => 3, "unknown" => 4, _ => t.Reports ? 5 : 6
     };
 
     private static string Word(MonitorTowerDto t) => t.Disarmed && !TowerStatus.IsAlarm(t.State) ? "Disarmed" : TowerStatus.Word(t.State);

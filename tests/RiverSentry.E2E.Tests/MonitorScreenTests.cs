@@ -37,6 +37,12 @@ public class MonitorScreenTests(SiteFixture site)
         await Expect(silent).Not.ToContainTextAsync("Health ok");
         await Expect(page.Locator(".monitor-row", new() { HasText = SiteFixture.PrivateDeviceName }))
             .ToContainTextAsync("Private");
+        // A model without software is Armed, with a note that it does not report.
+        var plain = page.Locator(".monitor-row", new() { HasText = "Asher Acres" });
+        await Expect(plain.Locator(".state-badge")).ToHaveTextAsync("Armed");
+        await Expect(plain).ToContainTextAsync("Does not report");
+        await Expect(plain).Not.ToContainTextAsync("Health");
+        await Expect(page.Locator("[data-tile=armed]")).ToContainTextAsync("not report");
         await ShotAsync(page, $"monitor-{viewport}");
 
         await page.Locator(".monitor-filters summary").ClickAsync();
