@@ -65,6 +65,9 @@ public sealed class PhoneCredentialService(
     /// </summary>
     public async Task<PhoneRevocationList?> RefreshListAsync(CancellationToken ct)
     {
+        // Places are only given out with a signed list, whose row version stops two writers taking the last one.
+        if (!issuer.Configured) return null;
+
         var now = DateTime.UtcNow;
         var unexpired = await db.PhoneCredentials.Where(c => c.CertificateExpiresAt > now).ToListAsync(ct);
         var revoked = unexpired.Where(c => c.Status == PhoneCredentialStatus.Revoked).ToList();
@@ -82,8 +85,6 @@ public sealed class PhoneCredentialService(
             waiting.OnRevocationList = true;
             room--;
         }
-
-        if (!issuer.Configured) return null;
 
         var serials = revoked.Where(c => c.OnRevocationList).Select(c => (uint)c.Serial!.Value).Order().ToArray();
         var list = await db.PhoneRevocationLists.SingleOrDefaultAsync(l => l.Id == PhoneRevocationList.RowId, ct);

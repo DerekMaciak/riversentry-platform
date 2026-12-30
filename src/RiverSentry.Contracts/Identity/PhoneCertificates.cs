@@ -109,9 +109,9 @@ public static class PhoneCertificates
             using var ecdsa = Import(key);
             return true;
         }
-        catch (CryptographicException)
+        catch (Exception ex) when (ex is CryptographicException or PlatformNotSupportedException)
         {
-            return false;
+            return false; // not a point on the curve: Windows says it the second way
         }
     }
 

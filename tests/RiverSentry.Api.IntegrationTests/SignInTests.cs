@@ -139,7 +139,9 @@ public sealed class SignInTests : IAsyncLifetime
             .ToList();
         var open = new[]
         {
-            "/api/v1/device-types", "/api/v1/public/maintenance", "/api/v1/public/live", "/api/v1/public/monitor"
+            "/api/v1/device-types", "/api/v1/public/maintenance", "/api/v1/public/live", "/api/v1/public/monitor",
+            // A public key and a signed list, which towers check; no names or serials of anyone still allowed.
+            "/api/v1/phone-credentials/issuer", "/api/v1/phone-credentials/revocations"
         };
 
         var writes = endpoints.Where(e => e.method is not ("GET" or "HEAD" or "OPTIONS")).ToList();
