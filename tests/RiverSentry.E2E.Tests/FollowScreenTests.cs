@@ -68,7 +68,8 @@ public class FollowScreenTests(SiteFixture site) : IAsyncLifetime
             return db.SaveChangesAsync();
         });
         var (_, follower) = await AddTowerAsync(here, "Follower " + tag, 30.07);
-        var (source, _) = await AddTowerAsync(there, "Upstream bridge " + tag, 30.12);
+        var (source, _) = await AddTowerAsync(there, // The longest name a tower takes, with nowhere to break: it must wrap on a phone.
+            "UPSTREAMBRIDGENORTHBANKSID" + tag, 30.12);
 
         using var api = new HttpClient { BaseAddress = new Uri(site.ApiUrl + "/") };
         await using var browser = await site.OpenPageAsync(Viewport.Named(viewport), Role.Admin);
