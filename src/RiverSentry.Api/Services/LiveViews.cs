@@ -204,11 +204,14 @@ public sealed class LiveViews(RiverSentryDbContext db, PublicListing listing)
         var follows = access is null ? [] : await db.FollowEntries.AsNoTracking()
             .Where(e => scopes.Contains(e.FamilyId)).ToListAsync(ct);
 
-        // Pictures and model names for the towers of any "why is it sounding" answer.
-        var models = follows.Count == 0 ? [] : (await db.Devices.AsNoTracking().Include(d => d.ProductType)
-                .Where(d => scopes.Contains(d.FamilyId ?? d.Id)
-                    || follows.Select(f => f.SourceDeviceId).Contains(d.Id)).ToListAsync(ct))
-            .ToDictionary(d => d.Id, d => FollowRules.Model(d.ProductType));
+        // Names, pictures and model names for the towers of any "why is it sounding" answer.
+        var named = follows.Count == 0 ? [] : await db.Devices.AsNoTracking().Include(d => d.ProductType)
+            .Where(d => scopes.Contains(d.FamilyId ?? d.Id)
+                || follows.Select(f => f.SourceDeviceId).Contains(d.Id)).ToListAsync(ct);
+        var models = named.ToDictionary(d => d.Id, d => FollowRules.Model(d.ProductType));
+        // The list's label is cut to what a tower can show; people are told the whole name.
+        string SourceName(FollowEntry entry) =>
+            named.FirstOrDefault(d => d.Id == entry.SourceDeviceId)?.Name ?? entry.Label;
 
         var result = new List<IncidentDto>();
         foreach (var incident in rows)
@@ -269,7 +272,7 @@ public sealed class LiveViews(RiverSentryDbContext db, PublicListing listing)
                 && (access.IsPlatformAdmin || access.IsPlatformTechnician || access.Families.ContainsKey(incident.ScopeId))
                     ? follows.FirstOrDefault(e => e.FamilyId == incident.ScopeId && e.Node == incident.OriginNode)
                     : null;
-            if (followed is not null) causeText = $"Water at {followed.Label}, a tower this family follows";
+            if (followed is not null) causeText = $"Water at {SourceName(followed)}, a tower this family follows";
             if (drill) causeText = "Test or drill. " + causeText;
 
             var active = incident.Towers.Any(p => p.IsActive);
@@ -285,7 +288,7 @@ public sealed class LiveViews(RiverSentryDbContext db, PublicListing listing)
                 !incident.Towers.Any(p => byId.TryGetValue(p.DeviceId, out var t) && visible.Contains(t.Id)
                     && Told(access, t)) ? null
                     : incident.Towers.Any(p => (!active || p.IsActive) && p.Verified),
-                followed is null ? null : Followed(followed, incident, family.Where(t => visible.Contains(t.Id)
+                followed is null ? null : Followed(followed, SourceName(followed), incident, family.Where(t => visible.Contains(t.Id)
                     && t.Reports), models)));
         }
         return result;
@@ -293,13 +296,13 @@ public sealed class LiveViews(RiverSentryDbContext db, PublicListing listing)
 
     /// <summary>A tower is counted as sounding only when its own record says so.</summary>
     private static FollowedSourceDto Followed(
-        FollowEntry source, Incident incident, IEnumerable<Tower> own,
+        FollowEntry source, string sourceName, Incident incident, IEnumerable<Tower> own,
         IReadOnlyDictionary<Guid, DeviceModelDto?> models)
     {
         var on = incident.Towers.Where(p => p.IsActive && p.OnSequence != null).Select(p => p.DeviceId).ToHashSet();
         var towers = own.OrderBy(t => t.Name).ToList();
         SoundingTowerDto Shown(Tower t) => new(t.Name, models.GetValueOrDefault(t.Id));
-        return new FollowedSourceDto(source.Label, models.GetValueOrDefault(source.SourceDeviceId),
+        return new FollowedSourceDto(sourceName, models.GetValueOrDefault(source.SourceDeviceId),
             towers.Where(t => on.Contains(t.Id)).Select(Shown).ToList(),
             towers.Where(t => !on.Contains(t.Id)).Select(Shown).ToList());
     }

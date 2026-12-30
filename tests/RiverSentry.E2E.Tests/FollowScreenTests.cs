@@ -82,8 +82,12 @@ public class FollowScreenTests(SiteFixture site) : IAsyncLifetime
         await Expect(page.Locator(".follow-map-card .leaflet-container")).ToBeVisibleAsync();
         // The page is drawn before it can be used.
         await page.WaitForTimeoutAsync(1500);
+        await picker.GetByLabel("Search by tower, family or area").FillAsync("nothing " + tag);
+        await Expect(picker.GetByRole(AriaRole.Status)).ToHaveTextAsync("No tower to add matches that search.");
         await picker.GetByLabel("Search by tower, family or area").FillAsync("upstream " + tag);
         await Expect(picker.Locator(".pick-list li")).ToHaveCountAsync(1);
+        // A tower that has not been chosen is never drawn as ticked.
+        await Expect(picker.Locator(".pick-list input:checked")).ToHaveCountAsync(0);
         await picker.Locator(".pick-list input").ClickAsync();
         await Expect(page.Locator(".follow-map-card .device-marker.follow-chosen")).ToHaveCountAsync(1);
         await page.GetByRole(AriaRole.Button, new() { Name = "Review 1 change" }).ClickAsync();

@@ -356,7 +356,9 @@ public sealed class FollowListTests : IAsyncLifetime
         var live = (await _host.As(_owner).GetFromJsonAsync<LiveDto>("api/v1/live"))!;
 
         var alarm = Assert.Single(live.Incidents);
-        Assert.Contains("a tower this family follows", alarm.Cause);
+        // The whole name, not the 15 characters a tower is sent.
+        Assert.Contains($"Water at {_sourceA.Name}, a tower this family follows", alarm.Cause);
+        Assert.Equal(_sourceA.Name, alarm.Followed!.Source);
         Assert.Equal([_followerDevice.Name], alarm.Followed!.Sounding.Select(t => t.Name));
         Assert.Equal([_secondDevice.Name], alarm.Followed.NotConfirmed.Select(t => t.Name));
         // The public is told nothing about who follows whom.

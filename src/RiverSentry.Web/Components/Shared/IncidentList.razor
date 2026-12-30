@@ -24,17 +24,17 @@
                         <b>Why is @(incident.FamilyName ?? "this family") sounding?</b>
                         <span>@(incident.Drill ? "Test or drill. " : "")Your family follows @why.Source, and it reported water @Clock.When(incident.StartedAt).</span>
                         <DeviceFace Model="why.SourceModel" />
-                        <span>✓ @why.Sounding.Count of your towers confirmed sounding.</span>
+                        <span><b>@(why.Sounding.Count == 0 ? "! None of your towers has confirmed it is sounding." : $"✓ {why.Sounding.Count} of your towers confirmed sounding.")</b></span>
                         @foreach (var tower in why.Sounding)
                         {
-                            <span><b>✓ @tower.Name</b> <DeviceFace Model="tower.Model" /></span>
+                            <span><b>✓&nbsp;@tower.Name</b> <DeviceFace Model="tower.Model" /></span>
                         }
                         @if (why.NotConfirmed.Count > 0)
                         {
                             <span><b>! Not confirmed. Do not assume these are sounding:</b></span>
                             @foreach (var tower in why.NotConfirmed)
                             {
-                                <span><b>! @tower.Name</b> <DeviceFace Model="tower.Model" /></span>
+                                <span><b>!&nbsp;@tower.Name</b> <DeviceFace Model="tower.Model" /></span>
                             }
                         }
                     </div>

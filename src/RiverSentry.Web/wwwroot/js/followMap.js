@@ -53,7 +53,10 @@ export function showRiver(mapId, towers, families, arrows, page, fit) {
             .addTo(instance.layer);
         if (page) marker.on('click', () => page.invokeMethodAsync('PickFamily', family.id));
     }
+    // On a narrow map every name at once covers the pins: keep the wet and trigger towers, tap for the others.
+    const roomy = map.getSize().x >= 600 && towers.length <= 30;
     for (const tower of towers) {
+        const named = roomy || towers.length <= 6 || tower.caption.startsWith('WET') || tower.caption.startsWith('▲');
         const marker = L.marker([tower.lat, tower.lng], {
             icon: L.divIcon({
                 className: `device-marker ${tower.kind}`,
@@ -64,7 +67,7 @@ export function showRiver(mapId, towers, families, arrows, page, fit) {
             title: tower.label,
             alt: tower.label,
             zIndexOffset: 1000
-        }).bindTooltip(text(tower.caption), { permanent: towers.length <= 30, direction: 'top', offset: [0, -20] })
+        }).bindTooltip(text(tower.caption), { permanent: named, direction: 'top', offset: [0, -20] })
             .addTo(instance.layer);
         if (page) marker.on('click', () => page.invokeMethodAsync('PickTower', tower.id));
     }

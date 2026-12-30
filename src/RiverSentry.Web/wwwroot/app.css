@@ -159,3 +159,6 @@ body:has(.app) #rs-starting { display: none; }
 .followed .check span, .follow-layout .check > span { display: flex; flex-direction: column; gap: 2px; }
 .pick-list .check { align-items: flex-start; padding: 8px 0; }
 .pick-list .check > span { display: flex; flex-direction: column; gap: 2px; }
+.follow-map-card .leaflet-tooltip { width: max-content; max-width: 170px; white-space: normal; overflow-wrap: anywhere; }
+.why-sounding b { overflow-wrap: anywhere; }
+.river-edit .rows li { padding: 4px 0; }

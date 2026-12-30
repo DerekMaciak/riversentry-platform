@@ -106,13 +106,17 @@
                         <input type="search" @bind="_search" @bind:event="oninput" autocomplete="off" />
                     </label>
                     <p class="small muted">@(_here is null ? "This family has no located tower, so the list is by name." : "Nearest to this family first.")</p>
+                    @if (!Choices().Any())
+                    {
+                        <p role="status">@(_search.Trim().Length > 0 ? "No tower to add matches that search." : "There is no other tower to add.")</p>
+                    }
                     <ul class="rows pick-list">
                         @foreach (var tower in Choices())
                         {
                             var why = Unavailable(tower);
                             <li @key="tower.TowerId">
                                 <label class="check">
-                                    <input type="checkbox" checked="false" disabled="@(why is not null || view.NeedsSecondStep)"
+                                    <input type="checkbox" checked="@false" disabled="@(why is not null || view.NeedsSecondStep)"
                                            @onchange="() => Toggle(tower.TowerId)" />
                                     <span>
                                         <strong>@tower.Name</strong>
@@ -136,6 +140,10 @@
 
             <section class="card stack follow-state">
                 <h2>Sending the list to @view.FamilyName</h2>
+                @if (view.Towers.Count == 0)
+                {
+                    <p>This family has no towers, so the list is not sent to anything.</p>
+                }
                 <p><span class="badge @StateCss(view.State)">@StateWord(view.State)</span></p>
                 <div class="chips counts">
                     @foreach (var (state, count) in view.Towers.GroupBy(t => t.State).Select(g => (g.Key, g.Count())).OrderBy(g => g.Key))
@@ -196,6 +204,10 @@
             {
                 <p><strong>No other family's tower will set off @view.FamilyName.</strong></p>
             }
+            else if (view.Towers.Count == 0)
+            {
+                <p><strong>@view.FamilyName has no towers, so nothing will sound until it has one that takes this list.</strong></p>
+            }
             else
             {
                 <p><strong>All @view.Towers.Count @(view.Towers.Count == 1 ? "tower" : "towers") in @view.FamilyName will sound if any one of these gets wet:</strong></p>
@@ -210,7 +222,7 @@
             {
                 <p><strong>No longer followed:</strong> @string.Join(", ", Removed().Select(NameOf))</p>
             }
-            <p><b>It will not sound for</b> any other tower, including other towers in those families. Drills and tests.</p>
+            <p><b>It will not sound for</b> any other tower, including other towers in those families, or for drills and tests.</p>
             <p class="small muted">Towers change only when they receive the list and sign that they hold it.</p>
         }
     </ConfirmDialog>
