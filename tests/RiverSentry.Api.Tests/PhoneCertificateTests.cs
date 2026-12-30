@@ -117,7 +117,7 @@ public sealed class PhoneCertificateTests
     public void No_key_or_the_wrong_kind_of_key_is_not_configured()
     {
         using var p384 = ECDsa.Create(ECCurve.NamedCurves.nistP384);
-        using var koblitz = ECDsa.Create(ECCurve.CreateFromFriendlyName("secP256k1"));
+        using var koblitz = ECDsa.Create(ECCurve.CreateFromValue("1.3.132.0.10"));
         foreach (var text in new[]
                  {
                      null, "", "not a key", p384.ExportPkcs8PrivateKeyPem(), koblitz.ExportPkcs8PrivateKeyPem()
