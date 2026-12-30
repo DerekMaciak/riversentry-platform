@@ -70,6 +70,15 @@ public class RemoteCommand
     /// <summary>The tower that last collected it: the target, or one carrying it over radio.</summary>
     public Guid? SentViaDeviceId { get; set; }
 
+    /// <summary>The person whose phone last collected it to carry it to a tower.</summary>
+    public Guid? CarriedByUserId { get; set; }
+
+    /// <summary>When a phone first collected it. Null when no phone holds it.</summary>
+    public DateTime? CarriedAt { get; set; }
+
+    /// <summary>When a phone said it gave it to a tower. The phone's word, not the tower's.</summary>
+    public DateTime? HandedAt { get; set; }
+
     public byte? Result { get; set; }
     public DateTime? AnsweredAt { get; set; }
     public string? Note { get; set; }

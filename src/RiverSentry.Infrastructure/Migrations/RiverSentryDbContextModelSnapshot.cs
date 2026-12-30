@@ -1347,6 +1347,12 @@ namespace RiverSentry.Infrastructure.Migrations
                     b.Property<Guid>("BatchId")
                         .HasColumnType("uniqueidentifier");
 
+                    b.Property<DateTime?>("CarriedAt")
+                        .HasColumnType("datetime2");
+
+                    b.Property<Guid?>("CarriedByUserId")
+                        .HasColumnType("uniqueidentifier");
+
                     b.Property<Guid>("DeviceId")
                         .HasColumnType("uniqueidentifier");
 
@@ -1365,6 +1371,9 @@ namespace RiverSentry.Infrastructure.Migrations
 
                     b.Property<long>("FrameDeadline")
                         .HasColumnType("bigint");
+
+                    b.Property<DateTime?>("HandedAt")
+                        .HasColumnType("datetime2");
 
                     b.Property<string>("Incidents")
                         .HasMaxLength(200)

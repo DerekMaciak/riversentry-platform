@@ -8,6 +8,7 @@ using RiverSentry.Api.Security;
 using RiverSentry.Application.Interfaces;
 using RiverSentry.Application.Services;
 using RiverSentry.Contracts.DTOs.V1;
+using RiverSentry.Contracts.Remote;
 using RiverSentry.Domain;
 using RiverSentry.Domain.Enums;
 using RiverSentry.Infrastructure.Data;
@@ -21,7 +22,7 @@ namespace RiverSentry.Api.Controllers.V1;
 [Route("api/v1/remote")]
 public sealed class RemoteController(
     RiverSentryDbContext db, PermissionService permissions, RemoteCommandService commands, RemoteSigner signer,
-    RemoteOwner owner, RemoteMfaPolicy mfa, IHubContext<AlertHub> hub, IMemoryCache cache)
+    RemoteOwner owner, RemoteMfaPolicy mfa, RemoteDelivery delivery, IHubContext<AlertHub> hub, IMemoryCache cache)
     : V1Controller(db, permissions)
 {
     [HttpGet]
@@ -65,6 +66,63 @@ public sealed class RemoteController(
         if (await RefuseCommandAsync(id, ct) is { } no) return no;
         return await AnswerAsync(await commands.CancelAsync(UserId, id, ct));
     }
+
+    /// <summary>
+    /// The signed commands a person's phone may take to towers without internet. Asking records that the phone
+    /// has them. Empty for someone who administers no tower.
+    /// </summary>
+    [HttpPost("carry/collect")]
+    public async Task<ActionResult<RemoteCarryDto>> Collect(CancellationToken ct)
+    {
+        var access = await AccessAsync();
+        if (!RemoteDelivery.MayCarry(access)) return new RemoteCarryDto(null, []);
+        var (carry, changed) = await delivery.CollectAsync(access, await NameAsync(ct), ct);
+        if (carry is null) return StatusCode(StatusCodes.Status503ServiceUnavailable);
+        if (changed) await ChangedAsync();
+        Response.Headers.CacheControl = "no-store";
+        return carry;
+    }
+
+    /// <summary>What a phone did with them, and the towers' own signed answers, which alone count.</summary>
+    [HttpPost("carry/report")]
+    [RequestSizeLimit(64 * 1024)]
+    public async Task<ActionResult<RemoteCarryResultDto>> Report(RemoteCarryReportDto report, CancellationToken ct)
+    {
+        var access = await AccessAsync();
+        if (!RemoteDelivery.MayCarry(access)
+            && await RefuseAsync(Permit.Hidden, "RemoteCommand", "carry") is { } no)
+            return no;
+
+        var sent = report.Answers ?? [];
+        var handed = report.Handed ?? [];
+        if (sent.Count > RemoteDelivery.MaxReportItems || handed.Count > RemoteDelivery.MaxReportItems)
+            return Invalid($"At most {RemoteDelivery.MaxReportItems} of each at once.");
+        var answers = new List<(byte[], int)>();
+        foreach (var answer in sent)
+        {
+            if (answer.Frame is not { Length: RemoteWire.AnswerLength * 2 })
+                return Invalid("Each answer is a tower's signed answer in hex.");
+            try
+            {
+                answers.Add((Convert.FromHexString(answer.Frame), answer.AgeSeconds));
+            }
+            catch (FormatException)
+            {
+                return Invalid("Each answer is a tower's signed answer in hex.");
+            }
+        }
+
+        var (result, changed) = await delivery.ReportAsync(access, await NameAsync(ct), answers, handed, ct);
+        if (result is null) return StatusCode(StatusCodes.Status503ServiceUnavailable);
+        if (result.Unverified > 0)
+            await Refusals.RecordAsync(HttpContext, "RemoteCommand", "carry", "Unverified answer to a remote command");
+        if (changed) await ChangedAsync();
+        return result;
+    }
+
+    private async Task<string> NameAsync(CancellationToken ct) =>
+        await Db.Users.AsNoTracking().Where(u => u.Id == UserId).Select(u => u.DisplayName ?? u.Email)
+            .FirstOrDefaultAsync(ct) ?? "Someone";
 
     [HttpPost("commands/{id:guid}/signature")]
     public async Task<ActionResult<RemoteCommandDto>> Signature(

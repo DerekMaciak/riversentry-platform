@@ -13,7 +13,7 @@ namespace RiverSentry.Api.Remote;
 /// One tower's poll: takes the signed answers it brings, and hands it the commands for itself and for family
 /// towers that cannot ask for themselves. Only a tower's own signature changes what is said about it.
 /// </summary>
-public sealed class RemoteDelivery(
+public sealed partial class RemoteDelivery(
     RiverSentryDbContext db, RemoteSigner signer, RemoteJournal journal, RemoteCommandService commands,
     ILogger<RemoteDelivery> logger)
 {
@@ -33,33 +33,11 @@ public sealed class RemoteDelivery(
         var familyId = gateway.FamilyId;
         var now = DateTime.UtcNow;
         var receipts = new List<byte[]>();
-        var changed = false;
-        var unverified = 0;
 
-        var nodes = (await db.Devices.AsNoTracking().Select(d => new { d.Id, d.MacAddress }).ToListAsync(ct))
-            .ToLookup(d => TowerNodeId.FromMac(d.MacAddress), d => d.Id);
-
-        foreach (var answer in frames.Select(f => RemoteWire.ParseAnswer(f)).OfType<RemoteAnswer>())
-        {
-            var candidates = nodes[answer.Node].ToList();
-            var keys = await db.TowerIdentityKeys.AsNoTracking()
-                .Where(k => candidates.Contains(k.DeviceId) && k.KeyId == answer.KeyId
-                    && k.Status == IdentityKeyStatus.Active)
-                .ToListAsync(ct);
-            var key = keys.FirstOrDefault(k => TowerSigning.Verify(k.PublicKey,
-                TowerSigning.Preimage(SignedMessage.CommandResult, answer.KeyId, answer.Node, 0, answer.Body),
-                answer.Signature));
-            if (key is null)
-            {
-                unverified++;
-                changed |= await UnverifiedAsync(candidates, answer, ct);
-                continue;
-            }
-
-            changed |= await ApplyAsync(key.DeviceId, answer, now, ct);
-            var receipt = RemoteWire.Receipt(answer.Node, answer.Number, answer.Action);
-            if (!receipts.Any(r => r.AsSpan().SequenceEqual(receipt))) receipts.Add(receipt);
-        }
+        var taken = await TakeAnswersAsync(frames.Select(f => (f, now)).ToList(), noteUnverified: true, ct);
+        receipts.AddRange(taken.Receipts);
+        var changed = taken.Changed;
+        var unverified = taken.Unverified;
 
         var own = await StateAsync(gatewayId, ct);
         own.PolledAt = now;
@@ -77,6 +55,50 @@ public sealed class RemoteDelivery(
             return new Outcome(null, false, unverified);
         }
         return new Outcome(reply, changed, unverified);
+    }
+
+    private sealed record Taken(List<byte[]> Receipts, bool Changed, int Unverified);
+
+    /// <summary>
+    /// Counts the answers a tower or a phone brought. Only the tower's own signature changes anything. Each frame
+    /// comes with the time it is from: now, or earlier for one a phone has held.
+    /// </summary>
+    private async Task<Taken> TakeAnswersAsync(
+        IReadOnlyList<(byte[] Frame, DateTime Seen)> frames, bool noteUnverified, CancellationToken ct)
+    {
+        var receipts = new List<byte[]>();
+        var changed = false;
+        var unverified = 0;
+        var answers = frames.Select(f => (Answer: RemoteWire.ParseAnswer(f.Frame), f.Seen))
+            .Where(f => f.Answer is not null).ToList();
+        if (answers.Count == 0) return new Taken(receipts, false, 0);
+
+        var nodes = (await db.Devices.AsNoTracking().Select(d => new { d.Id, d.MacAddress }).ToListAsync(ct))
+            .ToLookup(d => TowerNodeId.FromMac(d.MacAddress), d => d.Id);
+
+        foreach (var (parsed, seen) in answers)
+        {
+            var answer = parsed!;
+            var candidates = nodes[answer.Node].ToList();
+            var keys = await db.TowerIdentityKeys.AsNoTracking()
+                .Where(k => candidates.Contains(k.DeviceId) && k.KeyId == answer.KeyId
+                    && k.Status == IdentityKeyStatus.Active)
+                .ToListAsync(ct);
+            var key = keys.FirstOrDefault(k => TowerSigning.Verify(k.PublicKey,
+                TowerSigning.Preimage(SignedMessage.CommandResult, answer.KeyId, answer.Node, 0, answer.Body),
+                answer.Signature));
+            if (key is null)
+            {
+                unverified++;
+                if (noteUnverified) changed |= await UnverifiedAsync(candidates, answer, ct);
+                continue;
+            }
+
+            changed |= await ApplyAsync(key.DeviceId, answer, seen, ct);
+            var receipt = RemoteWire.Receipt(answer.Node, answer.Number, answer.Action);
+            if (!receipts.Any(r => r.AsSpan().SequenceEqual(receipt))) receipts.Add(receipt);
+        }
+        return new Taken(receipts, changed, unverified);
     }
 
     private async Task<RemoteTowerState> StateAsync(Guid device, CancellationToken ct)
@@ -188,6 +210,15 @@ public sealed class RemoteDelivery(
             return false;
         var open = command.Status is RemoteCommandStatus.Requested or RemoteCommandStatus.Sent;
 
+        // An alarm off whose own number the tower has used: a second copy of it arrived, by another carrier.
+        // Whether the first one was applied is not known from this, so it is not called refused.
+        if (a.Result == RemoteResult.OldNumber && a.Action == RemoteAction.AlarmOff && command.Number == a.AlarmMark)
+        {
+            if (!open) return false;
+            command.Note = "The tower had already used this command's number; whether the alarm went off is not known.";
+            return true;
+        }
+
         if (a.Result is RemoteResult.Restarted or RemoteResult.Expired or RemoteResult.TooFar)
         {
             // About the frame's date, not the command: sign it again. A refusal of an older frame changes nothing.
@@ -196,6 +227,9 @@ public sealed class RemoteDelivery(
                 return false;
             command.Frame = null;
             command.Note = "The tower's clock had moved on, so it is being signed again.";
+            // The frame a phone or a tower held is no longer good: it is queued again.
+            command.Status = RemoteCommandStatus.Requested;
+            (command.CarriedAt, command.HandedAt, command.SentViaDeviceId) = (null, null, null);
             return true;
         }
 
@@ -303,53 +337,29 @@ public sealed class RemoteDelivery(
                         && !db.RemoteTowerStates.Any(s => s.DeviceId == d.Id && s.PolledAt > silentSince))
                 .Select(d => d.Id).ToListAsync(ct);
             var frozen = (await commands.FreezeAsync(ct)).Frozen;
-            var open = (await db.RemoteCommands.Include(c => c.Device)
-                    .Where(c => targets.Contains(c.DeviceId)
-                        && (c.Status == RemoteCommandStatus.Requested || c.Status == RemoteCommandStatus.Sent))
-                    .ToListAsync(ct))
-                // The database entry may have changed above, before it is saved.
-                .Where(c => c.Status is RemoteCommandStatus.Requested or RemoteCommandStatus.Sent)
-                .OrderBy(c => c.Action == (byte)RemoteAction.AlarmOff ? 0 : 1)
-                .ThenBy(c => c.DeviceId == gatewayId ? 0 : 1).ThenBy(c => c.SentAt ?? DateTime.MinValue)
-                .ThenBy(c => c.Number).ToList();
+            var open = InDeliveryOrder(await OpenCommandsAsync(targets, ct), gatewayId);
 
             foreach (var command in open)
             {
                 var action = (RemoteAction)command.Action;
-                if (frozen && action != RemoteAction.Enable) continue;
-                if (command.Stage == 2 && command.PermanentSignature is null) continue;
-
-                var key = await db.TowerIdentityKeys.AsNoTracking().FirstOrDefaultAsync(
-                    k => k.DeviceId == command.DeviceId && k.Status == IdentityKeyStatus.Active, ct);
-                if (key is null || !key.KeyId.AsSpan().SequenceEqual(command.KeyId))
-                {
-                    command.Status = RemoteCommandStatus.Refused;
-                    command.Note = "The tower's key was changed or revoked after this was asked. Ask again.";
-                    journal.Note(command.Device, $"{RemoteJournal.ActionWords(action, command.Stage)} not sent",
-                        command.Note, command.Id);
-                    continue;
-                }
+                if (await ReadyAsync(command, frozen, forPhone: false, now, ct) is not { } ready) continue;
 
                 var state = await StateAsync(command.DeviceId, ct);
-                if (await ClockAsync(command.DeviceId, state, now, ct) is not { } clock) continue;
-                Sign(command, clock, now);
-                if (command.Frame is null) continue;
-
                 var needed = new List<byte[]>();
                 if (state.CommandSerial != own.Serial) needed.Add(own.Frame);
                 if (command.PermanentCertificate is { } permanent
                     && state.PermanentSerial != RemoteWire.ParseCertificate(permanent)!.Serial)
                     needed.Add(permanent);
                 needed.RemoveAll(n => certificates.Any(c => c.AsSpan().SequenceEqual(n)));
-                var size = needed.Sum(n => n.Length + 2) + command.Frame.Length + 2;
+                var size = needed.Sum(n => n.Length + 2) + ready.Frame.Length + 2;
                 if (size > room) continue;
                 room -= size;
                 certificates.AddRange(needed);
-                frames.Add(command.Frame);
+                frames.Add(ready.Frame);
 
-                if (command.SentAt is null)
+                if (command.SentViaDeviceId is null)
                 {
-                    command.SentAt = now;
+                    command.SentAt ??= now;
                     journal.Note(command.Device, $"{RemoteJournal.ActionWords(action, command.Stage)} sent",
                         command.DeviceId == gatewayId
                             ? "Delivered to the tower. Not confirmed."
@@ -363,8 +373,56 @@ public sealed class RemoteDelivery(
         return RemoteWire.EncodeRecords(certificates.Concat(frames).Concat(receipts));
     }
 
-    /// <summary>Keeps the frame while the tower would still take it; otherwise signs a new date on it.</summary>
-    private void Sign(RemoteCommand command, (long Boot, long Uptime) clock, DateTime now)
+    private async Task<List<RemoteCommand>> OpenCommandsAsync(List<Guid> towers, CancellationToken ct) =>
+        (await db.RemoteCommands.Include(c => c.Device)
+            .Where(c => towers.Contains(c.DeviceId)
+                && (c.Status == RemoteCommandStatus.Requested || c.Status == RemoteCommandStatus.Sent))
+            .ToListAsync(ct))
+        // The database entry may have changed above, before it is saved.
+        .Where(c => c.Status is RemoteCommandStatus.Requested or RemoteCommandStatus.Sent).ToList();
+
+    private static List<RemoteCommand> InDeliveryOrder(List<RemoteCommand> open, Guid first) => open
+        .OrderBy(c => c.Action == (byte)RemoteAction.AlarmOff ? 0 : 1)
+        .ThenBy(c => c.DeviceId == first ? 0 : 1).ThenBy(c => c.SentAt ?? DateTime.MinValue)
+        .ThenBy(c => c.Number).ToList();
+
+    private sealed record Ready(byte[] Frame, long UsableSeconds);
+
+    /// <summary>
+    /// The signed frame to send now, for a tower poll or a phone. Null when it may not or cannot be sent; a
+    /// command made for a key that is no longer the tower's is refused here.
+    /// </summary>
+    private async Task<Ready?> ReadyAsync(
+        RemoteCommand command, bool frozen, bool forPhone, DateTime now, CancellationToken ct)
+    {
+        var action = (RemoteAction)command.Action;
+        if (frozen && action != RemoteAction.Enable) return null;
+        if (command.Stage == 2 && command.PermanentSignature is null) return null;
+
+        var key = await db.TowerIdentityKeys.AsNoTracking().FirstOrDefaultAsync(
+            k => k.DeviceId == command.DeviceId && k.Status == IdentityKeyStatus.Active, ct);
+        if (key is null || !key.KeyId.AsSpan().SequenceEqual(command.KeyId))
+        {
+            command.Status = RemoteCommandStatus.Refused;
+            command.Note = "The tower's key was changed or revoked after this was asked. Ask again.";
+            journal.Note(command.Device, $"{RemoteJournal.ActionWords(action, command.Stage)} not sent",
+                command.Note, command.Id);
+            return null;
+        }
+
+        var state = await StateAsync(command.DeviceId, ct);
+        if (await ClockAsync(command.DeviceId, state, now, ct) is not { } clock) return null;
+        Sign(command, clock, forPhone, now);
+        if (command.Frame is null || command.FrameBoot != clock.Boot) return null;
+        var usable = command.FrameDeadline - clock.Uptime;
+        return usable > 0 ? new Ready(command.Frame, usable) : null;
+    }
+
+    /// <summary>
+    /// Keeps the frame while the tower would still take it; otherwise signs a new date on it. A phone has to
+    /// travel with it, so it is given one with at least half its time left.
+    /// </summary>
+    private void Sign(RemoteCommand command, (long Boot, long Uptime) clock, bool forPhone, DateTime now)
     {
         var action = (RemoteAction)command.Action;
         var window = action == RemoteAction.AlarmOff ? AlarmWindow : OtherWindow;
@@ -374,6 +432,7 @@ public sealed class RemoteDelivery(
 
         if (command.Frame is { } held && command.FrameBoot == clock.Boot
             && command.FrameDeadline - clock.Uptime > Math.Min(60, window)
+            && (!forPhone || command.FrameDeadline - clock.Uptime >= window / 2)
             && RemoteWire.ParseCommand(held)?.Fields.SignerSerial == signer.Certificate!.Serial)
             return;
         if (window <= 0) return;

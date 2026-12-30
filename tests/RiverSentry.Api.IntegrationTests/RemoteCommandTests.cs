@@ -18,7 +18,7 @@ namespace RiverSentry.Api.IntegrationTests;
 /// Remote tower commands: who may, what stops them, and above all that nothing is said to be done until the
 /// tower's own signature says so.
 /// </summary>
-public sealed class RemoteCommandTests : IAsyncLifetime
+public sealed partial class RemoteCommandTests : IAsyncLifetime
 {
     private readonly RemoteKeys _keys = new();
     private readonly Family _family = new() { Id = Guid.NewGuid(), Name = "Remote family" };

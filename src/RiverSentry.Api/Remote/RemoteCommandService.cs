@@ -33,6 +33,8 @@ public sealed class RemoteCommandService(
 
     private static readonly string[] ActionNames = ["", "alarmOff", "disable", "permanent", "enable"];
 
+    public static string ActionName(RemoteAction action) => ActionNames[(byte)action];
+
     private static bool IsOpen(RemoteCommandStatus s) => s is RemoteCommandStatus.Requested or RemoteCommandStatus.Sent;
 
     /// <summary>Closes what has run out of time. A signed answer that arrives later still counts.</summary>
@@ -51,8 +53,11 @@ public sealed class RemoteCommandService(
             var words = RemoteJournal.ActionWords((RemoteAction)command.Action, command.Stage);
             await journal.NoteAndTellAsync(command.Device, NotificationKind.RemoteProblem, $"{words} not confirmed",
                 command.SentAt is null
-                    ? "Not delivered: its time ran out before any tower collected it."
-                    : "Its time ran out without a signed answer. The tower may still have applied it.",
+                    ? "Not delivered: its time ran out before any tower or phone collected it."
+                    : OnPhoneOnly(command)
+                        ? "A phone collected it and never reported giving it to a tower. Its time ran out without "
+                            + "a signed answer."
+                        : "Its time ran out without a signed answer. The tower may still have applied it.",
                 ct, command.Id);
         }
 
@@ -288,7 +293,9 @@ public sealed class RemoteCommandService(
         command.Status = RemoteCommandStatus.Cancelled;
         command.Note = command.SentAt is null
             ? "Cancelled before anything collected it."
-            : "No longer sent. The tower may already have applied it.";
+            : command.CarriedAt is not null
+                ? "No longer handed out. A phone collected it and may still give it to the tower until it runs out."
+                : "No longer sent. The tower may already have applied it.";
         journal.Note(command.Device, $"{RemoteJournal.ActionWords(action, command.Stage)} cancelled", command.Note,
             command.Id, user);
         await db.SaveChangesAsync(ct);
@@ -370,6 +377,9 @@ public sealed class RemoteCommandService(
         var users = rows.Select(c => c.RequestedByUserId).Distinct().ToList();
         var names = await db.Users.AsNoTracking().Where(u => users.Contains(u.Id))
             .ToDictionaryAsync(u => u.Id, u => u.DisplayName ?? u.Email, ct);
+        var carriers = rows.Select(c => c.CarriedByUserId).OfType<Guid>().Distinct().ToList();
+        var carrierNames = await db.Users.AsNoTracking().Where(u => carriers.Contains(u.Id))
+            .ToDictionaryAsync(u => u.Id, u => u.DisplayName ?? u.Email, ct);
         var vias = rows.Select(c => c.SentViaDeviceId).Distinct().ToList();
         var towers = await db.Devices.AsNoTracking().Where(d => vias.Contains(d.Id))
             .ToDictionaryAsync(d => d.Id, d => d.Name, ct);
@@ -386,7 +396,13 @@ public sealed class RemoteCommandService(
                 RemoteCommandStatus.Requested when unsigned =>
                     ("requested", "Waiting for the second signature (security key)."),
                 RemoteCommandStatus.Requested => ("requested", frozen && action != RemoteAction.Enable
-                    ? "Requested. Held: signing is stopped." : "Requested. No tower has collected it yet."),
+                    ? "Queued. Held: signing is stopped." : "Queued. No tower or phone holds it yet."),
+                RemoteCommandStatus.Sent when OnPhoneOnly(c) => ("onPhone",
+                    $"On {carrierNames.GetValueOrDefault(c.CarriedByUserId ?? Guid.Empty) ?? "a person"}'s phone. "
+                    + "Not given to the tower yet."),
+                RemoteCommandStatus.Sent when c.HandedAt is not null => ("delivered",
+                    (via is null ? "A phone gave it to the tower." : $"A phone gave it to {via} to send by radio.")
+                    + " Not done until the tower sends a signed answer."),
                 RemoteCommandStatus.Sent => ("delivered", via is null
                     ? "Delivered to the tower. Not done until it sends a signed answer."
                     : $"Handed to {via} to carry by radio. Not done until the tower sends a signed answer."),
@@ -395,7 +411,9 @@ public sealed class RemoteCommandService(
                     ? $"Refused: {RemoteJournal.RefusalWords((RemoteResult)r)}." : $"Refused: {c.Note}"),
                 RemoteCommandStatus.Expired => ("expired", c.SentAt is null
                     ? "Expired: not delivered."
-                    : "Expired without a signed answer. The tower may have applied it."),
+                    : OnPhoneOnly(c)
+                        ? "Expired: a phone collected it and never reported giving it to the tower."
+                        : "Expired without a signed answer. The tower may have applied it."),
                 _ => ("cancelled", c.Note ?? "Cancelled.")
             };
             if (IsOpen(c.Status) && c.Note is not null) summary += " " + c.Note;
@@ -413,6 +431,10 @@ public sealed class RemoteCommandService(
                 status, summary, IsOpen(c.Status), needed);
         }).ToList();
     }
+
+    /// <summary>A phone has it, and neither the phone nor a tower's poll says it has reached a tower.</summary>
+    private static bool OnPhoneOnly(RemoteCommand c) =>
+        c.CarriedAt is not null && c.HandedAt is null && c.SentViaDeviceId is null;
 
     private static DateTime? Utc(DateTime? at) => at is { } t ? ReportedState.AsUtc(t) : null;
 

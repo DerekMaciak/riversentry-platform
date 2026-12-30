@@ -92,6 +92,9 @@ internal sealed class RemoteTower(string mac, string uploadKey, SimulatorKey ide
 
     public byte[] Status() => Answer(0, RemoteAction.None, RemoteResult.Status);
 
+    /// <summary>Answers not yet receipted, as a phone would read them.</summary>
+    public IReadOnlyList<byte[]> Answers => [.. _answers];
+
     public async Task<HttpStatusCode> PollAsync(HttpClient client, params byte[][] carriedAnswers)
     {
         Uptime += 30;

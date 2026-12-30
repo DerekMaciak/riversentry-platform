@@ -18,7 +18,10 @@ public sealed record RemoteRequestedDto(
 public sealed record RemoteSignatureNeededDto(
     string NodeHex, string KeyId, long Number, int ReasonCode, bool CertificateNeeded, string Command);
 
-/// <param name="Status">requested, delivered, confirmed, refused, expired or cancelled.</param>
+/// <param name="Status">
+/// requested (queued), onPhone, delivered, confirmed (applied, by the tower's own signature), refused, expired or
+/// cancelled.
+/// </param>
 /// <param name="Summary">The same in plain words, with what is and is not known.</param>
 public sealed record RemoteCommandDto(
     Guid Id, Guid BatchId, Guid TowerId, string TowerName, string Action, int Stage, int? Hours, string Reason,
@@ -47,3 +50,31 @@ public sealed record RemoteOverviewDto(
 public sealed record RemoteSignatureDto(string Frame, string? Certificate);
 
 public sealed record RemoteFreezeDto(bool Frozen, string Reason);
+
+// Carrying by phone (docs/remote-commands.md). The phone only carries: the tower verifies every frame itself.
+
+/// <param name="Certificates">Hex certificate frames, given to the tower before the command.</param>
+/// <param name="Frame">The hex command frame.</param>
+/// <param name="UsableSeconds">After this the tower would refuse it; the phone drops it.</param>
+/// <param name="ViaNodes">Towers that can be given it: the target, and others of its family, which send it on.</param>
+public sealed record RemoteCarryCommandDto(
+    Guid Id, Guid TowerId, string TowerName, string Action, int Stage, long Node, long Number,
+    IReadOnlyList<string> Certificates, string Frame, int UsableSeconds, IReadOnlyList<long> ViaNodes);
+
+/// <param name="Unavailable">Why nothing can be signed; null when it can.</param>
+/// <param name="Commands">Everything the caller's phone may carry now. It replaces what the phone held.</param>
+public sealed record RemoteCarryDto(string? Unavailable, IReadOnlyList<RemoteCarryCommandDto> Commands);
+
+/// <param name="Frame">A tower's signed answer or status, in hex, as the tower gave it.</param>
+/// <param name="AgeSeconds">How long ago the phone read it from the tower.</param>
+public sealed record RemoteCarriedAnswerDto(string Frame, int AgeSeconds);
+
+/// <param name="ViaNode">The tower the phone was connected to.</param>
+public sealed record RemoteHandedDto(Guid CommandId, long ViaNode);
+
+public sealed record RemoteCarryReportDto(
+    IReadOnlyList<RemoteCarriedAnswerDto>? Answers, IReadOnlyList<RemoteHandedDto>? Handed);
+
+/// <param name="Receipts">Hex receipt frames: given to a tower, they stop it repeating an answer.</param>
+/// <param name="Unverified">Answers that verified against no registered tower key and were not counted.</param>
+public sealed record RemoteCarryResultDto(IReadOnlyList<string> Receipts, int Unverified);
