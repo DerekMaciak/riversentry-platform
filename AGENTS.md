@@ -1,5 +1,11 @@
 # RiverSentry Platform — agent instructions
 
+## Goals and owner decisions
+
+Read `../riversentry-firmware/docs/project-goals-and-decisions.md` (the newest decisions and the
+map of unmerged branches across all three repositories) before planning a change. A wet tower
+sounding comes before everything else.
+
 ## Mobile app compatibility (active constraint)
 
 The mobile app in the App Store / Play Store calls the production API and website directly.
