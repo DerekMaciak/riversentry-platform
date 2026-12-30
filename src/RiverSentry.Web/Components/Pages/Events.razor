@@ -1,0 +1,240 @@
+@page "/events"
+@inherits RsPage
+
+<PageTitle>Event history - River Sentry</PageTitle>
+
+<PageFrame Phase="Phase" Stale="Stale" LoadedAt="LoadedAt" OnRetry="ReloadAsync" LoadingTitle="Loading event history…"
+           FailedText="Could not load the event history. This does not mean nothing happened."
+           NotFoundTitle="Nothing to show" BackPath="events" BackText="All events">
+    <div class="pagehead">
+        <h1>Event history</h1>
+        @if (!Shell.IsShell)
+        {
+            <button type="button" class="btn" disabled="@_exporting" @onclick="ExportAsync">@(_exporting ? "Preparing…" : "Export CSV")</button>
+        }
+    </div>
+    <ActionNote Error="@ActionError" Done="@ActionDone" />
+
+    <form class="card stack" @onsubmit="ApplyAsync">
+        <div class="filters">
+            <label class="field">
+                <span>Show</span>
+                <select id="event-scope" value="@_scope" @onchange="e => ChooseScope(e.Value?.ToString())">
+                    <option value="">Everything I can see</option>
+                    @if (_seen!.Areas.Count > 0)
+                    {
+                        <optgroup label="Areas">
+                            @foreach (var area in _seen.Areas)
+                            {
+                                <option value="@($"areaId={area.Id}")">@area.Name</option>
+                            }
+                        </optgroup>
+                    }
+                    <optgroup label="Families">
+                        @foreach (var family in _seen!.Families)
+                        {
+                            <option value="@($"familyId={family.Id}")">@family.Name</option>
+                        }
+                    </optgroup>
+                    <optgroup label="Towers">
+                        @foreach (var tower in _seen.Towers)
+                        {
+                            <option value="@($"towerId={tower.Id}")">@tower.Name</option>
+                        }
+                    </optgroup>
+                </select>
+            </label>
+            <label class="field"><span>From</span><input type="date" id="event-from" @bind="_from" /></label>
+            <label class="field"><span>To</span><input type="date" id="event-to" @bind="_to" /></label>
+        </div>
+        <div class="chips" role="group" aria-label="Event types">
+            @foreach (var (key, label) in Kinds)
+            {
+                <button type="button" class="chip" aria-pressed="@(_types.Contains(key) ? "true" : "false")" @onclick="() => ToggleAsync(key)">@label</button>
+            }
+        </div>
+        <div class="actions">
+            <button type="submit" class="btn primary">Apply dates</button>
+            <button type="button" class="btn" @onclick="ClearAsync">All types and dates</button>
+        </div>
+    </form>
+
+    <section class="card">
+        @if (_data!.Events.Count == 0)
+        {
+            <p class="muted">No events match. River Sentry only holds what reached it: that does not mean nothing happened.</p>
+        }
+        <ul class="rows events">
+            @foreach (var entry in _data.Events)
+            {
+                <li class="row" @key="entry.Id">
+                    <Icon Name="@IconFor(entry.Kind)" />
+                    <span class="grow">
+                        <b>@entry.What</b>
+                        <button type="button" class="linklike" @onclick="() => OpenAsync(entry.TowerId)">@entry.TowerName</button>
+                        @if (entry.Detail is not null)
+                        {
+                            <span class="small">@entry.Detail</span>
+                        }
+                        <span class="small muted">
+                            @Clock.When(entry.At)@(entry.TimeIsReceipt ? " (when received: the tower's time is not known)" : "")@(entry.FamilyName is null ? "" : $" · {entry.FamilyName}")@(entry.IncidentNumber is null ? "" : $" · incident {entry.IncidentNumber}")
+                        </span>
+                    </span>
+                    <span class="row-end">
+                        @if (entry.Kind == "drill")
+                        {
+                            <span class="badge drill">Drill</span>
+                        }
+                        @if (entry.Verified == false)
+                        {
+                            <span class="badge unknown">Unverified</span>
+                        }
+                        @if (entry.NeedsReview)
+                        {
+                            <span class="badge fault">Review</span>
+                        }
+                    </span>
+                </li>
+            }
+        </ul>
+    </section>
+    @if (_page > 1 || _data.More)
+    {
+        <div class="actions">
+            @if (_page > 1)
+            {
+                <button type="button" class="btn" @onclick="() => TurnAsync(-1)">Newer</button>
+            }
+            <span class="badge plain">Page @_page</span>
+            @if (_data.More)
+            {
+                <button type="button" class="btn" @onclick="() => TurnAsync(1)">Older</button>
+            }
+        </div>
+    }
+</PageFrame>
+
+@code {
+    [SupplyParameterFromQuery] public Guid? TowerId { get; set; }
+    [SupplyParameterFromQuery] public Guid? FamilyId { get; set; }
+    [SupplyParameterFromQuery] public Guid? AreaId { get; set; }
+    [SupplyParameterFromQuery] public string? Types { get; set; }
+
+    private static readonly (string Key, string Label)[] Kinds =
+    [
+        ("alarm", "Alarms"), ("drill", "Drills"), ("armDisarm", "Arm and disarm"), ("command", "Commands"),
+        ("restart", "Restarts"), ("fault", "Faults"), ("connection", "Contact lost"),
+        ("maintenance", "Maintenance"), ("key", "Registration and keys"), ("other", "Other")
+    ];
+
+    private EventPageDto? _data;
+    private MonitorDto? _seen;
+    private string _scope = "";
+    private DateTime? _from;
+    private DateTime? _to;
+    private HashSet<string> _types = [];
+    private int _page = 1;
+    private bool _exporting;
+
+    protected override string Title => "Events";
+    protected override bool RequiresSignIn => true;
+    protected override string Key => $"{TowerId}{FamilyId}{AreaId}{Types}";
+
+    protected override async Task LoadAsync()
+    {
+        _seen ??= await Api.GetAsync<MonitorDto>("api/v1/monitor");
+        _data = await Api.GetAsync<EventPageDto>($"api/v1/events?page={_page}&{Query}");
+    }
+
+    protected override async Task OnParametersSetAsync()
+    {
+        _scope = TowerId is { } t ? $"towerId={t}" : FamilyId is { } f ? $"familyId={f}" : AreaId is { } a ? $"areaId={a}" : "";
+        _types = Types?.Split(',', StringSplitOptions.RemoveEmptyEntries).ToHashSet() ?? [];
+        _page = 1;
+        await base.OnParametersSetAsync();
+    }
+
+    private string Query
+    {
+        get
+        {
+            var parts = new List<string>();
+            if (_scope.Length > 0) parts.Add(_scope);
+            if (_types.Count > 0) parts.Add($"types={string.Join(',', _types)}");
+            // The dates are the visitor's own days.
+            if (_from is { } from) parts.Add($"from={Uri.EscapeDataString(Clock.ToUtc(from.Date).ToString("O"))}");
+            if (_to is { } to) parts.Add($"to={Uri.EscapeDataString(Clock.ToUtc(to.Date.AddDays(1)).AddTicks(-1).ToString("O"))}");
+            return string.Join('&', parts);
+        }
+    }
+
+    private static string IconFor(string kind) => kind switch
+    {
+        "alarm" => "alarm",
+        "drill" => "drill",
+        "armDisarm" or "command" => "tower",
+        "fault" => "fault",
+        "connection" => "unknown",
+        "maintenance" => "wrench",
+        "key" => "key",
+        "restart" => "refresh",
+        _ => "log"
+    };
+
+    private void ChooseScope(string? value)
+    {
+        var address = "events" + (string.IsNullOrEmpty(value) ? "" : $"?{value}");
+        Shell.Go(address + (_types.Count == 0 ? "" : $"{(address.Contains('?') ? '&' : '?')}types={string.Join(',', _types)}"));
+    }
+
+    private async Task ApplyAsync()
+    {
+        _page = 1;
+        await ReloadAsync();
+    }
+
+    private Task ToggleAsync(string key)
+    {
+        if (!_types.Remove(key)) _types.Add(key);
+        return ApplyAsync();
+    }
+
+    private Task ClearAsync()
+    {
+        _types.Clear();
+        _from = _to = null;
+        return ApplyAsync();
+    }
+
+    private async Task TurnAsync(int by)
+    {
+        _page += by;
+        await ReloadAsync();
+    }
+
+    private async Task ExportAsync()
+    {
+        _exporting = true;
+        ActionError = ActionDone = null;
+        try
+        {
+            var csv = await Api.GetTextAsync($"api/v1/events/export.csv?{Query}");
+            await JS.InvokeVoidAsync("rsDownload", $"riversentry-events-{DateTime.UtcNow:yyyyMMdd-HHmm}.csv", csv.TrimStart('\ufeff'));
+            ActionDone = "Export ready.";
+        }
+        catch (ApiProblem problem)
+        {
+            ActionError = problem.Message;
+        }
+        finally
+        {
+            _exporting = false;
+        }
+    }
+
+    private async Task OpenAsync(Guid id)
+    {
+        if (Shell.IsShell) await JS.InvokeVoidAsync("rsBridge", $"app://device/{id}");
+        else Shell.Go($"device/{id}");
+    }
+}

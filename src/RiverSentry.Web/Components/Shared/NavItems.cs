@@ -13,11 +13,18 @@ public static class NavItems
         var items = new List<NavItem>
         {
             new("", "Overview", "home"),
+            new("monitor", "Monitor", "monitor"),
             new("towers", "Towers", "tower"),
             new("map", "Map", "map"),
             new("alerts", "Alarms", "bell"),
             new("locations", "Locations", "pin")
         };
+        if (me is not null)
+        {
+            items.Add(new("events", "Event history", "log"));
+            items.Add(new("notifications", "Notifications", "bell"));
+            items.Add(new("following", "Following", "star"));
+        }
         if (Session.SeesAreas(me)) items.Add(new("areas", "Areas", "area", true));
         if (Session.SeesFamilies(me)) items.Add(new("families", "Families", "family", true));
         items.Add(new("maintenance", "Maintenance", "wrench", true));

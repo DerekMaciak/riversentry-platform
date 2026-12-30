@@ -21,6 +21,7 @@
                 <b class="crumb">@Info.Title</b>
                 <small class="upd @(Info.Failing ? "failing" : "")">@Info.Updated</small>
             </span>
+            <NotificationBell />
             <button type="button" class="iconbtn menu-btn" aria-label="Menu" aria-expanded="@(_menuOpen ? "true" : "false")" @onclick="() => _menuOpen = true">
                 <Icon Name="menu" />
             </button>
@@ -37,6 +38,7 @@
             <button type="button" class="iconbtn" aria-label="Switch between dark and light" title="Dark or light" @onclick='() => JS.InvokeVoidAsync("rsToggleTheme")'>
                 <Icon Name="sun" />
             </button>
+            <NotificationBell />
             <a class="iconbtn account-link" href="account" aria-label="Account" title="Account"><Icon Name="user" /></a>
         </header>
 
@@ -65,7 +67,7 @@
     @if (!Shell.IsShell)
     {
         <nav class="tabs" aria-label="Main tabs">
-            @foreach (var item in Items.Where(i => !i.Manage && i.Path != "locations"))
+            @foreach (var item in Items.Where(i => !i.Manage && i.Path is not ("locations" or "events" or "notifications" or "following")))
             {
                 @Link(item)
             }

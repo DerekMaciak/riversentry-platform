@@ -1,0 +1,98 @@
+@implements IDisposable
+@inject Session Session
+@inject PlatformApi Api
+@inject ShellState Shell
+@inject NavigationManager Nav
+@inject LiveUpdates Updates
+
+@* Unread notifications. A count that could not be read is shown as not known, never as none. *@
+@if (_signedIn)
+{
+    <a class="iconbtn bell" href="@Shell.Href("notifications")" aria-label="@Label" title="@Label">
+        <Icon Name="bell" />
+        @if (_unread is null)
+        {
+            <span class="bell-count unknown">?</span>
+        }
+        else if (_unread > 0)
+        {
+            <span class="bell-count">@(_unread > 99 ? "99+" : _unread.ToString())</span>
+        }
+    </a>
+}
+
+@code {
+    private bool _signedIn;
+    private int? _unread;
+    private readonly CancellationTokenSource _closed = new();
+
+    private string Label => _unread is null ? "Notifications: the count could not be read"
+        : $"Notifications: {_unread} unread";
+
+    protected override async Task OnInitializedAsync()
+    {
+        _signedIn = await Session.IsSignedInAsync();
+        if (!_signedIn) return;
+        await ReadAsync();
+    }
+
+    protected override void OnAfterRender(bool firstRender)
+    {
+        if (!firstRender || !_signedIn) return;
+        Updates.Changed += OnChanged;
+        Nav.LocationChanged += OnNavigated;
+        _ = RepeatAsync();
+    }
+
+    private async Task ReadAsync()
+    {
+        try
+        {
+            _unread = (await Api.GetAsync<UnreadDto>("api/v1/notifications/unread")).Unread;
+        }
+        catch (Exception ex) when (ex is ApiProblem or HttpRequestException or System.Text.Json.JsonException)
+        {
+            _unread = null;
+        }
+    }
+
+    private void OnChanged() => _ = RefreshAsync(TimeSpan.FromSeconds(3));
+
+    private void OnNavigated(object? sender, Microsoft.AspNetCore.Components.Routing.LocationChangedEventArgs e) =>
+        _ = RefreshAsync(TimeSpan.FromSeconds(1));
+
+    private async Task RefreshAsync(TimeSpan after)
+    {
+        try
+        {
+            await Task.Delay(after, _closed.Token);
+            await InvokeAsync(async () =>
+            {
+                await ReadAsync();
+                StateHasChanged();
+            });
+        }
+        catch (Exception ex) when (ex is OperationCanceledException or ObjectDisposedException)
+        {
+        }
+    }
+
+    private async Task RepeatAsync()
+    {
+        using var timer = new PeriodicTimer(TimeSpan.FromSeconds(30));
+        try
+        {
+            while (await timer.WaitForNextTickAsync(_closed.Token)) await RefreshAsync(TimeSpan.Zero);
+        }
+        catch (OperationCanceledException)
+        {
+        }
+    }
+
+    public void Dispose()
+    {
+        Updates.Changed -= OnChanged;
+        Nav.LocationChanged -= OnNavigated;
+        _closed.Cancel();
+    }
+}

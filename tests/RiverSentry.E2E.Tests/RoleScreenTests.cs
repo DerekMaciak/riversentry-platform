@@ -15,6 +15,7 @@ public class RoleScreenTests(SiteFixture site)
     private IEnumerable<string> Paths(Role role)
     {
         string[] everyone = ["/", "/towers", "/map", "/alerts", "/locations", "/maintenance", "/account", "/more",
+            "/monitor", "/monitor?view=wall", "/events", "/notifications", "/following",
             $"/device/{site.DeviceId}", $"/device/{site.AlarmDeviceId}", "/nowhere"];
         var family = $"/families/{site.FamilyId}";
         return role switch
@@ -58,7 +59,7 @@ public class RoleScreenTests(SiteFixture site)
         foreach (var path in Paths(role))
         {
             var url = path.Replace("{me}", me.ToString());
-            await page.GotoAsync(url + (shell ? "?shell=mobile" : ""));
+            await page.GotoAsync(url + (shell ? $"{(url.Contains('?') ? '&' : '?')}shell=mobile" : ""));
             await Settled(page);
             await browser.AssertHealthyAsync();
 
@@ -74,7 +75,7 @@ public class RoleScreenTests(SiteFixture site)
 
             if (!string.IsNullOrWhiteSpace(shots))
             {
-                var name = path.Trim('/').Replace('/', '_');
+                var name = path.Trim('/').Replace('/', '_').Replace('?', '_');
                 foreach (var id in new[] { site.DeviceId, site.AlarmDeviceId, site.PrivateDeviceId, site.FamilyId, site.AreaId })
                     name = name.Replace(id.ToString(), id == site.DeviceId ? "armed" : id == site.AlarmDeviceId ? "alarm"
                         : id == site.PrivateDeviceId ? "private" : id == site.FamilyId ? "family" : "area");

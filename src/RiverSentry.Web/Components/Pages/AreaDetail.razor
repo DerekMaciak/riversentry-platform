@@ -16,6 +16,11 @@
         <p><span class="badge plain">Not active: gives nobody access</span></p>
     }
 
+    <div class="actions">
+        <FollowButton AreaId="Id" />
+        <a class="btn" href="@Shell.Href($"events?areaId={Id}")">Event history</a>
+    </div>
+
     <section class="card stack">
         <h2>Families in this area</h2>
         @if (area.Families.Count == 0)

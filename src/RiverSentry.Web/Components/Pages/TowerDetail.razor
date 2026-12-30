@@ -75,10 +75,21 @@
                     {
                         <p class="muted">Heard @TowerStatus.Age(ReportedAt).ToLowerInvariant()</p>
                     }
-                    @if (CanEdit)
-                    {
-                        <div><a class="btn" href="@Shell.Href($"towers/{DeviceId}/edit")">Edit tower</a></div>
-                    }
+                    <div class="actions">
+                        <FollowButton TowerId="DeviceId" />
+                        @if (tower.FamilyId is { } followFamily && _mine is not null)
+                        {
+                            <FollowButton FamilyId="followFamily" />
+                        }
+                        @if (_signedIn)
+                        {
+                            <a class="btn" href="@Shell.Href($"events?towerId={DeviceId}")">Event history</a>
+                        }
+                        @if (CanEdit)
+                        {
+                            <a class="btn" href="@Shell.Href($"towers/{DeviceId}/edit")">Edit tower</a>
+                        }
+                    </div>
                 </div>
             </div>
         </section>
@@ -207,6 +218,63 @@
                 <TowerKeyPanel TowerId="DeviceId" Simulated="tower.Simulated" />
             }
 
+            @if (_reports.Count > 0)
+            {
+                <section class="card">
+                    <h2>Reports received</h2>
+                    <p class="small muted">What the tower measured at each time. Old rows do not say how it is now.</p>
+                    <details>
+                        <summary>@(_reports.Count == 1 ? "1 report" : $"The last {_reports.Count} reports")</summary>
+                        <ul class="rows reports">
+                            @foreach (var report in _reports)
+                            {
+                                <li class="row">
+                                    <span class="grow">
+                                        <b>@Clock.When(report.MeasuredAt) · @report.State</b>
+                                        <span class="small">Health then: @report.Health · battery @(report.BatteryVolts is { } b ? $"{b:F1}V" : "not measured") · power @(report.DcVolts is { } d ? $"{d:F1}V" : "not measured")</span>
+                                        <span class="small">Water sensors: @Wet(report.Water1), @Wet(report.Water2)</span>
+                                        @if (report.Faults.Count > 0)
+                                        {
+                                            <span class="small">Faults: @string.Join(", ", report.Faults)</span>
+                                        }
+                                        <span class="small muted">Firmware @(report.Firmware ?? "not reported") · up @TimeSpan.FromSeconds(report.UptimeSeconds).TotalHours.ToString("F0") h · start number @report.BootCounter</span>
+                                        <span class="small muted">Received @Clock.When(report.ReceivedAt)@(report.CarriedBy is null ? "" : $", through {report.CarriedBy}")@(report.Verified == false ? " · unverified" : "")</span>
+                                    </span>
+                                </li>
+                            }
+                        </ul>
+                    </details>
+                </section>
+            }
+
+            @if (_record is { } file)
+            {
+                <section class="card">
+                    <h2>Tower record</h2>
+                    <dl class="kv">
+                        <div><dt>Permanent ID</dt><dd>@file.PermanentId</dd></div>
+                        <div><dt>Hardware</dt><dd>@(file.HardwareVersion ?? "Not recorded")</dd></div>
+                        <div><dt>Firmware on record</dt><dd>@(file.FirmwareVersion ?? "Not recorded")</dd></div>
+                        <div><dt>Wi-Fi network</dt><dd>@(file.WifiNetwork ?? "Not recorded")</dd></div>
+                        <div><dt>Wi-Fi address</dt><dd>@(file.WifiAddress ?? "Not recorded")</dd></div>
+                        <div><dt>Registered</dt><dd>@(file.RegisteredAt is { } r ? Clock.Date(r) : "No key registered")</dd></div>
+                        <div><dt>Installed</dt><dd>@(file.InstalledAt is { } i ? Clock.Date(i) : "Not recorded")</dd></div>
+                        <div><dt>Last service</dt><dd>@(file.LastServiceAt is { } s ? Clock.Date(s) : "Not recorded")</dd></div>
+                        <div><dt>Last upload</dt><dd>@(file.LastUploadAt is { } u ? Clock.When(u) : "Never")</dd></div>
+                        <div><dt>Owner address</dt><dd>@(file.OwnerAddress ?? "Not recorded")</dd></div>
+                    </dl>
+                </section>
+            }
+
+            @* Remote controls (silence, disable) are being designed separately. They go here. *@
+            @if (_platform)
+            {
+                <section class="card remote-controls">
+                    <h2>Remote controls</h2>
+                    <p class="muted">Not available yet: this page cannot silence, disable or command a tower.</p>
+                </section>
+            }
+
             <section class="card section" id="events">
                 <h2>Alarms at this tower</h2>
                 @if (_events.Count == 0)
@@ -321,6 +389,11 @@
     private sealed record Entry(ServiceType ServiceType, DateTime PerformedAt, string? By, string? Notes);
 
     private TowerView? _tower;
+    private bool _signedIn;
+    private IReadOnlyList<TowerReportRowDto> _reports = [];
+    private TowerRecordDto? _record;
+
+    private static string Wet(bool? wet) => wet switch { true => "wet", false => "dry", null => "not measured" };
     private TowerDto? _mine;
     private DeviceDto? _open;
     private DeviceStatusDto? _status;
@@ -395,6 +468,12 @@
         tower = TowerSet.WithCauses([tower], _incidents)[0];
         _live = live;
         var me = await Session.MeAsync();
+        _signedIn = me is not null;
+        var reports = mine is null ? [] : await Api.GetAsync<List<TowerReportRowDto>>($"api/v1/towers/{DeviceId}/reports");
+        _record = mine?.Role >= AccessRole.Administrator
+            ? await Api.GetAsync<TowerRecordDto>($"api/v1/towers/{DeviceId}/record")
+            : null;
+        _reports = reports;
         _platform = me?.IsPlatformAdmin == true;
         _keys = _platform || me?.IsPlatformTechnician == true;
 

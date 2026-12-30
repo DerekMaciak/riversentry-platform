@@ -1,0 +1,18 @@
+@* Where notifications reach the person today, said plainly: nobody should rely on a push that is not there. *@
+<div class="alert warn channel-note">
+    <Icon Name="fault" />
+    <div class="body">
+        @if (!Channels.Push && !Channels.Email)
+        {
+            <text>Notifications appear here only, when you open River Sentry. No push messages or e-mails are sent yet. They are not a warning system: towers warn with their own sirens and lights.</text>
+        }
+        else
+        {
+            <text>Do not rely on notifications as your only warning.</text>
+        }
+    </div>
+</div>
+
+@code {
+    [Parameter, EditorRequired] public NotificationChannelsDto Channels { get; set; } = default!;
+}

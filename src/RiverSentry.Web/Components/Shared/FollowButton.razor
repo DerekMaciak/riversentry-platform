@@ -1,0 +1,77 @@
+@inject Session Session
+@inject PlatformApi Api
+@inject ShellState Shell
+
+@* Follow or unfollow one tower, family or area. Shown only once the API has said what is followed now. *@
+@if (_follows is not null)
+{
+    <span class="follow">
+        <button type="button" class="btn @(Current is null ? "" : "following")" aria-pressed="@(Current is null ? "false" : "true")"
+                disabled="@_saving" @onclick="ToggleAsync">
+            <Icon Name="star" />@(Current is null ? $"Follow {Noun}" : $"Following {Noun}")
+        </button>
+        @if (Current is not null)
+        {
+            <a class="btn" href="@Shell.Href("following")">Choose alerts</a>
+        }
+        @if (_error is not null)
+        {
+            <span class="form-error" role="alert">@_error</span>
+        }
+    </span>
+}
+
+@code {
+    [Parameter] public Guid? TowerId { get; set; }
+    [Parameter] public Guid? FamilyId { get; set; }
+    [Parameter] public Guid? AreaId { get; set; }
+
+    private List<FollowDto>? _follows;
+    private Guid _loadedFor;
+    private bool _saving;
+    private string? _error;
+
+    private Guid Target => TowerId ?? FamilyId ?? AreaId ?? default;
+    private string Scope => TowerId is not null ? "tower" : FamilyId is not null ? "family" : "area";
+    private string Noun => Scope == "tower" ? "tower" : Scope;
+    private FollowDto? Current => _follows?.FirstOrDefault(f => f.Scope == Scope && f.TargetId == Target);
+
+    protected override async Task OnParametersSetAsync()
+    {
+        if (_loadedFor == Target) return;
+        _loadedFor = Target;
+        if (await Session.IsSignedInAsync()) await ReadAsync();
+    }
+
+    private async Task ReadAsync()
+    {
+        try
+        {
+            _follows = await Api.GetAsync<List<FollowDto>>("api/v1/follows");
+        }
+        catch (Exception ex) when (ex is ApiProblem or HttpRequestException)
+        {
+            _follows = null;
+        }
+    }
+
+    private async Task ToggleAsync()
+    {
+        _saving = true;
+        _error = null;
+        try
+        {
+            if (Current is { } held) await Api.SendAsync(HttpMethod.Delete, $"api/v1/follows/{held.Id}");
+            else await Api.SendAsync(HttpMethod.Put, "api/v1/follows", new FollowRequest(TowerId, FamilyId, AreaId, null));
+            await ReadAsync();
+        }
+        catch (ApiProblem problem)
+        {
+            _error = problem.Message;
+        }
+        finally
+        {
+            _saving = false;
+        }
+    }
+}

@@ -186,6 +186,10 @@ Phase 1 of the firmware repository's `tower-identity-design.md`; what it does an
 or controller; the screens signed in on DEV or on a real phone. Multi-factor sign-in for register and revoke
 is not enforced.
 
+## Central monitor, events and notifications
+
+Built; see [monitoring.md](monitoring.md). Push and e-mail need the owner (listed there).
+
 ## Testing sign-in before Entra is set up
 
 Tests and local runs may use a test identity. It is allowed only when the environment is

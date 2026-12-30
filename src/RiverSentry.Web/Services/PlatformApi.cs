@@ -30,6 +30,12 @@ public sealed class PlatformApi(
         return response.StatusCode == HttpStatusCode.NoContent ? default : await response.Content.ReadFromJsonAsync<T>();
     }
 
+    public async Task<string> GetTextAsync(string path)
+    {
+        using var response = await SendRawAsync(HttpMethod.Get, path, null);
+        return await response.Content.ReadAsStringAsync();
+    }
+
     public async Task<T> SendAsync<T>(HttpMethod method, string path, object? body)
     {
         using var response = await SendRawAsync(method, path, body);

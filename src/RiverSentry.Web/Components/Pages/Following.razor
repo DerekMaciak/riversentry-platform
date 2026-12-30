@@ -1,0 +1,120 @@
+@page "/following"
+@inherits RsPage
+
+<PageTitle>Following - River Sentry</PageTitle>
+
+<PageFrame Phase="Phase" Stale="Stale" LoadedAt="LoadedAt" OnRetry="ReloadAsync" LoadingTitle="Loading what you follow…">
+    <div class="pagehead"><h1>Following</h1><a class="btn" href="@Shell.Href("notifications")">Notifications</a></div>
+    <ChannelNote Channels="_channels!" />
+    <ActionNote Error="@ActionError" Done="@ActionDone" />
+
+    <form class="card stack" @onsubmit="AddAsync">
+        <h2>Follow something</h2>
+        <div class="form-grid">
+            <label class="field">
+                <span>What</span>
+                <select id="follow-scope" value="@_scope" @onchange='e => { _scope = e.Value?.ToString() ?? "tower"; _target = ""; }'>
+                    <option value="tower">A tower</option>
+                    <option value="family">A family</option>
+                    <option value="area">An area</option>
+                </select>
+            </label>
+            <label class="field">
+                <span>Which</span>
+                <select id="follow-target" @bind="_target">
+                    <option value="">Choose…</option>
+                    @foreach (var (id, name) in Choices)
+                    {
+                        <option value="@id">@name</option>
+                    }
+                </select>
+            </label>
+        </div>
+        <div class="actions"><button type="submit" class="btn primary" disabled="@(Saving || _target.Length == 0)">Follow</button></div>
+    </form>
+
+    @if (_follows.Count == 0)
+    {
+        <p class="muted">You follow nothing, so no notifications are made for you.</p>
+    }
+    <div class="card-grid">
+        @foreach (var follow in _follows)
+        {
+            <section class="card follow-card" @key="follow.Id">
+                <div class="cardhead">
+                    <h2>@(follow.Name ?? "No longer available to you")</h2>
+                    <span class="badge plain">@follow.Scope</span>
+                </div>
+                <fieldset class="plain-fieldset">
+                    <legend class="small muted">Tell me about</legend>
+                    @foreach (var (key, label) in Kinds)
+                    {
+                        <label class="check">
+                            <input type="checkbox" checked="@follow.Events.Contains(key)" disabled="@(Saving || follow.Name is null)"
+                                   @onchange="e => ChooseAsync(follow, key, e.Value is true)" />
+                            <span>@label</span>
+                        </label>
+                    }
+                </fieldset>
+                <div class="actions">
+                    @if (follow.Name is not null)
+                    {
+                        <a class="btn" href="@Shell.Href($"events?{(follow.Scope == "tower" ? "towerId" : follow.Scope + "Id")}={follow.TargetId}")">Events</a>
+                    }
+                    <button type="button" class="btn danger" disabled="@Saving" @onclick="() => RemoveAsync(follow)">Unfollow</button>
+                </div>
+            </section>
+        }
+    </div>
+</PageFrame>
+
+@code {
+    private static readonly (string Key, string Label)[] Kinds =
+    [
+        ("alarm", "Alarms"), ("alarmEnded", "Alarm cleared"), ("drill", "Drills and tests"), ("fault", "Health faults"),
+        ("connection", "Lost and regained contact"), ("disarmed", "Disarmed and armed again")
+    ];
+
+    private List<FollowDto> _follows = [];
+    private MonitorDto? _seen;
+    private NotificationChannelsDto? _channels;
+    private string _scope = "tower";
+    private string _target = "";
+
+    protected override string Title => "Following";
+    protected override bool RequiresSignIn => true;
+
+    protected override async Task LoadAsync()
+    {
+        _follows = await Api.GetAsync<List<FollowDto>>("api/v1/follows");
+        _channels = (await Api.GetAsync<NotificationPageDto>("api/v1/notifications?pageSize=1")).Channels;
+        _seen = await Api.GetAsync<MonitorDto>("api/v1/monitor");
+    }
+
+    private IEnumerable<(Guid Id, string Name)> Choices => _seen is null ? [] : _scope switch
+    {
+        "family" => _seen.Families.Select(f => (f.Id, f.Name)),
+        "area" => _seen.Areas.Select(a => (a.Id, a.Name)),
+        _ => _seen.Towers.Select(t => (t.Id, t.FamilyName is null ? t.Name : $"{t.Name} ({t.FamilyName})"))
+    };
+
+    private async Task AddAsync()
+    {
+        if (!Guid.TryParse(_target, out var id)) return;
+        var request = new FollowRequest(_scope == "tower" ? id : null, _scope == "family" ? id : null,
+            _scope == "area" ? id : null, _follows.FirstOrDefault(f => f.TargetId == id)?.Events);
+        if (await ActAsync(() => Api.SendAsync(HttpMethod.Put, "api/v1/follows", request), "Followed.")) _target = "";
+    }
+
+    private Task ChooseAsync(FollowDto follow, string key, bool wanted)
+    {
+        var events = follow.Events.Where(e => e != key).ToList();
+        if (wanted) events.Add(key);
+        var request = new FollowRequest(follow.Scope == "tower" ? follow.TargetId : null,
+            follow.Scope == "family" ? follow.TargetId : null, follow.Scope == "area" ? follow.TargetId : null, events);
+        return ActAsync(() => Api.SendAsync(HttpMethod.Put, "api/v1/follows", request), "Saved.");
+    }
+
+    private Task RemoveAsync(FollowDto follow) =>
+        ActAsync(() => Api.SendAsync(HttpMethod.Delete, $"api/v1/follows/{follow.Id}"), "Unfollowed.");
+}

@@ -81,3 +81,52 @@ body:has(.app) #rs-starting { display: none; }
 /* Tower key changes an administrator has not yet acknowledged. */
 .admin-notices { margin-bottom: 1rem; }
 .admin-notice { border: 2px solid var(--alarm); overflow-wrap: anywhere; }
+
+/* Notification bell, follow buttons. */
+.bell { position: relative; text-decoration: none; }
+.bell-count { position: absolute; top: 4px; right: 2px; min-width: 18px; padding: 0 4px; border-radius: 999px; background: var(--alarm-fill); color: var(--on-fill); font-size: .7rem; font-weight: 800; line-height: 18px; text-align: center; }
+.bell-count.unknown { background: var(--unknown-tint); color: var(--unknown); }
+.follow { display: contents; }
+.btn.following { border-color: var(--accent); border-width: 2px; }
+.btn.following .ic { fill: currentColor; }
+.notification.unread { box-shadow: inset 3px 0 var(--accent); padding-left: 10px; }
+.plain-fieldset { border: 0; margin: 0; padding: 0; min-width: 0; }
+.events .row { align-items: flex-start; }
+.channel-note { padding: 10px 14px; }
+.channel-note > .ic { width: 22px; height: 22px; }
+
+/* Central monitor. */
+.monitor { display: flex; flex-direction: column; gap: 12px; min-width: 0; }
+.quiet { display: flex; flex-wrap: wrap; gap: 4px 12px; }
+.tiles button.count { font: inherit; text-align: left; cursor: pointer; }
+.tiles button.count b { font-size: 1.75rem; }
+.tiles button.count[aria-pressed="true"] { outline: 3px solid var(--accent); }
+.monitor-filters summary { font-weight: 700; }
+.monitor-grid { display: grid; grid-template-columns: minmax(0, 1fr) minmax(0, 1fr); gap: 12px; align-items: start; }
+.monitor-map { position: sticky; top: 68px; }
+.monitor-map .map-canvas { height: min(70vh, 720px); }
+.monitor-row.alarm { box-shadow: inset 4px 0 var(--alarm-fill); padding-left: 10px; }
+.monitor-row.drill { box-shadow: inset 4px 0 var(--drill); padding-left: 10px; }
+@media (max-width: 1099px) {
+    .monitor-grid { grid-template-columns: minmax(0, 1fr); }
+    .monitor-map { position: static; }
+    .monitor-map .map-canvas { height: 360px; }
+}
+@media (max-width: 699px) {
+    .tiles { grid-template-columns: repeat(3, minmax(0, 1fr)); }
+    .tiles.counts .count:first-child { grid-column: auto; }
+    .tiles button.count { padding: 8px; min-height: 64px; }
+    .tiles button.count span { font-size: .75rem; flex-wrap: wrap; }
+}
+
+/* Command-centre screen: the whole width, larger type. */
+.app:has(.monitor.wall) .rail { display: none; }
+.app:has(.monitor.wall) .content { margin-left: 0; max-width: none; }
+@media (min-width: 1600px) {
+    .monitor.wall { font-size: 1.15rem; }
+    .monitor.wall .tiles button.count b { font-size: 3rem; }
+    .monitor.wall .alert .head { font-size: 2rem; }
+    .monitor.wall .monitor-grid { grid-template-columns: minmax(0, 3fr) minmax(0, 2fr); }
+    .monitor.wall .monitor-list .rows { display: grid; grid-template-columns: repeat(auto-fill, minmax(360px, 1fr)); column-gap: 16px; max-height: 70vh; overflow: auto; }
+    .monitor.wall .monitor-filters { display: none; }
+}

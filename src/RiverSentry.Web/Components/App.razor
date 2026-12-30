@@ -105,6 +105,13 @@
         };
         window.rsSignOut = function () { document.getElementById('rs-sign-out').requestSubmit(); };
         window.rsFocusMain = function () { document.getElementById('main').focus(); };
+        window.rsDownload = function (name, text) {
+            var url = URL.createObjectURL(new Blob(['\ufeff' + text], { type: 'text/csv' }));
+            var link = document.createElement('a');
+            link.href = url; link.download = name;
+            document.body.appendChild(link); link.click(); link.remove();
+            setTimeout(function () { URL.revokeObjectURL(url); }, 60000);
+        };
         window.rsScrollTo = function (id) { document.getElementById(id)?.scrollIntoView({ block: 'start' }); };
         // app:// addresses are taken over by the River Sentry app.
         window.rsBridge = function (url) { window.location.href = url; };

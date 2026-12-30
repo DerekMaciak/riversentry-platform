@@ -22,6 +22,11 @@
         </div>
     }
 
+    <div class="actions">
+        <FollowButton FamilyId="Id" />
+        <a class="btn" href="@Shell.Href($"events?familyId={Id}")">Event history</a>
+    </div>
+
     <section class="card">
         <h2>Towers</h2>
         @if (_towers.Count == 0)

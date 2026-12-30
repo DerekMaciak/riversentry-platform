@@ -7,7 +7,7 @@
 <section class="card">
     <ul class="rows">
         @* The platform app has no Overview or account tab, so they are listed here. *@
-        @foreach (var item in _items.Where(i => i.Manage || i.Path == "locations" || (Shell.IsPlatformApp && i.Path == "")))
+        @foreach (var item in _items.Where(i => i.Manage || i.Path is "locations" or "events" or "notifications" or "following" || (Shell.IsShell && i.Path == "monitor") || (Shell.IsPlatformApp && i.Path == "")))
         {
             <li><a class="row" href="@Shell.Href(item.Path)"><Icon Name="@item.Icon" /><span class="grow"><b>@item.Label</b></span><Icon Name="next" /></a></li>
         }

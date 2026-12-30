@@ -7,6 +7,7 @@
 
 <PageFrame Phase="Phase" Stale="Stale" LoadedAt="LoadedAt" OnRetry="ReloadAsync" LoadingTitle="Loading tower status…">
     <div class="pagehead"><h1>Towers</h1><span class="badge plain">@_towers.All.Count</span>
+        <a class="btn" href="@Shell.Href("monitor")">Central monitor</a>
         @if (_platform && !Shell.IsShell)
         {
             <a class="btn" href="@Shell.Href("towers/register")">Register a tower</a>

@@ -23,6 +23,10 @@ public sealed class PublicData(IHttpClientFactory clients, IMemoryCache cache)
         await clients.CreateClient(PlatformApi.ClientName).GetFromJsonAsync<LiveDto>("api/v1/public/live")
         ?? throw new HttpRequestException("No answer.");
 
+    public async Task<MonitorDto> MonitorAsync() =>
+        await clients.CreateClient(PlatformApi.ClientName).GetFromJsonAsync<MonitorDto>("api/v1/public/monitor")
+        ?? throw new HttpRequestException("No answer.");
+
     public void Forget() => cache.Remove("api/v1/device-types");
 
     private async Task<IReadOnlyList<T>> CachedAsync<T>(string path, TimeSpan life)
