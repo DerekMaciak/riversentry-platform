@@ -189,8 +189,11 @@ public sealed class TowerIngestService(RiverSentryDbContext db, ILogger<TowerIng
             var measured = (trusted ? TowerClock(signed!.ClockQuality, signed.TimeSeconds, now) : null)
                 ?? (status.AgeSeconds != TowerStatusBlock.AgeUnknown ? now.AddSeconds(-(double)status.AgeSeconds) : null);
             if (measured > now) measured = now;
+            // A signed status already held is a replay. Only a verified copy counts as held: the signed bytes carry
+            // no key or signature, so anyone could send them first and have the tower's own thrown away.
             if (measured is { } at && now - at <= OldestReport
-                && !(trusted && await db.TowerReports.AnyAsync(r => r.DeviceId == deviceId && r.SignedStatus == body, ct)))
+                && !(trusted && await db.TowerReports.AnyAsync(r => r.DeviceId == deviceId
+                    && r.Verification == ReportTrust.Verified && r.SignedStatus == body, ct)))
             {
                 var report = ToReport(deviceId, gatewayId, logId, section.Newest, status, at, now);
                 report.Verification = (byte)statusState;

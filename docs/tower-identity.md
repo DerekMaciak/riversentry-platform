@@ -111,6 +111,8 @@ as Azure Communication Services Email (a new, paid resource), a verified sending
 
 Each stored event, status and phone record is `unsigned`, `unknownKey`, `verified`, `badSignature` or
 `revokedKey`. Nothing is dropped. The transport key (`rst_...`) verifies nothing: only the tower's signature.
+A signed status sent again is ignored only when a **verified** copy is already held: the signed bytes carry no
+key or signature, so a copy under another signature must not shut out the tower's own.
 
 For a tower that **has had** a key (stricter than the design, which speaks of an active key, so that revoking
 a key cannot reopen the door):

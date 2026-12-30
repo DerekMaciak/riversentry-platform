@@ -86,7 +86,7 @@ public sealed class TowerIdentityTests : IAsyncLifetime
 
     /// <summary>One upload of the tower's own records, signed with <paramref name="key"/> or not at all.</summary>
     private async Task<TowerReceipt> SendAsync(
-        SimulatorKey? key, IEnumerable<TowerEventRecord> events, TowerStatusBlock? status = null)
+        SimulatorKey? key, IEnumerable<TowerEventRecord> events, TowerStatusBlock? status = null, DateTime? signedAt = null)
     {
         _tower.Identity = key;
         var records = events.Select(e => e.Encode()).ToList();
@@ -94,7 +94,7 @@ public sealed class TowerIdentityTests : IAsyncLifetime
         {
             NodeId = _tower.Node, LogId = _tower.LogId, Newest = _tower.Newest, FirstAvailable = 1, Events = records,
             EventSignatures = records.Select(_tower.SignEvent).ToList(), Status = status,
-            StatusSignature = status is null ? null : _tower.SignStatus(status)
+            StatusSignature = status is null ? null : _tower.SignStatus(status, at: signedAt)
         };
         using var request = new HttpRequestMessage(HttpMethod.Post, "api/v1/ingest")
         {
@@ -305,6 +305,29 @@ public sealed class TowerIdentityTests : IAsyncLifetime
         Assert.False((await PartAsync()).IsActive);
         Assert.Equal(DeviceState.Armed, await StateAsync());
         Assert.All(await EventsAsync(), e => Assert.Equal((byte)Verification.Verified, e.Verification));
+    }
+
+    [Theory]
+    [InlineData(false)]
+    [InlineData(true)]
+    public async Task A_copy_of_a_status_under_another_signature_does_not_shut_out_the_towers_own(bool unsignedFirst)
+    {
+        await RegisteredAsync();
+        var on = WaterOn();
+        await SendAsync(_key, [on], _tower.Status());
+        var off = WaterOff(on);
+
+        // The very bytes the tower signs, sent first by someone without its key.
+        var (calm, at) = (_tower.Status(), DateTime.UtcNow);
+        if (unsignedFirst) await SendAsync(null, [], calm);
+        await SendAsync(SimulatorKey.Create(), [], calm, at);
+        await SendAsync(_key, [off], calm, at);
+
+        Assert.False((await PartAsync()).IsActive);
+        Assert.Equal(DeviceState.Armed, await StateAsync());
+        var live = await SignedInHost.JsonAsync(await _host.As(_owner).GetAsync($"api/v1/towers/{_device.Id}/live"));
+        Assert.Equal("Armed", live.GetProperty("health").GetProperty("state").GetString());
+        Assert.True(live.GetProperty("health").GetProperty("verified").GetBoolean());
     }
 
     [Fact]
