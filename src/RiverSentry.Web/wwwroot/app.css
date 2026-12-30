@@ -4,7 +4,10 @@
 .brand-logo { height: 36px; width: auto; }
 .mobile-logo { height: 30px; width: auto; flex: none; }
 .titles { flex: 1; min-width: 0; display: block; }
-.crumb, .upd { display: block; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+.upd { display: block; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+.crumb { display: block; overflow-wrap: anywhere; line-height: 1.2; }
+/* Tower and family names run to 32 characters: they wrap, they are not cut off. */
+h1, h2, .device-name, .badge, .chip, .rows li, .check span { overflow-wrap: anywhere; }
 .upd { color: var(--text2); font-size: .75rem; }
 .upd.failing { color: var(--fault); font-weight: 700; }
 .iconbtn { min-width: 48px; min-height: 48px; display: inline-flex; align-items: center; justify-content: center; background: none; border: 0; color: var(--text); border-radius: 8px; cursor: pointer; flex: none; }
