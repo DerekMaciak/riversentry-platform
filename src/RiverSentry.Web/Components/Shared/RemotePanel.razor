@@ -155,7 +155,7 @@
                         <li class="row remote-command" @key="command.Id" data-status="@command.Status">
                             <span class="grow">
                                 <b>@Title(command) · @command.TowerName</b>
-                                <span class="badge @Css(command.Status)">@command.Status.ToUpperInvariant()</span>
+                                <span class="badge @Css(command.Status)">@Word(command.Status)</span>
                                 <span class="small">@command.Summary</span>
                                 <span class="small muted">@Clock.When(command.RequestedAt)@(command.RequestedBy is null ? "" : $" by {command.RequestedBy}") · @command.Reason</span>
                                 @if (command.SignatureNeeded is { } sign && data.MayCommand)
@@ -250,6 +250,13 @@
         "disable" => $"Disable {c.Hours} h",
         "permanent" => c.Stage == 2 ? "Permanent (security key part)" : "Permanent (first 72 h)",
         _ => "Enable"
+    };
+
+    // "Applied" is only ever the tower's own signed answer.
+    private static string Word(string status) => status switch
+    {
+        "requested" => "QUEUED", "onPhone" => "ON A PHONE", "confirmed" => "APPLIED",
+        _ => status.ToUpperInvariant()
     };
 
     private static string Css(string status) => status switch

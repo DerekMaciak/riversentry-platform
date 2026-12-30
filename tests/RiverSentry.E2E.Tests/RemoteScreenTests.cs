@@ -1,5 +1,8 @@
+using System.Net.Http.Json;
+using System.Text.Json;
 using Microsoft.Playwright;
 using RiverSentry.Api.IntegrationTests;
+using RiverSentry.Contracts.DTOs.V1;
 using RiverSentry.Contracts.Identity;
 using RiverSentry.Contracts.Ingest;
 using RiverSentry.Domain.Entities;
@@ -41,6 +44,51 @@ public class RemoteScreenTests(SiteFixture site)
         return (device, new RemoteTower(mac, text, identity));
     }
 
+    [Fact]
+    public async Task The_page_says_where_a_command_carried_by_a_phone_is()
+    {
+        var (device, tower) = await AddTowerAsync();
+        using var api = new HttpClient { BaseAddress = new Uri(site.ApiUrl + "/") };
+        api.DefaultRequestHeaders.Add("X-Test-User", site.People[Role.Admin].Id);
+        async Task<T> PostAsync<T>(string path, object? body = null)
+        {
+            using var response = await api.PostAsJsonAsync(path, body);
+            response.EnsureSuccessStatusCode();
+            return (await response.Content.ReadFromJsonAsync<T>(new JsonSerializerOptions(JsonSerializerDefaults.Web)))!;
+        }
+        Task<RemoteCarryResultDto> ReportAsync(IEnumerable<byte[]> answers, RemoteHandedDto? handed = null) =>
+            PostAsync<RemoteCarryResultDto>("api/v1/remote/carry/report", new RemoteCarryReportDto(
+                answers.Select(a => new RemoteCarriedAnswerDto(Convert.ToHexString(a), 0)).ToList(),
+                handed is null ? [] : [handed]));
+
+        await ReportAsync([tower.Status()]);
+        await PostAsync<RemoteRequestedDto>("api/v1/remote/commands",
+            new RemoteRequestDto("disable", device.Id, null, 2, 2, "Carried to the tower", device.Name));
+
+        await using var browser = await site.OpenPageAsync(Viewport.Named("phone"), Role.Admin);
+        var page = browser.Page;
+        await page.GotoAsync($"/device/{device.Id}");
+        var command = page.Locator(".remote-controls li.remote-command");
+        var badge = command.Locator(".badge");
+        var slow = new LocatorAssertionsToHaveTextOptions { Timeout = 20_000 };
+        await Expect(badge).ToHaveTextAsync("QUEUED", slow);
+
+        var held = Assert.Single(
+            (await PostAsync<RemoteCarryDto>("api/v1/remote/carry/collect")).Commands, c => c.TowerId == device.Id);
+        await Expect(badge).ToHaveTextAsync("ON A PHONE", slow);
+
+        foreach (var frame in held.Certificates.Append(held.Frame)) tower.Receive(Convert.FromHexString(frame));
+        await ReportAsync([], new RemoteHandedDto(held.Id, held.Node));
+        await Expect(badge).ToHaveTextAsync("DELIVERED", slow);
+        await Expect(page.Locator(".remote-controls .not-protected")).ToHaveCountAsync(0);
+
+        tower.Uptime += 5;
+        await ReportAsync(tower.Answers);
+        await Expect(badge).ToHaveTextAsync("APPLIED", slow);
+        await Expect(page.Locator(".remote-controls")).ToContainTextAsync("NOT PROTECTED");
+        await browser.AssertHealthyAsync();
+    }
+
     [Theory]
     [InlineData("phone")]
     [InlineData("desktop")]
@@ -70,6 +118,7 @@ public class RemoteScreenTests(SiteFixture site)
 
         var command = panel.Locator("li.remote-command");
         await Expect(command).ToHaveAttributeAsync("data-status", "requested");
+        await Expect(command.Locator(".badge")).ToHaveTextAsync("QUEUED");
         await Expect(panel.Locator(".not-protected")).ToHaveCountAsync(0);
 
         await tower.PollAsync(api);
