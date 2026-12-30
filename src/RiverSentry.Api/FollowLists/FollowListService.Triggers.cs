@@ -15,10 +15,12 @@ public sealed partial class FollowListService
     /// </summary>
     public async Task<TriggersDto> TriggersAsync(Func<Guid?, bool> maySee, CancellationToken ct)
     {
-        var candidates = await FollowRules.CandidatesAsync(db, ct);
-        var byId = candidates.ToDictionary(c => c.Device.Id);
         var master = await db.FollowEntries.AsNoTracking().ToListAsync(ct);
         var states = await db.FollowTowerStates.AsNoTracking().ToListAsync(ct);
+        // Tower pages ask this often: where nothing is followed, nothing more is read.
+        if (master.Count == 0 && states.Count == 0) return new TriggersDto(DateTime.UtcNow, []);
+        var candidates = await FollowRules.CandidatesAsync(db, ct);
+        var byId = candidates.ToDictionary(c => c.Device.Id);
 
         // (followed tower, following family) and whether only a tower on site says so.
         var roles = new Dictionary<(Guid Tower, Guid Family), bool>();
