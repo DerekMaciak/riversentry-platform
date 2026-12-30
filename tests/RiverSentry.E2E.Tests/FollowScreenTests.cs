@@ -1,0 +1,102 @@
+using Microsoft.Playwright;
+using RiverSentry.Api.IntegrationTests;
+using RiverSentry.Contracts.Identity;
+using RiverSentry.Contracts.Ingest;
+using RiverSentry.Domain.Entities;
+using RiverSentry.TowerSimulator;
+using static Microsoft.Playwright.Assertions;
+
+namespace RiverSentry.E2E.Tests;
+
+/// <summary>Choosing which other families' towers a family follows, on a phone and a desktop.</summary>
+[Collection(SiteCollection.Name)]
+public class FollowScreenTests(SiteFixture site)
+{
+    private async Task<(Device, FollowerTower)> AddTowerAsync(Family family, string name, double latitude)
+    {
+        var mac = "E2EF" + Guid.NewGuid().ToString("N")[..8].ToUpperInvariant();
+        var keyId = Guid.NewGuid();
+        var (text, hash) = TowerKeyText.Create(keyId);
+        var identity = SimulatorKey.Create();
+        var device = new Device
+        {
+            Id = Guid.NewGuid(), Name = name, MacAddress = mac, ProductTypeId = 2, FamilyId = family.Id,
+            GrandfatheredAt = DateTime.UtcNow, Latitude = latitude, Longitude = -99.37, CreatedAt = DateTime.UtcNow,
+            // Kept off the public lists, which other tests count on.
+            PublicVisibility = false
+        };
+        await site.DbAsync(db =>
+        {
+            db.AddRange(device,
+                new TowerKey { Id = keyId, DeviceId = device.Id, SecretHash = hash, CreatedAt = DateTime.UtcNow },
+                new TowerIdentityKey
+                {
+                    Id = Guid.NewGuid(), DeviceId = device.Id, Algorithm = 1, PublicKey = identity.PublicKey,
+                    SealingPublicKey = SimulatorKey.Create().PublicKey, KeyId = identity.KeyId,
+                    Status = IdentityKeyStatus.Active, Provenance = KeyProvenance.Technician,
+                    RegisteredAt = DateTime.UtcNow
+                });
+            return db.SaveChangesAsync();
+        });
+        return (device, new FollowerTower(mac, text, identity));
+    }
+
+    [Theory]
+    [InlineData("phone")]
+    [InlineData("desktop")]
+    public async Task An_administrator_picks_a_tower_and_sees_applied_only_after_the_tower_signs(string viewport)
+    {
+        var tag = Guid.NewGuid().ToString("N")[..6];
+        var here = new Family { Id = Guid.NewGuid(), Name = "E2E follow " + tag };
+        var there = new Family { Id = Guid.NewGuid(), Name = "E2E upstream " + tag };
+        await site.DbAsync(db =>
+        {
+            db.AddRange(here, there);
+            return db.SaveChangesAsync();
+        });
+        var (_, follower) = await AddTowerAsync(here, "Follower " + tag, 30.07);
+        var (source, _) = await AddTowerAsync(there, "Upstream bridge " + tag, 30.12);
+
+        using var api = new HttpClient { BaseAddress = new Uri(site.ApiUrl + "/") };
+        await using var browser = await site.OpenPageAsync(Viewport.Named(viewport), Role.Admin);
+        var page = browser.Page;
+        await page.GotoAsync($"/families/{here.Id}/follow");
+        await Expect(page.Locator("main")).ToContainTextAsync("No other family's tower triggers this one.");
+
+        var change = page.GetByRole(AriaRole.Button, new() { Name = "Change which towers" });
+        await Expect(change).ToBeVisibleAsync();
+        await page.WaitForTimeoutAsync(1500);
+        await change.ClickAsync();
+        var picker = page.Locator(".picker");
+        await Expect(picker.Locator(".leaflet-container")).ToBeVisibleAsync();
+        await picker.GetByLabel("Search by tower, family or area").FillAsync("upstream " + tag);
+        await Expect(picker.Locator(".pick-list li")).ToHaveCountAsync(1);
+        await picker.Locator(".pick-list input").CheckAsync();
+        await Expect(picker.Locator(".device-marker.follow-chosen")).ToHaveCountAsync(1);
+        await picker.GetByRole(AriaRole.Button, new() { Name = "Review and save" }).ClickAsync();
+
+        var dialog = page.GetByRole(AriaRole.Alertdialog).Or(page.GetByRole(AriaRole.Dialog));
+        await Expect(dialog).ToContainTextAsync("any one");
+        await Expect(dialog).ToContainTextAsync(source.Name);
+        await dialog.GetByRole(AriaRole.Button, new() { Name = "Save" }).ClickAsync();
+
+        var followed = page.Locator(".followed li");
+        await Expect(followed).ToContainTextAsync("Not yet confirmed");
+        var member = page.Locator(".followers li");
+        await Expect(member.Locator(".badge")).ToHaveTextAsync("WAITING");
+
+        for (var i = 0; i < 3; i++) await follower.PollAsync(api);
+        await page.ReloadAsync();
+        await Expect(member.Locator(".badge")).ToHaveTextAsync("APPLIED");
+        Assert.True(await page.EvaluateAsync<int>(
+            "() => document.documentElement.scrollWidth - document.documentElement.clientWidth") <= 1);
+        if (Environment.GetEnvironmentVariable("RIVERSENTRY_E2E_SCREENSHOTS") is { Length: > 0 } shots)
+            await page.ScreenshotAsync(new() { Path = Path.Combine(shots, $"follow-{viewport}.png"), FullPage = true });
+
+        follower.ChangeOnSite();
+        await follower.PollAsync(api);
+        await page.ReloadAsync();
+        await Expect(member.Locator(".badge")).ToHaveTextAsync("NEEDS A DECISION");
+        await browser.AssertHealthyAsync();
+    }
+}

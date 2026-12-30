@@ -1,0 +1,52 @@
+@inject IJSRuntime JS
+@implements IAsyncDisposable
+
+<div id="@_mapId" class="map-canvas" role="region" aria-label="Map for choosing towers"></div>
+
+@code {
+    public sealed record Marker(Guid Id, string Name, string Note, double Lat, double Lng, bool Chosen, bool Open);
+
+    [Parameter, EditorRequired] public IReadOnlyList<Marker> Markers { get; set; } = [];
+    [Parameter] public EventCallback<Guid> OnToggle { get; set; }
+
+    private readonly string _mapId = $"follow-map-{Guid.NewGuid():N}";
+    private IJSObjectReference? _module;
+    private DotNetObjectReference<FollowPickerMap>? _self;
+    private string? _drawn;
+
+    protected override async Task OnAfterRenderAsync(bool firstRender)
+    {
+        var drawn = System.Text.Json.JsonSerializer.Serialize(Markers);
+        if (drawn == _drawn) return;
+        // Fit once: choosing a tower must not move the map under the finger.
+        var fit = _drawn is null;
+        _drawn = drawn;
+        try
+        {
+            _self ??= DotNetObjectReference.Create(this);
+            _module ??= await JS.InvokeAsync<IJSObjectReference>("import", "./js/followMap.js");
+            await _module.InvokeVoidAsync("show", _mapId, Markers, _self, fit);
+        }
+        catch (Exception ex) when (ex is JSException or JSDisconnectedException)
+        {
+            // The list beside the map chooses the same towers.
+        }
+    }
+
+    [JSInvokable]
+    public Task Toggle(Guid id) => OnToggle.InvokeAsync(id);
+
+    public async ValueTask DisposeAsync()
+    {
+        _self?.Dispose();
+        if (_module is null) return;
+        try
+        {
+            await _module.InvokeVoidAsync("destroy", _mapId);
+            await _module.DisposeAsync();
+        }
+        catch (JSDisconnectedException)
+        {
+        }
+    }
+}

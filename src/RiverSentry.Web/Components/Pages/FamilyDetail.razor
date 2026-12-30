@@ -25,6 +25,10 @@
     <div class="actions">
         <FollowButton FamilyId="Id" />
         <a class="btn" href="@Shell.Href($"events?familyId={Id}")">Event history</a>
+        @if (family.Role >= AccessRole.Administrator || _technician)
+        {
+            <a class="btn" href="@Shell.Href($"families/{Id}/follow")">Warnings from other families</a>
+        }
     </div>
 
     <section class="card">
@@ -84,6 +88,7 @@
 
     private FamilyDetailDto? _family;
     private bool _platform;
+    private bool _technician;
     private IReadOnlyList<AreaDto> _areas = [];
     private IReadOnlyList<TowerView> _towers = [];
     private string _name = "", _description = "", _email = "", _phone = "", _address = "", _website = "";
@@ -97,6 +102,7 @@
     {
         var me = await Session.MeAsync();
         _platform = me?.IsPlatformAdmin == true;
+        _technician = me?.IsPlatformTechnician == true;
         var family = (await Api.GetAsync<List<FamilyDetailDto>>("api/v1/families")).FirstOrDefault(f => f.Id == Id)
             ?? throw Missing();
         _towers = (await Data.LoadAsync()).Mine.Where(t => t.FamilyId == Id).ToList();
