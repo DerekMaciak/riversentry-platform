@@ -199,6 +199,10 @@ public sealed class LiveViews(RiverSentryDbContext db, PublicListing listing)
         var phones = involved.Count == 0 ? [] : await db.TowerPhones.AsNoTracking()
             .Where(p => involved.Contains(p.DeviceId)).ToListAsync(ct);
 
+        var scopes = rows.Select(i => i.ScopeId).Distinct().ToList();
+        var follows = access is null ? [] : await db.FollowEntries.AsNoTracking()
+            .Where(e => scopes.Contains(e.FamilyId)).ToListAsync(ct);
+
         var result = new List<IncidentDto>();
         foreach (var incident in rows)
         {
@@ -253,6 +257,12 @@ public sealed class LiveViews(RiverSentryDbContext db, PublicListing listing)
                     TowerCause.Timer => $"Timer at {originName}",
                     _ => "Cause not known"
                 };
+            // Started by a tower of another family that this one follows. Told only to the family's own people.
+            var followed = origins.Count == 0 && access is not null
+                && (access.IsPlatformAdmin || access.IsPlatformTechnician || access.Families.ContainsKey(incident.ScopeId))
+                    ? follows.FirstOrDefault(e => e.FamilyId == incident.ScopeId && e.Node == incident.OriginNode)
+                    : null;
+            if (followed is not null) causeText = $"Water at {followed.Label}, a tower this family follows";
             if (drill) causeText = "Test or drill. " + causeText;
 
             var active = incident.Towers.Any(p => p.IsActive);
@@ -267,9 +277,20 @@ public sealed class LiveViews(RiverSentryDbContext db, PublicListing listing)
                     .Select(t => t.Name).OrderBy(n => n).ToList(),
                 !incident.Towers.Any(p => byId.TryGetValue(p.DeviceId, out var t) && visible.Contains(t.Id)
                     && Told(access, t)) ? null
-                    : incident.Towers.Any(p => (!active || p.IsActive) && p.Verified)));
+                    : incident.Towers.Any(p => (!active || p.IsActive) && p.Verified),
+                followed is null ? null : Followed(followed.Label, incident, family.Where(t => visible.Contains(t.Id)
+                    && t.Reports))));
         }
         return result;
+    }
+
+    /// <summary>A tower is counted as sounding only when its own record says so.</summary>
+    private static FollowedSourceDto Followed(string source, Incident incident, IEnumerable<Tower> own)
+    {
+        var on = incident.Towers.Where(p => p.IsActive && p.OnSequence != null).Select(p => p.DeviceId).ToHashSet();
+        var towers = own.OrderBy(t => t.Name).ToList();
+        return new FollowedSourceDto(source, towers.Where(t => on.Contains(t.Id)).Select(t => t.Name).ToList(),
+            towers.Where(t => !on.Contains(t.Id)).Select(t => t.Name).ToList());
     }
 
     private static PhoneDto Phone(TowerPhone p)

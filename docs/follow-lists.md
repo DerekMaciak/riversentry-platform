@@ -53,6 +53,14 @@ Each followed tower shows Path confirmed (date), Not yet confirmed, No answer or
 comes only from a follower's signed report that it verified a signed message from that source. The path test a
 follower starts is specified for firmware and does not exist yet.
 
+## Screens
+
+The web page (also the platform app) has the rule banner, map and list side by side (stacked on a phone), pins that
+follow and unfollow, each followed tower's path status apart from the delivery counts per tower, and a review step
+that names every followed tower and what will not set the family off. While a family is sounding for a followed
+tower, its alarm card says which tower, since when, and which of its own towers have and have not said they are
+sounding (`IncidentDto.followed`, absent for the public).
+
 ## API
 
 `/api/v1/families/{id}/follow-list` (GET, PUT), `.../follow-list/resolve`, `/api/v1/follow-lists/directory`,

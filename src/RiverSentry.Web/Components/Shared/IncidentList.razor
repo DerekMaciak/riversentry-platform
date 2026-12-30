@@ -17,7 +17,21 @@
             </div>
             <div>@incident.Cause</div>
             <div class="small muted">@(incident.FamilyName is null ? "" : $"{incident.FamilyName} · ")Incident @incident.Number</div>
-            @if (incident.NotHeardFrom.Count > 0)
+            @if (incident is { Active: true, Followed: { } why })
+            {
+                <div class="alert warn why-sounding">
+                    <div class="body stack">
+                        <b>Why is @(incident.FamilyName ?? "this family") sounding?</b>
+                        <span>@(incident.Drill ? "Test or drill. " : "")Your family follows @why.Source, and it reported water @Clock.When(incident.StartedAt).</span>
+                        <span>✓ @why.Sounding.Count of your towers confirmed sounding@(why.Sounding.Count == 0 ? "" : $": {string.Join(", ", why.Sounding)}").</span>
+                        @if (why.NotConfirmed.Count > 0)
+                        {
+                            <span><b>! Not confirmed:</b> @string.Join(", ", why.NotConfirmed). Do not assume they are sounding.</span>
+                        }
+                    </div>
+                </div>
+            }
+            @if (incident is not { Active: true, Followed: not null } && incident.NotHeardFrom.Count > 0)
             {
                 <div class="small">Nothing heard about it from @string.Join(", ", incident.NotHeardFrom). That does not mean they are not alarming.</div>
             }

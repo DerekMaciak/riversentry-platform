@@ -76,21 +76,22 @@ public class FollowScreenTests(SiteFixture site) : IAsyncLifetime
         await page.GotoAsync($"/families/{here.Id}/follow");
         await Expect(page.Locator("main")).ToContainTextAsync("No other family's tower triggers this one.");
 
-        var change = page.GetByRole(AriaRole.Button, new() { Name = "Change which towers" });
-        await Expect(change).ToBeVisibleAsync();
-        await page.WaitForTimeoutAsync(1500);
-        await change.ClickAsync();
+        await Expect(page.Locator(".follow-rule")).ToContainTextAsync("any one");
         var picker = page.Locator(".picker");
-        await Expect(picker.Locator(".leaflet-container")).ToBeVisibleAsync();
+        await Expect(page.Locator(".follow-map-card .leaflet-container")).ToBeVisibleAsync();
+        // The page is drawn before it can be used.
+        await page.WaitForTimeoutAsync(1500);
         await picker.GetByLabel("Search by tower, family or area").FillAsync("upstream " + tag);
         await Expect(picker.Locator(".pick-list li")).ToHaveCountAsync(1);
-        await picker.Locator(".pick-list input").CheckAsync();
-        await Expect(picker.Locator(".device-marker.follow-chosen")).ToHaveCountAsync(1);
-        await picker.GetByRole(AriaRole.Button, new() { Name = "Review and save" }).ClickAsync();
+        await picker.Locator(".pick-list input").ClickAsync();
+        await Expect(page.Locator(".follow-map-card .device-marker.follow-chosen")).ToHaveCountAsync(1);
+        await page.GetByRole(AriaRole.Button, new() { Name = "Review 1 change" }).ClickAsync();
 
         var dialog = page.GetByRole(AriaRole.Alertdialog).Or(page.GetByRole(AriaRole.Dialog));
         await Expect(dialog).ToContainTextAsync("any one");
         await Expect(dialog).ToContainTextAsync(source.Name);
+        await Expect(dialog).ToContainTextAsync("(new)");
+        await Expect(dialog).ToContainTextAsync("It will not sound for");
         await dialog.GetByRole(AriaRole.Button, new() { Name = "Save" }).ClickAsync();
 
         var followed = page.Locator(".followed li");

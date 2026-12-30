@@ -136,5 +136,13 @@ body:has(.app) #rs-starting { display: none; }
 .device-marker.follow-open .shape { background: #1565c0; }
 .device-marker.follow-closed .shape { background: #616161; border-style: dashed; }
 .pick-list { max-height: 420px; overflow: auto; }
+.follow-layout { display: grid; gap: 16px; grid-template-columns: minmax(0, 1fr); align-items: start; }
+.follow-map-card .map-canvas { height: 320px; }
+@media (min-width: 1000px) {
+    .follow-layout.with-map { grid-template-columns: minmax(0, 3fr) minmax(360px, 2fr); }
+    .follow-map-card { position: sticky; top: 12px; }
+    .follow-map-card .map-canvas { height: min(70vh, 640px); }
+}
+.followed .check span, .follow-layout .check > span { display: flex; flex-direction: column; gap: 2px; }
 .pick-list .check { align-items: flex-start; padding: 8px 0; }
 .pick-list .check > span { display: flex; flex-direction: column; gap: 2px; }

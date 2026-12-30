@@ -25,7 +25,12 @@ public sealed record IncidentDto(
     Guid Id, string Number, string Title, bool Drill, bool Active, DateTime StartedAt, DateTime? EndedAt,
     string? FamilyName, string Cause, Guid? OriginTowerId, IReadOnlyList<IncidentTowerDto> Towers,
     IReadOnlyList<string> NotHeardFrom,
-    [property: JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingNull)] bool? Verified = null);
+    [property: JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingNull)] bool? Verified = null,
+    [property: JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingNull)] FollowedSourceDto? Followed = null);
+
+/// <summary>Why a family is sounding for another family's tower, and which of its own towers say they are.</summary>
+public sealed record FollowedSourceDto(
+    string Source, IReadOnlyList<string> Sounding, IReadOnlyList<string> NotConfirmed);
 
 /// <param name="Health">fault, warning, incomplete, ok or unknown; null for the public.</param>
 /// <param name="LastReportAt">When the newest report was measured; null if none.</param>

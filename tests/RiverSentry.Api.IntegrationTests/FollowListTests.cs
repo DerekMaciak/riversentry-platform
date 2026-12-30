@@ -334,6 +334,36 @@ public sealed class FollowListTests : IAsyncLifetime
         Assert.Equal("noAnswer", view.Followed.Single(f => f.Node == nodeB).Status);
     }
 
+    // Why it is sounding
+
+    [Fact]
+    public async Task A_family_set_off_by_a_followed_tower_is_told_which_and_which_of_its_towers_confirmed()
+    {
+        await SaveAsync(_sourceA);
+        var origin = Wire(_sourceA, _keyA).Node;
+        var incident = new Incident
+        {
+            Id = Guid.NewGuid(), ScopeId = _here.Id, OriginNode = origin, OriginSequence = 1,
+            StartedAt = DateTime.UtcNow, UpdatedAt = DateTime.UtcNow
+        };
+        await _host.SaveAsync(incident, new IncidentTower
+        {
+            Id = Guid.NewGuid(), IncidentId = incident.Id, DeviceId = _followerDevice.Id, OnSequence = 1,
+            AlarmKind = (byte)TowerAlarmKind.Upstream, Cause = (byte)TowerCause.Relay,
+            OnAt = DateTime.UtcNow, OnReceivedAt = DateTime.UtcNow, IsActive = true
+        });
+
+        var live = (await _host.As(_owner).GetFromJsonAsync<LiveDto>("api/v1/live"))!;
+
+        var alarm = Assert.Single(live.Incidents);
+        Assert.Contains("a tower this family follows", alarm.Cause);
+        Assert.Equal([_followerDevice.Name], alarm.Followed!.Sounding);
+        Assert.Equal([_secondDevice.Name], alarm.Followed.NotConfirmed);
+        // The public is told nothing about who follows whom.
+        var open = await _host.Anonymous().GetStringAsync("api/v1/public/live");
+        Assert.DoesNotContain("follows", open);
+    }
+
     // A change on site
 
     [Fact]

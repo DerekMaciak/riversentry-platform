@@ -8,6 +8,10 @@
 
     [Parameter, EditorRequired] public IReadOnlyList<Marker> Markers { get; set; } = [];
     [Parameter] public EventCallback<Guid> OnToggle { get; set; }
+    /// <summary>The following family; lines run to it from the followed towers.</summary>
+    [Parameter] public Point? Home { get; set; }
+
+    public sealed record Point(double Lat, double Lng, string Name);
 
     private readonly string _mapId = $"follow-map-{Guid.NewGuid():N}";
     private IJSObjectReference? _module;
@@ -16,7 +20,7 @@
 
     protected override async Task OnAfterRenderAsync(bool firstRender)
     {
-        var drawn = System.Text.Json.JsonSerializer.Serialize(Markers);
+        var drawn = System.Text.Json.JsonSerializer.Serialize(new { Markers, Home });
         if (drawn == _drawn) return;
         // Fit once: choosing a tower must not move the map under the finger.
         var fit = _drawn is null;
@@ -25,7 +29,7 @@
         {
             _self ??= DotNetObjectReference.Create(this);
             _module ??= await JS.InvokeAsync<IJSObjectReference>("import", "./js/followMap.js");
-            await _module.InvokeVoidAsync("show", _mapId, Markers, _self, fit);
+            await _module.InvokeVoidAsync("show", _mapId, Markers, _self, fit, Home);
         }
         catch (Exception ex) when (ex is JSException or JSDisconnectedException)
         {

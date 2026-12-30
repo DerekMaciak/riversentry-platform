@@ -9,10 +9,6 @@
     @{ var view = _view!; }
     <h1>Warnings from other families</h1>
     <p><a href="@Shell.Href($"families/{Id}")">@view.FamilyName</a></p>
-    <p class="muted">
-        Every tower of this family sounds when <strong>any one</strong> of the towers below is wet with water.
-        Drills, and towers that are only sounding because of another tower, do not set this family off.
-    </p>
 
     @if (view.SigningUnavailable is { } unavailable)
     {
@@ -24,135 +20,169 @@
     }
     <ActionNote Error="@ActionError" Done="@ActionDone" />
 
-    <section class="card stack follow-state">
-        <h2>Towers this family follows</h2>
-        <p>
-            <span class="badge @StateCss(view.State)">@StateWord(view.State)</span>
-            @if (view.UpdatedAt is { } at)
-            {
-                <span class="small muted">Saved @Clock.Time(at)@(view.UpdatedBy is null ? "" : $" by {view.UpdatedBy}")</span>
-            }
-        </p>
-        @if (view.Followed.Count == 0)
+    <div class="follow-layout @(view.MayEdit ? "with-map" : "")">
+        @if (view.MayEdit)
         {
-            <p>No other family's tower triggers this one.</p>
+            <section class="card stack follow-map-card">
+                <FollowPickerMap Markers="Markers()" Home="_here is { } at ? new(at.Lat, at.Lng, view.FamilyName) : null" OnToggle="Toggle" />
+                <p class="small muted">Select a pin to follow or unfollow it: ✓ followed, + can be followed, × cannot. Dashed lines show who sets this family off.</p>
+            </section>
         }
-        <ul class="rows followed">
-            @foreach (var tower in view.Followed)
-            {
-                <li @key="tower.TowerId">
-                    <div><strong>@tower.Name</strong> <span class="muted">@(tower.FamilyName ?? "No family")</span></div>
-                    <div><span class="badge @PathCss(tower.Status)">@PathWord(tower)</span></div>
-                    @if (tower.Problem is not null)
-                    {
-                        <div class="small">@tower.Problem</div>
-                    }
-                    @if (tower.Warning is not null)
-                    {
-                        <div class="small">@tower.Warning</div>
-                    }
-                    @if (tower.Status == "noAnswer" && tower.ConfirmedAt is { } last)
-                    {
-                        <div class="small muted">Last confirmed @Clock.Time(last).</div>
-                    }
-                </li>
-            }
-        </ul>
-        @if (view.MayEdit && !_picking)
-        {
-            <div class="actions">
-                <button type="button" class="btn primary" @onclick="StartPickingAsync" disabled="@view.NeedsSecondStep">Change which towers</button>
+        <div class="stack">
+            <div class="alert warn follow-rule">
+                <div class="body">
+                    <b>This family sounds if <u>any one</u> of these towers gets wet.</b>
+                    <div>Drills and tests elsewhere never set it off. A tower that only sounds because of another does not either.</div>
+                </div>
             </div>
-        }
-    </section>
 
-    @if (_picking)
-    {
-        <section class="card stack picker">
-            <h2>Choose towers to follow</h2>
-            <FollowPickerMap Markers="Markers()" OnToggle="Toggle" />
-            <div class="filters">
-                <label class="field">
-                    <span>Search by tower, family or area</span>
-                    <input type="search" @bind="_search" @bind:event="oninput" autocomplete="off" />
-                </label>
-            </div>
-            <p class="small muted">@(_here is null ? "This family has no located tower, so the list is by name." : "Nearest to this family first.") @_chosen.Count chosen.</p>
-            <ul class="rows pick-list">
-                @foreach (var tower in Choices())
+            <section class="card stack">
+                <h2>Towers this family follows</h2>
+                @if (view.UpdatedAt is { } updated)
                 {
-                    var why = Unavailable(tower);
-                    <li @key="tower.TowerId">
-                        <label class="check">
-                            <input type="checkbox" checked="@_chosen.Contains(tower.TowerId)"
-                                   disabled="@(why is not null && !_chosen.Contains(tower.TowerId))"
-                                   @onchange="() => Toggle(tower.TowerId)" />
-                            <span>
-                                <strong>@tower.Name</strong>
-                                <span class="small muted">@Place(tower)</span>
-                                @if (why is not null)
-                                {
-                                    <span class="small">Cannot be followed: @why</span>
-                                }
-                                else if (tower.Warning is not null)
-                                {
-                                    <span class="small">@tower.Warning</span>
-                                }
-                            </span>
-                        </label>
-                    </li>
+                    <p class="small muted">Saved @Clock.Time(updated)@(view.UpdatedBy is null ? "" : $" by {view.UpdatedBy}")</p>
                 }
-            </ul>
-            <div class="actions">
-                <button type="button" class="btn primary" @onclick="() => _confirming = true">Review and save</button>
-                <button type="button" class="btn" @onclick="() => _picking = false">Cancel</button>
-            </div>
-        </section>
-    }
-
-    <section class="card stack">
-        <h2>This family's towers</h2>
-        <p class="small muted">"Applied" means the tower itself signed that it holds this list. A technician's phone near the tower can carry the list to one without internet.</p>
-        <ul class="rows followers">
-            @foreach (var tower in view.Towers)
-            {
-                <li @key="tower.TowerId">
-                    <div><strong>@tower.Name</strong> <span class="badge @StateCss(tower.State)">@StateWord(tower.State)</span></div>
-                    <div class="small">@tower.Text</div>
-                    @if (tower.ReportedAt is { } reported)
+                @if (view.Followed.Count == 0 && _chosen.Count == 0)
+                {
+                    <p>No other family's tower triggers this one.</p>
+                }
+                <ul class="rows followed">
+                    @foreach (var tower in view.Followed)
                     {
-                        <div class="small muted">Tower last reported @Clock.Time(reported).</div>
+                        <li @key="tower.TowerId">
+                            @if (view.MayEdit)
+                            {
+                                <label class="check">
+                                    <input type="checkbox" checked="@_chosen.Contains(tower.TowerId)" disabled="@view.NeedsSecondStep"
+                                           @onchange="() => Toggle(tower.TowerId)" />
+                                    <span><strong>@tower.Name</strong><span class="small muted">@Where(tower)@(_chosen.Contains(tower.TowerId) ? "" : " · will be removed")</span></span>
+                                </label>
+                            }
+                            else
+                            {
+                                <div><strong>@tower.Name</strong> <span class="small muted">@Where(tower)</span></div>
+                            }
+                            <div><span class="badge @PathCss(tower.Status)">@PathWord(tower.Status)</span></div>
+                            <div class="small">@PathText(tower)</div>
+                            @if (tower.Warning is not null)
+                            {
+                                <div class="small">@tower.Warning</div>
+                            }
+                        </li>
                     }
-                    @if (tower.ChangedOnSiteAt is { } changed)
+                    @foreach (var tower in Added().Select(Listed).OfType<FollowDirectoryTowerDto>())
                     {
-                        <div class="small muted">Changed on site @Clock.Time(changed)@(tower.ChangedOnSiteBy is null ? "" : $" by {tower.ChangedOnSiteBy}").</div>
+                        <li @key="tower.TowerId">
+                            <label class="check">
+                                <input type="checkbox" checked @onchange="() => Toggle(tower.TowerId)" />
+                                <span><strong>@tower.Name</strong><span class="small muted">@Place(tower) · new, not saved</span></span>
+                            </label>
+                            <div><span class="badge unknown">⋯ Not yet confirmed</span></div>
+                        </li>
                     }
-                    @if (tower.State == "decide" && tower.Holds is not null)
-                    {
-                        <div class="small">
-                            It holds: @(tower.Holds.Count == 0 ? "nothing" : string.Join(", ", tower.Holds.Select(HeldName))).
-                        </div>
-                        @if (view.MayEdit && !view.NeedsSecondStep)
+                </ul>
+                @if (view.MayEdit)
+                {
+                    <div class="actions">
+                        <button type="button" class="btn primary" disabled="@(Changes == 0 || view.NeedsSecondStep)"
+                                @onclick="() => _confirming = true">@(Changes == 0 ? "No changes to save" : Changes == 1 ? "Review 1 change" : $"Review {Changes} changes")</button>
+                        @if (Changes > 0)
                         {
-                            <div class="actions">
-                                <button type="button" class="btn" @onclick='() => Decide(tower, "tower")'>Use this tower's list</button>
-                            </div>
+                            <button type="button" class="btn" @onclick="Undo">Undo</button>
                         }
-                    }
-                </li>
-            }
-        </ul>
-        @if (view.State == "decide" && view.MayEdit && !view.NeedsSecondStep)
-        {
-            <div class="actions">
-                <button type="button" class="btn" @onclick='() => Decide(null, "combine")'>Keep every followed tower from both</button>
-                @if (view.Version > 0)
-                {
-                    <button type="button" class="btn" @onclick='() => Decide(null, "platform")'>Use the platform's list</button>
+                    </div>
+                    <p class="small muted">Paths are tested from the towers, not from this website.</p>
                 }
-            </div>
-        }
-    </section>
+            </section>
+
+            @if (view.MayEdit)
+            {
+                <section class="card stack picker">
+                    <h2>Add towers</h2>
+                    <label class="field">
+                        <span>Search by tower, family or area</span>
+                        <input type="search" @bind="_search" @bind:event="oninput" autocomplete="off" />
+                    </label>
+                    <p class="small muted">@(_here is null ? "This family has no located tower, so the list is by name." : "Nearest to this family first.")</p>
+                    <ul class="rows pick-list">
+                        @foreach (var tower in Choices())
+                        {
+                            var why = Unavailable(tower);
+                            <li @key="tower.TowerId">
+                                <label class="check">
+                                    <input type="checkbox" checked="false" disabled="@(why is not null || view.NeedsSecondStep)"
+                                           @onchange="() => Toggle(tower.TowerId)" />
+                                    <span>
+                                        <strong>@tower.Name</strong>
+                                        <span class="small muted">@Place(tower)</span>
+                                        @if (why is not null)
+                                        {
+                                            <span class="small">× Cannot be followed: @why</span>
+                                        }
+                                        else if (tower.Warning is not null)
+                                        {
+                                            <span class="small">@tower.Warning</span>
+                                        }
+                                    </span>
+                                </label>
+                            </li>
+                        }
+                    </ul>
+                </section>
+            }
+
+            <section class="card stack follow-state">
+                <h2>Sending the list to @view.FamilyName</h2>
+                <p><span class="badge @StateCss(view.State)">@StateWord(view.State)</span></p>
+                <div class="chips counts">
+                    @foreach (var (state, count) in view.Towers.GroupBy(t => t.State).Select(g => (g.Key, g.Count())).OrderBy(g => g.Key))
+                    {
+                        <span class="badge @StateCss(state)">@count @StateWord(state).ToLowerInvariant()</span>
+                    }
+                </div>
+                <p class="small muted">Each tower keeps its old list until it confirms the new one. "Applied" means the tower itself signed that it holds it; a technician's phone can carry it to a tower without internet.</p>
+                <ul class="rows followers">
+                    @foreach (var tower in view.Towers)
+                    {
+                        <li @key="tower.TowerId">
+                            <div><strong>@tower.Name</strong> <span class="badge @StateCss(tower.State)">@StateWord(tower.State)</span></div>
+                            <div class="small">@tower.Text</div>
+                            @if (tower.ReportedAt is { } reported)
+                            {
+                                <div class="small muted">Tower last reported @Clock.Time(reported).</div>
+                            }
+                            @if (tower.ChangedOnSiteAt is { } changed)
+                            {
+                                <div class="small muted">Changed on site @Clock.Time(changed)@(tower.ChangedOnSiteBy is null ? "" : $" by {tower.ChangedOnSiteBy}").</div>
+                            }
+                            @if (tower.State == "decide" && tower.Holds is not null)
+                            {
+                                <div class="small">
+                                    It holds: @(tower.Holds.Count == 0 ? "nothing" : string.Join(", ", tower.Holds.Select(HeldName))).
+                                </div>
+                                @if (view.MayEdit && !view.NeedsSecondStep)
+                                {
+                                    <div class="actions">
+                                        <button type="button" class="btn" @onclick='() => Decide(tower, "tower")'>Use this tower's list</button>
+                                    </div>
+                                }
+                            }
+                        </li>
+                    }
+                </ul>
+                @if (view.State == "decide" && view.MayEdit && !view.NeedsSecondStep)
+                {
+                    <div class="actions">
+                        <button type="button" class="btn" @onclick='() => Decide(null, "combine")'>Keep every followed tower from both</button>
+                        @if (view.Version > 0)
+                        {
+                            <button type="button" class="btn" @onclick='() => Decide(null, "platform")'>Use the platform's list</button>
+                        }
+                    </div>
+                }
+            </section>
+        </div>
+    </div>
 
     <ConfirmDialog Open="_confirming" Title="Save this list?" ConfirmLabel="Save" OnConfirm="SaveAsync"
                    OnCancel="() => _confirming = false">
@@ -164,17 +194,19 @@
             }
             else
             {
-                <p>Every tower of <strong>@view.FamilyName</strong> will sound when <strong>any one</strong> of these is wet with water:</p>
-                <ul>@foreach (var name in Names(_chosen)) { <li>@name</li> }</ul>
-            }
-            @if (Added().Count > 0)
-            {
-                <p>Added: @string.Join(", ", Names(Added()))</p>
+                <p><strong>All @view.Towers.Count @(view.Towers.Count == 1 ? "tower" : "towers") in @view.FamilyName will sound if any one of these gets wet:</strong></p>
+                <ul>
+                    @foreach (var id in _chosen.OrderBy(NameOf, StringComparer.OrdinalIgnoreCase))
+                    {
+                        <li @key="id">@NameOf(id) @if (Added().Contains(id)) { <b>(new)</b> }</li>
+                    }
+                </ul>
             }
             @if (Removed().Count > 0)
             {
-                <p><strong>No longer followed:</strong> @string.Join(", ", Names(Removed()))</p>
+                <p><strong>No longer followed:</strong> @string.Join(", ", Removed().Select(NameOf))</p>
             }
+            <p><b>It will not sound for</b> any other tower, including other towers in those families. Drills and tests.</p>
             <p class="small muted">Towers change only when they receive the list and sign that they hold it.</p>
         }
     </ConfirmDialog>
@@ -198,7 +230,7 @@
     private readonly HashSet<Guid> _chosen = [];
     private (double Lat, double Lng)? _here;
     private long _basedOn;
-    private bool _picking, _confirming;
+    private bool _confirming, _dirty;
     private string _search = "";
     private Decision? _decision;
 
@@ -207,34 +239,36 @@
     protected override string Key => Id.ToString();
     protected override TimeSpan? RefreshEvery => TimeSpan.FromSeconds(30);
 
-    protected override async Task LoadAsync() =>
-        _view = await Api.GetAsync<FollowListViewDto>($"api/v1/families/{Id}/follow-list");
-
-    private async Task StartPickingAsync()
+    protected override async Task LoadAsync()
     {
-        ActionError = ActionDone = null;
-        try
-        {
-            _directory = (await Api.GetAsync<FollowDirectoryDto>("api/v1/follow-lists/directory")).Towers;
-        }
-        catch (ApiProblem problem)
-        {
-            ActionError = problem.Message;
-            return;
-        }
-
-        _chosen.Clear();
-        _chosen.UnionWith(_view!.Followed.Select(f => f.TowerId));
-        _basedOn = _view.Version;
+        _view = await Api.GetAsync<FollowListViewDto>($"api/v1/families/{Id}/follow-list");
+        if (!_view.MayEdit) return;
+        _directory = (await Api.GetAsync<FollowDirectoryDto>("api/v1/follow-lists/directory")).Towers;
         var own = _directory.Where(t => t.FamilyId == Id && (t.Latitude != 0 || t.Longitude != 0)).ToList();
         _here = own.Count == 0 ? null : (own.Average(t => t.Latitude), own.Average(t => t.Longitude));
-        (_search, _picking) = ("", true);
+        // A refresh never throws away a choice that has not been saved, nor moves what it was made from.
+        if (!_dirty) Undo();
     }
+
+    private void Undo()
+    {
+        _chosen.Clear();
+        _chosen.UnionWith(_view!.Followed.Select(f => f.TowerId));
+        (_basedOn, _dirty) = (_view.Version, false);
+    }
+
+    private int Changes => Added().Count + Removed().Count;
 
     private void Toggle(Guid id)
     {
-        if (_chosen.Remove(id)) return;
-        if (_directory.FirstOrDefault(t => t.TowerId == id) is { } tower && Unavailable(tower) is null) _chosen.Add(id);
+        if (_view is not { MayEdit: true, NeedsSecondStep: false }) return;
+        var followed = _view.Followed.Any(f => f.TowerId == id);
+        if (!_chosen.Remove(id))
+        {
+            if (!followed && (Listed(id) is not { } tower || Unavailable(tower) is not null)) return;
+            _chosen.Add(id);
+        }
+        _dirty = Changes > 0;
     }
 
     private string? Unavailable(FollowDirectoryTowerDto t) =>
@@ -249,19 +283,26 @@
     {
         var search = _search.Trim();
         return _directory
-            .Where(t => t.FamilyId != Id)
+            .Where(t => t.FamilyId != Id && !_chosen.Contains(t.TowerId)
+                && _view!.Followed.All(f => f.TowerId != t.TowerId))
             .Where(t => search.Length == 0
                 || new[] { t.Name, t.PermanentId, t.FamilyName ?? "" }.Concat(t.Areas)
                     .Any(s => s.Contains(search, StringComparison.OrdinalIgnoreCase)))
             .OrderBy(t => Distance(t) ?? 0).ThenBy(t => t.Name, StringComparer.OrdinalIgnoreCase);
     }
 
-    private IReadOnlyList<FollowPickerMap.Marker> Markers() => Choices()
-        .Where(t => t.Latitude != 0 || t.Longitude != 0)
+    /// <summary>Every tower of another family: the search narrows the list, not the map.</summary>
+    private IReadOnlyList<FollowPickerMap.Marker> Markers() => _directory
+        .Where(t => t.FamilyId != Id && (t.Latitude != 0 || t.Longitude != 0))
         .Select(t => new FollowPickerMap.Marker(t.TowerId, t.Name,
-            _chosen.Contains(t.TowerId) ? "chosen" : Unavailable(t) is null ? "can be chosen" : "cannot be chosen",
+            _chosen.Contains(t.TowerId) ? "followed" : Unavailable(t) is null ? "can be followed" : "cannot be followed",
             t.Latitude, t.Longitude, _chosen.Contains(t.TowerId), Unavailable(t) is null || _chosen.Contains(t.TowerId)))
         .ToList();
+
+    private FollowDirectoryTowerDto? Listed(Guid id) => _directory.FirstOrDefault(t => t.TowerId == id);
+
+    private string Where(FollowedTowerDto t) =>
+        Listed(t.TowerId) is { } listed ? Place(listed) : t.FamilyName ?? "No family";
 
     private string Place(FollowDirectoryTowerDto t)
     {
@@ -275,11 +316,8 @@
     private List<Guid> Added() => _chosen.Where(id => _view!.Followed.All(f => f.TowerId != id)).ToList();
     private List<Guid> Removed() => _view!.Followed.Select(f => f.TowerId).Where(id => !_chosen.Contains(id)).ToList();
 
-    private IEnumerable<string> Names(IEnumerable<Guid> ids) => ids
-        .Select(id => _directory.FirstOrDefault(t => t.TowerId == id) is { } t
-            ? $"{t.Name} ({t.FamilyName ?? "no family"})"
-            : _view!.Followed.FirstOrDefault(f => f.TowerId == id)?.Name ?? "A tower that is no longer listed")
-        .Order(StringComparer.OrdinalIgnoreCase);
+    private string NameOf(Guid id) => Listed(id) is { } t ? $"{t.Name} ({t.FamilyName ?? "no family"})"
+        : _view!.Followed.FirstOrDefault(f => f.TowerId == id)?.Name ?? "A tower that is no longer listed";
 
     private static string HeldName(FollowSiteEntryDto held) =>
         held.Name ?? $"an unknown tower (node {held.Node}, key {held.KeyId})";
@@ -307,9 +345,9 @@
         var request = new FollowListSaveDto(_basedOn, _chosen.ToList());
         if (await ActAsync(() => Api.SendAsync(HttpMethod.Put, $"api/v1/families/{Id}/follow-list", request),
                 "Saved. Waiting for this family's towers to take it."))
-            _picking = false;
-        else
-            await ReloadAsync();
+            _dirty = false;
+        // Refused or done, what is on the platform now is shown.
+        await ReloadAsync();
         _confirming = false;
     }
 
@@ -342,12 +380,21 @@
         _ => "unknown"
     };
 
-    private string PathWord(FollowedTowerDto t) => t.Status switch
+    private static string PathWord(string status) => status switch
     {
-        "confirmed" => $"Path confirmed {Clock.Time(t.ConfirmedAt!.Value)}",
-        "noAnswer" => "No answer",
-        "attention" => "Needs attention",
-        _ => "Not yet confirmed"
+        "confirmed" => "✓ Path confirmed",
+        "noAnswer" => "! No answer",
+        "attention" => "! Needs attention",
+        _ => "⋯ Not yet confirmed"
+    };
+
+    private string PathText(FollowedTowerDto t) => t.Status switch
+    {
+        "confirmed" => $"Heard {Clock.Time(t.ConfirmedAt!.Value)}{(t.ConfirmedBy is null ? "" : $" by {t.ConfirmedBy}")}.",
+        "noAnswer" => "The last test did not arrive. Check the towers in between."
+            + (t.ConfirmedAt is { } last ? $" Last heard {Clock.Time(last)}." : ""),
+        "attention" => t.Problem ?? "",
+        _ => "Nothing heard from it yet."
     };
 
     private static string PathCss(string status) => status switch
