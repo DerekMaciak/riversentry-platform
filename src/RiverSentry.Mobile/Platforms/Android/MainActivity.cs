@@ -14,10 +14,22 @@ public class MainActivity : MauiAppCompatActivity
     private const string FloodDangerAlertChannelId = "flood_danger_alerts";
     private const string TestAlertChannelId = "test_alerts";
 
+#if RS_PLATFORM_UI
+    protected override void OnActivityResult(int requestCode, Result resultCode, Intent? data)
+    {
+        base.OnActivityResult(requestCode, resultCode, data);
+        Microsoft.Identity.Client.AuthenticationContinuationHelper
+            .SetAuthenticationContinuationEventArgs(requestCode, resultCode, data);
+    }
+
+#endif
     protected override void OnCreate(Bundle? savedInstanceState)
     {
         base.OnCreate(savedInstanceState);
         CreateNotificationChannels();
+#if RS_PLATFORM_UI
+        OnBackPressedDispatcher.AddCallback(this, new WebBackCallback(this));
+#endif
     }
 
     private void CreateNotificationChannels()

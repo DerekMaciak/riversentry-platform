@@ -80,6 +80,12 @@ The JS function names can change. **The URL formats cannot:**
 
 Note that the tab name is `alarms`, not `alerts`. The app maps tab names to fixed indexes.
 
+## The platform app (not yet in the stores)
+
+The next build ([platform-app.md](platform-app.md)) opens pages with `?shell=mobile&appv=2` and adds
+`app://signin`, `app://signup`, `app://signout` and `app://about`. The website sends these only to
+`appv=2` pages. Everything above stays as it is for the released app.
+
 ## 4. Hosting
 
 - Keep both Azure hostnames above. Don't rename the App Services or remove HTTPS on them.

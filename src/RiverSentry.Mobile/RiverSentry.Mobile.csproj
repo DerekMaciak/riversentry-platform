@@ -48,7 +48,45 @@
         <SupportedOSPlatformVersion Condition="$([MSBuild]::GetTargetPlatformIdentifier('$(TargetFramework)')) == 'tizen'">6.5</SupportedOSPlatformVersion>
     </PropertyGroup>
 
-    <PropertyGroup Condition="'$(TargetFramework)'=='net10.0-ios'">
+    <!-- The development build: -p:RsFlavor=Dev. It installs beside the store app, is labelled DEV,
+         uses the DEV environment and has the platform screens. Without the property the build is the
+         store build, as before (docs/platform-app.md). -->
+    <PropertyGroup Condition="'$(RsFlavor)' == 'Dev'">
+        <RsPlatformUi>true</RsPlatformUi>
+        <ApplicationTitle>River Sentry DEV</ApplicationTitle>
+        <ApplicationId>com.riversentry.mobile.dev</ApplicationId>
+        <DefineConstants>$(DefineConstants);RS_DEV</DefineConstants>
+        <!-- Kept apart, so nothing built for DEV can end up in a store package. -->
+        <OutputPath>bin\dev\$(Configuration)\</OutputPath>
+        <IntermediateOutputPath>obj\dev\$(Configuration)\</IntermediateOutputPath>
+    </PropertyGroup>
+
+    <!-- The next app's screens (Map, Towers, Alarms, More, sign-in). -p:RsPlatformUi=true alone gives
+         them against production, for a store release the owner decides on. -->
+    <PropertyGroup Condition="'$(RsPlatformUi)' == 'true'">
+        <DefineConstants>$(DefineConstants);RS_PLATFORM_UI</DefineConstants>
+    </PropertyGroup>
+
+    <ItemGroup Condition="'$(RsPlatformUi)' != 'true'">
+        <Compile Remove="PlatformUi\**" />
+        <Compile Remove="Platforms\Android\PlatformUi\**" />
+    </ItemGroup>
+
+    <ItemGroup Condition="'$(RsPlatformUi)' == 'true'">
+        <ProjectReference Include="..\RiverSentry.Mobile.Core\RiverSentry.Mobile.Core.csproj" />
+    </ItemGroup>
+
+    <ItemGroup Condition="'$(RsPlatformUi)' == 'true' And ($([MSBuild]::GetTargetPlatformIdentifier('$(TargetFramework)')) == 'android' Or $([MSBuild]::GetTargetPlatformIdentifier('$(TargetFramework)')) == 'ios')">
+        <PackageReference Include="Microsoft.Identity.Client" Version="4.86.1" />
+    </ItemGroup>
+
+    <!-- Lets the sign-in open a browser tab; and the DEV label under the icon. -->
+    <ItemGroup Condition="'$(RsPlatformUi)' == 'true' And $([MSBuild]::GetTargetPlatformIdentifier('$(TargetFramework)')) == 'android'">
+        <AndroidManifestOverlay Include="Platforms\Android\PlatformUi\AndroidManifest.xml" />
+        <AndroidManifestOverlay Include="Platforms\Android\PlatformUi\AndroidManifest.Dev.xml" Condition="'$(RsFlavor)' == 'Dev'" />
+    </ItemGroup>
+
+    <PropertyGroup Condition="'$(TargetFramework)'=='net10.0-ios' And '$(RsFlavor)' != 'Dev'">
       <CodesignKey>Apple Distribution: River Sentry Corporation (F2UADMAZ3T)</CodesignKey>
       <CodesignProvision>River Sentry App Store Connect</CodesignProvision>
       <ProvisioningType>manual</ProvisioningType>

@@ -24,7 +24,7 @@ in the firmware repo, `docs/alarm-event-mesh-design.md`.
 | 3 | **Website.** Sign-in and out, responsive layout, command center, tower health, areas, users and grants, device types, maintenance, audit log. All pages usable with `?shell=mobile`. | Playwright passes at all sizes, signed out and per role | done 2026-12-29, except a real Entra sign-in and the store app on a phone (need a person). See notes below |
 | 4 | **Tower ingest and events.** Per-tower keys, idempotent event and health upload with receipts, incidents and cause, "unknown" when stale, live updates. | duplicate, out-of-order and gap tests pass; a simulated chain shows on screen | done 2026-12-29 against a local API with simulated towers; no real tower uploads yet. See notes below |
 | 5 | **Licensed API.** Clients, hashed keys, scopes, limits, expiry, revoke, polling and signed webhooks with retry. Admin screens. | a client sees only what it was granted | done 2026-12-29 against local tests; no real customer or receiver has used it. See notes below |
-| 6 | **Platform mobile app.** Every website page reachable in the app; development build points at dev. Store build settings unchanged. | the Windows or Android target builds | not started |
+| 6 | **Platform mobile app.** Every website page reachable in the app; development build points at dev. Store build settings unchanged. | the Windows or Android target builds | done 2026-12-29: Android and Windows build; Android checked on an emulator against DEV. A real sign-in, iOS and a physical phone not tried. See notes below |
 | 7 | **Firmware groundwork** (branch `claude/alarm-incidents`, not merged, not flashed). Host test for a cleared alarm going off again; event log module with host tests. | host tests run and their results are recorded | not started |
 
 ## Phase 1 notes (for later phases)
@@ -140,6 +140,28 @@ deployment on App Service; load; the screens signed in on DEV or on a real phone
 Needs the owner: licence terms and pricing; whether a customer may ever see a private (residential) tower with
 its owner's consent; whether public towers' health is part of the paid licence (the public website shows it
 free today); how long to keep events and delivery logs.
+
+## Phase 6 notes
+
+- [platform-app.md](platform-app.md) says how to build the two apps and how sign-in works. The default
+  build is still the released app; `RsFlavor=Dev` is the DEV app, `RsPlatformUi=true` the new screens against
+  production.
+- The design's "one-time code" hand-off is `/auth/app/code` and `/auth/app/open` on the website. Codes are
+  held in the instance's memory, so more than one website instance would need a shared store.
+- The sign-out of an app session ends the website cookie and then asks the app to forget its account; the
+  Entra session in the phone's browser is not ended (the next sign-in offers account selection).
+- On Android, a network failure throws `WebException`, not `HttpRequestException`: catch accordingly in the app.
+- `deploy.yml` now runs the integration and browser tests; it has not been triggered.
+
+Not verified: a sign-in with a real Entra account and everything behind it; iOS (never compiled); a physical
+phone; the Windows app's screens; a store release; real push alarms (the app only has the two test buttons).
+
+Needs the owner: whether and when the store release uses `RsPlatformUi`; the production sign-in tenant and
+registration; a Windows redirect (`http://localhost`) if sign-in is wanted there; an iOS provisioning profile
+for the DEV id and keychain sharing; restrictions on the Google Maps key.
+
+The released app's native map reads tower state once at start and shows the stored state, so a tower that
+never reported can show as armed. The new screens do not; the released app is unchanged.
 
 ## Dev startup failures (2026-12-29)
 

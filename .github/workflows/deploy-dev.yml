@@ -34,6 +34,7 @@ jobs:
           dotnet test tests/RiverSentry.Domain.Tests/RiverSentry.Domain.Tests.csproj --configuration Release
           dotnet test tests/RiverSentry.Application.Tests/RiverSentry.Application.Tests.csproj --configuration Release
           dotnet test tests/RiverSentry.Api.Tests/RiverSentry.Api.Tests.csproj --configuration Release
+          dotnet test tests/RiverSentry.Mobile.Tests/RiverSentry.Mobile.Tests.csproj --configuration Release
 
       # A SQL Server container that lives only as long as this job. Its password is
       # made up here, masked in the log and never stored. (A "services:" container

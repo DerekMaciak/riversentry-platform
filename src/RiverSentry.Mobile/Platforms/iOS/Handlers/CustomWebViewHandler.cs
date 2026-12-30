@@ -17,7 +17,7 @@ public class CustomWebViewHandler : WebViewHandler
         platformView.Configuration.AllowsInlineMediaPlayback = true;
         platformView.Configuration.MediaTypesRequiringUserActionForPlayback = WebKit.WKAudiovisualMediaTypes.None;
 
-#if DEBUG
+#if DEBUG && !RS_PLATFORM_UI
         platformView.NavigationDelegate = new TrustingNavigationDelegate(platformView.NavigationDelegate);
 #endif
     }

@@ -73,3 +73,7 @@ main:focus { outline: none; }
     .brand-logo { height: 28px; max-width: 96px; object-fit: contain; }
     .overview-grid .mapcard { order: 2; }
 }
+
+/* Shown until the first page has been drawn. */
+#rs-starting { padding: 24px 16px; text-align: center; color: var(--text2); }
+body:has(.app) #rs-starting { display: none; }

@@ -23,7 +23,9 @@ public class CustomMapHandler : MapHandler
     // Static cache - persists across handler instances
     private static readonly Dictionary<DeviceState, BitmapDescriptor> _cachedMarkerDescriptors = new();
     private static Bitmap? _cachedDeviceBitmap;
+#if !RS_PLATFORM_UI
     private static bool _descriptorsInitialized;
+#endif
 
     private GoogleMap? _googleMap;
     private bool _isUpdating;
@@ -174,8 +176,11 @@ public class CustomMapHandler : MapHandler
 
     private void EnsureDescriptorsReady(List<CustomPin> customPins)
     {
+#if !RS_PLATFORM_UI
         // If already initialized, nothing to do
         if (_descriptorsInitialized) return;
+#endif
+        // The platform app reads again, so a state not seen at first (an alarm) still needs its marker.
 
         var neededStates = customPins.Select(p => p.DeviceState).Distinct();
 
@@ -205,7 +210,9 @@ public class CustomMapHandler : MapHandler
             }
         }
 
+#if !RS_PLATFORM_UI
         _descriptorsInitialized = true;
+#endif
     }
 
     private Bitmap? CreateCompositeMarker(Bitmap iconBitmap, string label, string status, DeviceState deviceState)
@@ -282,7 +289,11 @@ public class CustomMapHandler : MapHandler
         DeviceState.AlarmSilent => new global::Android.Graphics.Color(156, 39, 176),   // Purple
         DeviceState.AlarmDrill => new global::Android.Graphics.Color(255, 235, 59),    // Yellow
         DeviceState.Offline => new global::Android.Graphics.Color(158, 158, 158),      // Gray
+#if RS_PLATFORM_UI
+        _ => new global::Android.Graphics.Color(84, 92, 104)                           // Grey: the word is white
+#else
         _ => new global::Android.Graphics.Color(255, 255, 255)                         // White
+#endif
     };
 
     private Task<Bitmap?> LoadBitmapFromImageSourceAsync(ImageSource imageSource)

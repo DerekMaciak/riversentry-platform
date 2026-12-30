@@ -29,8 +29,10 @@ public class CustomWebViewHandler : WebViewHandler
         // Enable WebView debugging
         global::Android.Webkit.WebView.SetWebContentsDebuggingEnabled(true);
 
+#if !RS_PLATFORM_UI
         // Get the existing MAUI WebViewClient and wrap it
         platformView.SetWebViewClient(new TrustingWebViewClient(this));
+#endif
 #endif
     }
 

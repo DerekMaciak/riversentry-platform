@@ -34,11 +34,14 @@ public static class MauiProgram
         builder.Services.AddHttpClient<IRiverSentryApiClient, RiverSentryApiClient>(client =>
         {
             client.BaseAddress = new Uri(apiBaseUrl);
+#if RS_PLATFORM_UI
+            client.Timeout = TimeSpan.FromSeconds(30);
+#endif
         })
         .ConfigurePrimaryHttpMessageHandler(() =>
         {
             var handler = new HttpClientHandler();
-#if DEBUG
+#if DEBUG && !RS_PLATFORM_UI
             // Bypass SSL certificate validation in development
             handler.ServerCertificateCustomValidationCallback = (message, cert, chain, errors) => true;
 #endif

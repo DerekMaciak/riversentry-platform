@@ -30,6 +30,42 @@ jobs:
           dotnet test tests/RiverSentry.Domain.Tests/RiverSentry.Domain.Tests.csproj --configuration Release
           dotnet test tests/RiverSentry.Application.Tests/RiverSentry.Application.Tests.csproj --configuration Release
           dotnet test tests/RiverSentry.Api.Tests/RiverSentry.Api.Tests.csproj --configuration Release
+          dotnet test tests/RiverSentry.Mobile.Tests/RiverSentry.Mobile.Tests.csproj --configuration Release
+
+      # A SQL Server container that lives only as long as this job. Its password is
+      # made up here, masked in the log and never stored. (A "services:" container
+      # cannot be used: it starts before any step could generate the password.)
+      - name: Start SQL Server for the tests
+        run: |
+          password="Rs1-$(openssl rand -hex 24)"
+          echo "::add-mask::$password"
+          docker run -d --name sql -p 127.0.0.1:1433:1433 \
+            -e ACCEPT_EULA=Y -e MSSQL_SA_PASSWORD="$password" \
+            mcr.microsoft.com/mssql/server:2022-latest
+          for attempt in $(seq 1 60); do
+            if docker exec sql /opt/mssql-tools18/bin/sqlcmd -C -S localhost -U sa -P "$password" -Q "SELECT 1" > /dev/null 2>&1; then
+              echo "RIVERSENTRY_TEST_SQL=Server=127.0.0.1,1433;User ID=sa;Password=$password;TrustServerCertificate=true" >> "$GITHUB_ENV"
+              exit 0
+            fi
+            sleep 2
+          done
+          docker logs sql
+          exit 1
+
+      - name: Integration tests
+        run: dotnet test tests/RiverSentry.Api.IntegrationTests/RiverSentry.Api.IntegrationTests.csproj --configuration Release
+
+      - name: Browser tests
+        env:
+          RIVERSENTRY_E2E_BROWSER_CHANNEL: chromium
+        run: |
+          dotnet build tests/RiverSentry.E2E.Tests/RiverSentry.E2E.Tests.csproj --configuration Release
+          pwsh tests/RiverSentry.E2E.Tests/bin/Release/net10.0/playwright.ps1 install --with-deps chromium
+          dotnet test tests/RiverSentry.E2E.Tests/RiverSentry.E2E.Tests.csproj --configuration Release --no-build
+
+      - name: Stop SQL Server
+        if: always()
+        run: docker rm -f sql || true
 
   deploy-api:
     if: github.event_name == 'workflow_dispatch' && github.ref == 'refs/heads/main'

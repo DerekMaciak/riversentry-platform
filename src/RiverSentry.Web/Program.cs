@@ -12,6 +12,8 @@ if (builder.Environment.IsEnvironment("Testing")) builder.WebHost.UseStaticWebAs
 
 // Entra sign-in (or the Testing-only identity), tokens and the sign-in routes.
 builder.AddRiverSentrySignIn();
+// Signs the platform app's web views in after it has signed in through the phone's browser.
+builder.AddRiverSentryAppHandOff();
 
 // Razor Components with tuned SignalR circuit settings for mobile stability
 builder.Services.AddRazorComponents()
@@ -90,11 +92,13 @@ app.UseHttpsRedirection();
 app.UseResponseCompression();
 app.UseAuthentication();
 app.UseAuthorization();
+app.UseRateLimiter();
 app.UseAntiforgery();
 
 app.MapStaticAssets();
 app.MapHealthChecks("/health");
 app.MapRiverSentrySignIn();
+app.MapRiverSentryAppHandOff();
 app.MapRazorComponents<App>()
     .AddInteractiveServerRenderMode();
 

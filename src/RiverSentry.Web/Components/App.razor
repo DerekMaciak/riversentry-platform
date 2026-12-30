@@ -33,6 +33,9 @@
         <button type="button" onclick="location.reload()">Reload</button>
     </div>
 
+    <!-- Pages are drawn only once the live connection is up; until then say that nothing is known. -->
+    <p id="rs-starting" role="status">Loading… Tower status is not known yet.</p>
+
     <Routes />
 
     <!-- Signing out posts from here, where the anti-forgery token can be made. -->

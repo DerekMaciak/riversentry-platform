@@ -28,8 +28,12 @@ public partial class MapPage : ContentPage
             new Location(30.05, -99.37),
             Distance.FromMiles(20)));
 
+#if RS_PLATFORM_UI
+        StartPlatform();
+#else
         // Pre-load data immediately so it's ready when tab is shown
         _ = PreloadDataAsync();
+#endif
     }
 
     private async Task PreloadDataAsync()
@@ -137,7 +141,11 @@ public partial class MapPage : ContentPage
                 Location = new Location(device.Latitude, device.Longitude),
                 Type = PinType.Place,
                 ImageSource = ImageSource.FromFile("device.png"),
+#if RS_PLATFORM_UI
+                DeviceState = PinState(device)
+#else
                 DeviceState = device.State
+#endif
             };
 
             var capturedDevice = device;

@@ -100,6 +100,18 @@
 
     protected override async Task LoadAsync() => _me = await Session.MeAsync(refresh: true);
 
+    private bool _toldApp;
+
+    protected override async Task OnAfterRenderAsync(bool firstRender)
+    {
+        await base.OnAfterRenderAsync(firstRender);
+
+        // The website's session is over; the app has to forget its own tokens too.
+        if (_toldApp || Notice != "signed-out" || !Shell.IsPlatformApp || Phase != LoadPhase.Ready || _me is not null) return;
+        _toldApp = true;
+        await JS.InvokeVoidAsync("rsBridge", "app://signout");
+    }
+
     private async Task DeleteAsync()
     {
         ActionError = null;

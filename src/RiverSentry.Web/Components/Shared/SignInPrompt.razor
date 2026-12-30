@@ -1,11 +1,20 @@
 @inject ShellState Shell
 @inject NavigationManager Nav
 @inject SignInMode Mode
+@inject IJSRuntime JS
 
 <div class="card statebox sign-in-prompt">
     <Icon Name="user" />
     <h1>Sign in to continue</h1>
-    @if (Shell.IsShell)
+    @if (Shell.IsPlatformApp && Mode.Available)
+    {
+        <p class="muted">This part needs an account with access. Signing in opens your phone's web browser.</p>
+        <div class="actions">
+            <button type="button" class="btn primary" @onclick='() => JS.InvokeVoidAsync("rsBridge", "app://signin")'>Sign in</button>
+            <button type="button" class="btn" @onclick='() => JS.InvokeVoidAsync("rsBridge", "app://signup")'>Create an account</button>
+        </div>
+    }
+    else if (Shell.IsShell)
     {
         @* The released app cannot open the sign-in service (docs/ux/design.md, section 5). *@
         <p>Signing in is not available inside this version of the River Sentry app.</p>

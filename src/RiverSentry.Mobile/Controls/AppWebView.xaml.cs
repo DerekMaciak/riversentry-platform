@@ -33,10 +33,16 @@ public partial class AppWebView : ContentView
 
     public ICommand RefreshCommand => new Command(async () =>
     {
+#if RS_PLATFORM_UI
+        if (errorOverlay.IsVisible && _sourceUrl != null) await StartAsync(_sourceUrl);
+        else webView.Reload();
+        IsRefreshing = false;
+#else
         if (_sourceUrl != null)
         {
             webView.Source = _sourceUrl;
         }
+#endif
     });
 
     public AppWebView()
@@ -48,14 +54,21 @@ public partial class AppWebView : ContentView
 
     public void LoadUrl(string url)
     {
+#if RS_PLATFORM_UI
+        PlatformLoad(url);
+#else
         _sourceUrl = url;
         loadingOverlay.IsVisible = true;
         errorOverlay.IsVisible = false;
         webView.Source = url;
+#endif
     }
 
     private void OnNavigating(object? sender, WebNavigatingEventArgs e)
     {
+#if RS_PLATFORM_UI
+        PlatformNavigating(e);
+#else
         // Intercept JavaScript bridge calls
         if (e.Url.StartsWith("app://"))
         {
@@ -81,10 +94,14 @@ public partial class AppWebView : ContentView
         {
             loadingOverlay.IsVisible = true;
         }
+#endif
     }
 
     private void OnNavigated(object? sender, WebNavigatedEventArgs e)
     {
+#if RS_PLATFORM_UI
+        PlatformNavigated(e);
+#else
         IsRefreshing = false;
         loadingOverlay.IsVisible = false;
 
@@ -102,16 +119,21 @@ public partial class AppWebView : ContentView
         {
             errorOverlay.IsVisible = false;
         }
+#endif
     }
 
     private void OnRetryClicked(object? sender, EventArgs e)
     {
+#if RS_PLATFORM_UI
+        if (_sourceUrl != null) _ = StartAsync(_sourceUrl);
+#else
         if (_sourceUrl != null)
         {
             errorOverlay.IsVisible = false;
             loadingOverlay.IsVisible = true;
             webView.Source = _sourceUrl;
         }
+#endif
     }
 
     private async void OpenDeviceDetail(Guid deviceId)

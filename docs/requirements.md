@@ -90,7 +90,7 @@ needs the owner. Do not touch production or the store app without the owner.
   sign-up flow exists. The owner switched on email codes for password reset (not yet tried).
   Missing: website credential, Google, Apple, multi-factor policy.
 - `main` holds the maintenance lock and startup retry, **not yet released** to production.
-- `deploy.yml` does not run the integration or browser tests; add that before the next release.
+- `deploy.yml` now runs the integration and browser tests (not yet triggered).
 - Firmware branch `claude/alarm-incidents`: re-trigger finding, event log, update alarm guard fix,
   incident ID and family clear. Not merged, not flashed, needs tests on two lab towers. **Until the
   update guard fix is installed, do not send firmware updates to towers in service:** an alarm may
@@ -109,6 +109,9 @@ needs the owner. Do not touch production or the store app without the owner.
   [licensed-api.md](licensed-api.md) and "Phase 5 notes" in the plan.
 - Tower identity keys and signed records, platform side, are on `dev`: see
   [tower-identity.md](tower-identity.md). Staff only; no tower or controller signs yet.
+- Phase 6 (platform mobile app: every website page in the app, sign-in, DEV build beside the store app) is
+  on `dev`; see [platform-app.md](platform-app.md) and "Phase 6 notes" in the plan. The store build is
+  unchanged. A real sign-in in the app, iOS and a physical phone have not been tried.
 - Plan phase status is in [implementation-plan.md](implementation-plan.md). Phases are run one at a
   time by agents; check `git log` on `dev` to see what landed before starting one.
 

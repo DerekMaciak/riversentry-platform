@@ -6,13 +6,19 @@ namespace RiverSentry.Web.Services;
 
 /// <summary>
 /// ?shell=mobile: the page is inside a River Sentry app. Once seen it holds for the visit, and
-/// <see cref="Href"/> keeps it on every link.
+/// <see cref="Href"/> keeps it on every link. With appv=2 it is the platform app, which can sign in
+/// through the phone's browser (app://signin); the released app cannot.
 /// </summary>
 public sealed class ShellState(NavigationManager nav)
 {
     private bool _shell;
+    private bool _platformApp;
 
-    public bool IsShell => _shell |= new Uri(nav.Uri).Query.Contains("shell=mobile", StringComparison.OrdinalIgnoreCase);
+    public bool IsShell => _shell |= Asks("shell=mobile");
+
+    public bool IsPlatformApp => IsShell && (_platformApp |= Asks("appv=2"));
+
+    private bool Asks(string what) => new Uri(nav.Uri).Query.Contains(what, StringComparison.OrdinalIgnoreCase);
 
     public string Href(string path)
     {
@@ -22,7 +28,8 @@ public sealed class ShellState(NavigationManager nav)
         var fragment = hash < 0 ? "" : path[hash..];
         var rest = hash < 0 ? path : path[..hash];
         if (rest.Length == 0) rest = "/";
-        return rest + (rest.Contains('?') ? '&' : '?') + "shell=mobile" + fragment;
+        var app = IsPlatformApp ? "&appv=2" : "";
+        return rest + (rest.Contains('?') ? '&' : '?') + "shell=mobile" + app + fragment;
     }
 
     public void Go(string path) => nav.NavigateTo(Href(path));

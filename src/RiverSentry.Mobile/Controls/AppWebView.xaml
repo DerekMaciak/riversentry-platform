@@ -19,16 +19,31 @@
                      Navigated="OnNavigated" />
         </RefreshView>
 
+        <!-- Shown only by the development build -->
+        <Label x:Name="devStrip"
+               Text="DEV · test data"
+               IsVisible="False"
+               InputTransparent="True"
+               FontSize="11"
+               Padding="8,2"
+               TextColor="#f0c14b"
+               BackgroundColor="#2e2410"
+               HorizontalOptions="Start"
+               VerticalOptions="End" />
+
         <!-- Loading Overlay -->
         <Grid x:Name="loadingOverlay"
               BackgroundColor="#0d1117"
               IsVisible="True">
             <VerticalStackLayout VerticalOptions="Center" HorizontalOptions="Center" Spacing="16">
                 <ActivityIndicator IsRunning="True" Color="#58a6ff" HeightRequest="48" WidthRequest="48" />
-                <Label Text="Loading..."
+                <Label x:Name="loadingLabel"
+                       Text="Loading..."
                        TextColor="#8b949e"
                        FontSize="14"
-                       HorizontalOptions="Center" />
+                       HorizontalOptions="Center"
+                       HorizontalTextAlignment="Center"
+                       Margin="24,0" />
             </VerticalStackLayout>
         </Grid>
 

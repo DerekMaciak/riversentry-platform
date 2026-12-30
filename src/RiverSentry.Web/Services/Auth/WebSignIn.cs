@@ -174,9 +174,13 @@ public static class WebSignIn
 
             if (context.User.FindFirst(SessionClaim)?.Value is { } session) store.SignOut(session);
 
+            // A session the platform app made was never signed in at Microsoft in this web view; the app
+            // forgets its own tokens when it sees the page it is sent back to.
+            var fromApp = context.User.HasClaim(c => c.Type == AppHandOff.AppSessionClaim);
             var schemes = new List<string> { CookieAuthenticationDefaults.AuthenticationScheme };
-            if (mode.Configured && context.User.Identity?.IsAuthenticated == true) schemes.Add(EntraScheme);
-            return Results.SignOut(new AuthenticationProperties { RedirectUri = "/account?notice=signed-out" }, schemes);
+            if (mode.Configured && !fromApp && context.User.Identity?.IsAuthenticated == true) schemes.Add(EntraScheme);
+            var back = fromApp ? "/account?notice=signed-out&shell=mobile&appv=2" : "/account?notice=signed-out";
+            return Results.SignOut(new AuthenticationProperties { RedirectUri = back }, schemes);
         }).DisableAntiforgery();
 
         if (!mode.Test) return;

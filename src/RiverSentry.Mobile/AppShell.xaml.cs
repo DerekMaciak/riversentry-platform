@@ -8,8 +8,12 @@ public partial class AppShell : Shell
     {
         InitializeComponent();
 
+#if RS_PLATFORM_UI
+        BuildPlatformTabs(mapPage);
+#else
         // Set the singleton MapPage instance to preserve state
         mapShellContent.Content = mapPage;
+#endif
 
         // Register routes for push navigation
         Routing.RegisterRoute("locations", typeof(LocationsPage));

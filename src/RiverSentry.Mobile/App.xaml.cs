@@ -63,8 +63,20 @@ public partial class App : Application
         }
     }
 
+#if RS_PLATFORM_UI
+    protected override void OnResume()
+    {
+        base.OnResume();
+        PlatformUi.AppSession.Current.Resume();
+    }
+
+#endif
     protected override Window CreateWindow(IActivationState? activationState)
     {
+#if RS_DEV
+        return new Window(_startupWarningPage) { Title = "River Sentry DEV" };
+#else
         return new Window(_startupWarningPage) { Title = "River Sentry" };
+#endif
     }
 }

@@ -6,9 +6,18 @@
 <h1>More</h1>
 <section class="card">
     <ul class="rows">
-        @foreach (var item in _items.Where(i => i.Manage || i.Path == "locations"))
+        @* The platform app has no Overview or account tab, so they are listed here. *@
+        @foreach (var item in _items.Where(i => i.Manage || i.Path == "locations" || (Shell.IsPlatformApp && i.Path == "")))
         {
             <li><a class="row" href="@Shell.Href(item.Path)"><Icon Name="@item.Icon" /><span class="grow"><b>@item.Label</b></span><Icon Name="next" /></a></li>
+        }
+        @if (Shell.IsPlatformApp)
+        {
+            <li>
+                <button type="button" class="row" @onclick='() => JS.InvokeVoidAsync("rsBridge", "app://about")'>
+                    <Icon Name="log" /><span class="grow"><b>About this app</b></span><Icon Name="next" />
+                </button>
+            </li>
         }
     </ul>
 </section>
