@@ -54,6 +54,9 @@ public class RiverSentryDbContext : DbContext
     public DbSet<RemoteEvent> RemoteEvents => Set<RemoteEvent>();
     public DbSet<RemoteFreeze> RemoteFreezes => Set<RemoteFreeze>();
 
+    public DbSet<PhoneCredential> PhoneCredentials => Set<PhoneCredential>();
+    public DbSet<PhoneRevocationList> PhoneRevocationLists => Set<PhoneRevocationList>();
+
     public DbSet<ApiClient> ApiClients => Set<ApiClient>();
     public DbSet<ApiClientKey> ApiClientKeys => Set<ApiClientKey>();
     public DbSet<ApiClientGrant> ApiClientGrants => Set<ApiClientGrant>();
@@ -431,6 +434,30 @@ public class RiverSentryDbContext : DbContext
             e.Property(t => t.Signature).HasMaxLength(64);
             e.Property(t => t.SignatureKeyId).HasMaxLength(8);
             e.Property(t => t.ContentHash).HasMaxLength(32);
+        });
+
+        // Phone certificates
+        modelBuilder.Entity<PhoneCredential>(e =>
+        {
+            e.HasKey(c => c.Id);
+            e.Property(c => c.DeviceName).HasMaxLength(100).IsRequired();
+            e.Property(c => c.Platform).HasMaxLength(10).IsRequired();
+            e.Property(c => c.PublicKey).HasMaxLength(64).IsRequired();
+            e.Property(c => c.GuardedPublicKey).HasMaxLength(64);
+            e.Property(c => c.RevokeReason).HasMaxLength(500);
+            e.Property(c => c.Version).IsRowVersion();
+            e.HasIndex(c => c.UserId);
+            e.HasIndex(c => c.Serial).IsUnique().HasFilter("[Serial] IS NOT NULL");
+            // A key is enrolled once; only a rejected request frees it.
+            e.HasIndex(c => c.PublicKey).IsUnique().HasFilter($"[Status] <> {(int)PhoneCredentialStatus.Rejected}");
+            e.HasOne(c => c.User).WithMany().HasForeignKey(c => c.UserId).OnDelete(DeleteBehavior.Restrict);
+        });
+        modelBuilder.Entity<PhoneRevocationList>(e =>
+        {
+            e.HasKey(l => l.Id);
+            e.Property(l => l.Id).ValueGeneratedNever();
+            e.Property(l => l.Signed).HasMaxLength(586).IsRequired();
+            e.Property(l => l.Version).IsRowVersion();
         });
 
         // Licensed API

@@ -49,6 +49,8 @@ internal sealed class AuditInterceptor : SaveChangesInterceptor
         || property.Contains("Token", StringComparison.OrdinalIgnoreCase)
         || property.Contains("ApiKey", StringComparison.OrdinalIgnoreCase)
         || property == nameof(DeviceRegistration.PushHandle)
+        || (entity == typeof(PhoneCredential)
+            && property is nameof(PhoneCredential.DeviceName) or nameof(PhoneCredential.Attestation))
         || (entity == typeof(AppUser)
             && property is nameof(AppUser.Email) or nameof(AppUser.DisplayName) or nameof(AppUser.ExternalId));
 
