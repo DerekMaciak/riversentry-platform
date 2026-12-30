@@ -111,6 +111,29 @@ public class FollowScreenTests(SiteFixture site) : IAsyncLifetime
         await follower.PollAsync(api);
         await page.ReloadAsync();
         await Expect(member.Locator(".badge")).ToHaveTextAsync("NEEDS A DECISION");
+
+        await page.GotoAsync("/triggers");
+        var trigger = page.Locator(".trigger-list li").Filter(new() { HasText = source.Name });
+        await Expect(trigger).ToContainTextAsync("Triggers 1 family");
+        await Expect(trigger).ToContainTextAsync(here.Name);
+        await Expect(trigger).ToContainTextAsync("RS-1B");
+
+        await page.GotoAsync("/river-map");
+        await Expect(page.Locator(".follow-map-card .leaflet-container")).ToBeVisibleAsync();
+        await page.WaitForTimeoutAsync(1500);
+        await page.Locator(".river-pick select").SelectOptionAsync(source.Id.ToString());
+        var quiet = page.Locator(".river-result li").Filter(new() { HasText = here.Name });
+        await Expect(quiet).ToContainTextAsync("Sounds");
+        if (Environment.GetEnvironmentVariable("RIVERSENTRY_E2E_SCREENSHOTS") is { Length: > 0 } maps)
+            await page.ScreenshotAsync(new() { Path = Path.Combine(maps, $"river-{viewport}.png"), FullPage = true });
+
+        await page.GetByRole(AriaRole.Button, new() { Name = "Edit connections" }).ClickAsync();
+        await page.Locator(".river-edit").GetByRole(AriaRole.Button, new() { Name = $"Stop {here.Name} sounding" })
+            .ClickAsync();
+        await Expect(page.Locator(".river-draft")).ToContainTextAsync("Removal");
+        await page.GetByRole(AriaRole.Button, new() { Name = "Publish these changes" }).ClickAsync();
+        await Expect(page.Locator("main")).ToContainTextAsync("Waiting for towers to confirm");
+        await Expect(page.Locator(".river-draft")).ToHaveCountAsync(0);
         await browser.AssertHealthyAsync();
     }
 }

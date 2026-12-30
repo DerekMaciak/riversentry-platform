@@ -1,6 +1,7 @@
 using System.Buffers.Text;
 using System.Text.Json;
 using Microsoft.EntityFrameworkCore;
+using RiverSentry.Contracts.DTOs.V1;
 using RiverSentry.Contracts.Follow;
 using RiverSentry.Contracts.Identity;
 using RiverSentry.Contracts.Ingest;
@@ -18,6 +19,9 @@ public sealed record FollowCandidate(Device Device, long? Node, TowerIdentityKey
 /// <summary>The rules both the screens and the delivery use.</summary>
 public static class FollowRules
 {
+    public static DeviceModelDto? Model(ProductType? type) =>
+        type is null ? null : new DeviceModelDto(type.Code, type.Name, type.ImageRef, type.HasWaterSensor);
+
     public static async Task<List<FollowCandidate>> CandidatesAsync(
         RiverSentryDbContext db, CancellationToken ct, IReadOnlyCollection<Guid>? only = null)
     {

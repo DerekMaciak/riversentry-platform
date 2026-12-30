@@ -1,0 +1,60 @@
+@inject IJSRuntime JS
+@implements IAsyncDisposable
+
+<div id="@_mapId" class="map-canvas" role="region" aria-label="@Label"></div>
+
+@code {
+    [Parameter, EditorRequired] public IReadOnlyList<Tower> Towers { get; set; } = [];
+    [Parameter, EditorRequired] public IReadOnlyList<Family> Families { get; set; } = [];
+    [Parameter, EditorRequired] public IReadOnlyList<Arrow> Arrows { get; set; } = [];
+    [Parameter] public string Label { get; set; } = "Map of who sets off whom";
+    [Parameter] public EventCallback<Guid> OnTower { get; set; }
+    [Parameter] public EventCallback<Guid> OnFamily { get; set; }
+
+    public sealed record Tower(Guid Id, double Lat, double Lng, string Symbol, string Kind, string Caption, string Label);
+    public sealed record Family(Guid Id, double Lat, double Lng, string Label, bool Sounds);
+    public sealed record Arrow(double[] From, double[] To, bool Dashed, bool Warn);
+
+    private readonly string _mapId = $"river-map-{Guid.NewGuid():N}";
+    private IJSObjectReference? _module;
+    private DotNetObjectReference<RiverMapView>? _self;
+    private string? _drawn;
+
+    [JSInvokable] public Task PickTower(Guid id) => OnTower.InvokeAsync(id);
+    [JSInvokable] public Task PickFamily(Guid id) => OnFamily.InvokeAsync(id);
+
+    protected override async Task OnAfterRenderAsync(bool firstRender)
+    {
+        var drawn = System.Text.Json.JsonSerializer.Serialize(new { Towers, Families, Arrows });
+        if (drawn == _drawn) return;
+        var fit = _drawn is null;
+        _drawn = drawn;
+        try
+        {
+            _module ??= await JS.InvokeAsync<IJSObjectReference>("import", "./js/followMap.js");
+            _self ??= DotNetObjectReference.Create(this);
+            await _module.InvokeVoidAsync("showRiver", _mapId, Towers, Families, Arrows, _self, fit);
+        }
+        catch (JSException)
+        {
+            // The lists beside it say the same and can be used in its place.
+        }
+        catch (JSDisconnectedException)
+        {
+        }
+    }
+
+    public async ValueTask DisposeAsync()
+    {
+        _self?.Dispose();
+        if (_module is null) return;
+        try
+        {
+            await _module.InvokeVoidAsync("destroy", _mapId);
+            await _module.DisposeAsync();
+        }
+        catch (JSDisconnectedException)
+        {
+        }
+    }
+}

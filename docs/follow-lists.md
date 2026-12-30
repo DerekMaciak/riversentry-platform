@@ -61,10 +61,27 @@ that names every followed tower and what will not set the family off. While a fa
 tower, its alarm card says which tower, since when, and which of its own towers have and have not said they are
 sounding (`IncidentDto.followed`, absent for the public).
 
+## Trigger towers
+
+A trigger tower is one some other family follows, by the platform's list or by what a tower says it holds. There is
+no switch for it. Family and tower pages, lists and maps mark it with ▲ and words. `/triggers` shows arrows from
+trigger tower to family and a "needs a look" list (faulty, silent, disarmed, never heard, or replaced). "Last did so"
+counts real water only. Family members see this for their own towers; staff for all; the public for none.
+
+`/river-map` (staff) has "What if this gets wet?" (configuration only, with each path's status) and editing by
+choosing a tower and then a family, published one family at a time after a plain-language draft. Everything works
+from the lists by keyboard; the map is a shortcut. Drag and drop is not built.
+
+## Device pictures
+
+`ProductType.ImageRef` replaces a picture. Bundled: RS-1B (the controller's `device.png`) and RG-1A (provisional,
+editable source in `docs/ux/device-images/riverguard-rg1a.svg`). Other types say "Picture coming". The label plates
+in `docs/ux/device-types` are not device pictures.
+
 ## API
 
 `/api/v1/families/{id}/follow-list` (GET, PUT), `.../follow-list/resolve`, `/api/v1/follow-lists/directory`,
-`.../field-report`, `.../carry/collect`, `.../carry/report`. Tower reports and frames ride
+`.../field-report`, `/api/v1/follow-lists/triggers`, `.../carry/collect`, `.../carry/report`. Tower reports and frames ride
 `POST /api/v1/tower-commands`. Test vectors: `docs/test-vectors/follow-list-v1.json`.
 
 The store mobile app's routes are unchanged.

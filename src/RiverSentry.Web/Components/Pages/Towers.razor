@@ -68,7 +68,7 @@
             <ul class="rows device-grid">
                 @foreach (var tower in group.OrderBy(t => t.Urgency).ThenBy(t => t.Name, TowerView.ByName))
                 {
-                    <li @key="tower.Id"><TowerRow Tower="tower" /></li>
+                    <li @key="tower.Id"><TowerRow Tower="tower" Trigger="_triggers?.GetValueOrDefault(tower.Id)" /></li>
                 }
             </ul>
         </section>
@@ -85,6 +85,7 @@
     private IReadOnlyList<AreaDto> _areas = [];
     private string? _search;
     private bool _platform;
+    private IReadOnlyDictionary<Guid, TriggerTowerDto>? _triggers;
     private string _scope = "";
     private string _area = "";
 
@@ -95,6 +96,7 @@
     protected override async Task LoadAsync()
     {
         _towers = await Data.LoadAsync();
+        _triggers = await Api.TriggersAsync(Session);
         var me = await Session.MeAsync();
         _platform = me?.IsPlatformAdmin == true;
         _areas = Session.SeesAreas(me) ? await Api.GetAsync<List<AreaDto>>("api/v1/areas") : [];

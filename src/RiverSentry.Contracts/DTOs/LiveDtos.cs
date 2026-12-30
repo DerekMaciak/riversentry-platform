@@ -30,7 +30,10 @@ public sealed record IncidentDto(
 
 /// <summary>Why a family is sounding for another family's tower, and which of its own towers say they are.</summary>
 public sealed record FollowedSourceDto(
-    string Source, IReadOnlyList<string> Sounding, IReadOnlyList<string> NotConfirmed);
+    string Source, V1.DeviceModelDto? SourceModel,
+    IReadOnlyList<SoundingTowerDto> Sounding, IReadOnlyList<SoundingTowerDto> NotConfirmed);
+
+public sealed record SoundingTowerDto(string Name, V1.DeviceModelDto? Model);
 
 /// <param name="Health">fault, warning, incomplete, ok or unknown; null for the public.</param>
 /// <param name="LastReportAt">When the newest report was measured; null if none.</param>

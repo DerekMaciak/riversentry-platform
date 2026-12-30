@@ -24,7 +24,7 @@
         <ul class="rows">
             @foreach (var tower in _shown.OrderBy(t => t.Urgency).ThenBy(t => t.Name, TowerView.ByName))
             {
-                <li @key="tower.Id"><TowerRow Tower="tower" ShowFamily="true" /></li>
+                <li @key="tower.Id"><TowerRow Tower="tower" ShowFamily="true" Trigger="_triggers?.GetValueOrDefault(tower.Id)" /></li>
             }
         </ul>
     </section>
@@ -36,6 +36,7 @@
 
     private IReadOnlyList<TowerView> _shown = [];
     private IReadOnlyList<MapTower> _mapped = [];
+    private IReadOnlyDictionary<Guid, TriggerTowerDto>? _triggers;
 
     protected override string Title => "Map";
     protected override string Key => $"{Family}|{DeviceId}";
@@ -48,5 +49,8 @@
         // A chosen tower is shown alone, so the map opens on it.
         _mapped = (DeviceId is { } id && _shown.Any(t => t.Id == id) ? _shown.Where(t => t.Id == id) : _shown)
             .Select(t => t.ToMap()).ToList();
+        _triggers = await Api.TriggersAsync(Session);
+        if (_triggers is not null)
+            _mapped = _mapped.Select(m => _triggers.TryGetValue(m.Id, out var x) ? m with { Trigger = Triggers.Badge(x) } : m).ToList();
     }
 }

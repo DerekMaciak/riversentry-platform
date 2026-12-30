@@ -62,6 +62,7 @@
                             {
                                 <div><strong>@tower.Name</strong> <span class="small muted">@Where(tower)</span></div>
                             }
+                            <DeviceFace Model="tower.Model" />
                             <div><span class="badge @PathCss(tower.Status)">@PathWord(tower.Status)</span></div>
                             <div class="small">@PathText(tower)</div>
                             @if (tower.Warning is not null)
@@ -77,6 +78,7 @@
                                 <input type="checkbox" checked @onchange="() => Toggle(tower.TowerId)" />
                                 <span><strong>@tower.Name</strong><span class="small muted">@Place(tower) · new, not saved</span></span>
                             </label>
+                            <DeviceFace Model="tower.Model" />
                             <div><span class="badge unknown">⋯ Not yet confirmed</span></div>
                         </li>
                     }
@@ -115,6 +117,7 @@
                                     <span>
                                         <strong>@tower.Name</strong>
                                         <span class="small muted">@Place(tower)</span>
+                                        <DeviceFace Model="tower.Model" />
                                         @if (why is not null)
                                         {
                                             <span class="small">× Cannot be followed: @why</span>
@@ -146,6 +149,7 @@
                     {
                         <li @key="tower.TowerId">
                             <div><strong>@tower.Name</strong> <span class="badge @StateCss(tower.State)">@StateWord(tower.State)</span></div>
+                            <DeviceFace Model="tower.Model" />
                             <div class="small">@tower.Text</div>
                             @if (tower.ReportedAt is { } reported)
                             {
@@ -198,7 +202,7 @@
                 <ul>
                     @foreach (var id in _chosen.OrderBy(NameOf, StringComparer.OrdinalIgnoreCase))
                     {
-                        <li @key="id">@NameOf(id) @if (Added().Contains(id)) { <b>(new)</b> }</li>
+                        <li @key="id">@NameOf(id) @if (Added().Contains(id)) { <b>(new)</b> } <DeviceFace Model="ModelOf(id)" /></li>
                     }
                 </ul>
             }
@@ -315,6 +319,9 @@
 
     private List<Guid> Added() => _chosen.Where(id => _view!.Followed.All(f => f.TowerId != id)).ToList();
     private List<Guid> Removed() => _view!.Followed.Select(f => f.TowerId).Where(id => !_chosen.Contains(id)).ToList();
+
+    private DeviceModelDto? ModelOf(Guid id) =>
+        Listed(id)?.Model ?? _view!.Followed.FirstOrDefault(f => f.TowerId == id)?.Model;
 
     private string NameOf(Guid id) => Listed(id) is { } t ? $"{t.Name} ({t.FamilyName ?? "no family"})"
         : _view!.Followed.FirstOrDefault(f => f.TowerId == id)?.Name ?? "A tower that is no longer listed";

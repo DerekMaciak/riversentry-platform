@@ -1,0 +1,95 @@
+@page "/triggers"
+@inherits RsPage
+
+<PageTitle>Trigger towers - River Sentry</PageTitle>
+
+<PageFrame Phase="Phase" Stale="Stale" LoadedAt="LoadedAt" OnRetry="ReloadAsync" LoadingTitle="Loading trigger towers…">
+    <h1>Trigger towers</h1>
+    @if (_staff)
+    {
+        <p><a class="btn" href="@Shell.Href("river-map")">What if a tower gets wet? Edit connections</a></p>
+    }
+    <p class="small">▲ A trigger tower is one another family follows: when it gets wet, that family sounds too. Arrows point from the wet tower to the family that will sound; dashed until that family's towers confirm. The role comes from the follow lists.</p>
+
+    @if (_towers.Count == 0)
+    {
+        <section class="card"><p>No tower triggers another family.</p></section>
+    }
+    else
+    {
+        <div class="follow-layout with-map">
+            <section class="card follow-map-card">
+                <RiverMapView Towers="Pins()" Families="Homes()" Arrows="Arrows()" Label="Map of trigger towers and the families they set off" />
+            </section>
+            <div class="stack">
+                @if (Concerned.Count > 0)
+                {
+                    <section class="card stack needs-look" role="alert">
+                        <h2>! Needs a look (@Concerned.Count)</h2>
+                        <ul class="rows">
+                            @foreach (var tower in Concerned)
+                            {
+                                <li @key="tower.TowerId">
+                                    <div><a href="@Shell.Href($"device/{tower.TowerId}")"><strong>@tower.Name</strong></a></div>
+                                    @foreach (var concern in tower.Concerns)
+                                    {
+                                        <div class="small">@concern</div>
+                                    }
+                                    <div class="small">If it fails, @Triggers.SetsOff(tower) @(tower.Followers.Count == 1 ? "loses" : "lose") that warning.</div>
+                                </li>
+                            }
+                        </ul>
+                    </section>
+                }
+                <section class="card stack">
+                    <h2>@(_towers.Count == 1 ? "1 tower triggers other families" : $"{_towers.Count} towers trigger other families")</h2>
+                    <ul class="rows trigger-list">
+                        @foreach (var tower in _towers)
+                        {
+                            <li @key="tower.TowerId">
+                                <div>
+                                    <a href="@Shell.Href($"device/{tower.TowerId}")"><strong>▲ @tower.Name</strong></a>
+                                    <span class="small muted">@tower.FamilyName</span>
+                                </div>
+                                <TriggerCard Tower="tower" />
+                            </li>
+                        }
+                    </ul>
+                </section>
+            </div>
+        </div>
+    }
+</PageFrame>
+
+@code {
+    private IReadOnlyList<TriggerTowerDto> _towers = [];
+    private bool _staff;
+
+    private IReadOnlyList<RiverMapView.Tower> Pins() => _towers.Where(t => t.Latitude != 0 || t.Longitude != 0)
+        .Select(t => new RiverMapView.Tower(t.TowerId, t.Latitude, t.Longitude, t.Concerns.Count > 0 ? "!" : "▲",
+            "follow-open", $"▲ {t.Name}", $"{t.Name}, trigger tower{(t.Concerns.Count > 0 ? ", needs a look" : "")}"))
+        .ToList();
+
+    private IReadOnlyList<RiverMapView.Family> Homes() => _towers.SelectMany(t => t.Followers)
+        .Where(f => f.Latitude is not null).DistinctBy(f => f.FamilyId)
+        .Select(f => new RiverMapView.Family(f.FamilyId, f.Latitude!.Value, f.Longitude!.Value, $"{f.FamilyName} family", false))
+        .ToList();
+
+    private IReadOnlyList<RiverMapView.Arrow> Arrows() => _towers.Where(t => t.Latitude != 0 || t.Longitude != 0)
+        .SelectMany(t => t.Followers.Where(f => f.Latitude is not null).Select(f => new RiverMapView.Arrow(
+            [t.Latitude, t.Longitude], [f.Latitude!.Value, f.Longitude!.Value], !f.InForce, false)))
+        .ToList();
+
+    protected override string Title => "Trigger towers";
+    protected override bool RequiresSignIn => true;
+    protected override TimeSpan? RefreshEvery => TimeSpan.FromSeconds(30);
+
+    private IReadOnlyList<TriggerTowerDto> Concerned => _towers.Where(t => t.Concerns.Count > 0).ToList();
+
+    protected override async Task LoadAsync()
+    {
+        var me = await Session.MeAsync();
+        _staff = me is { IsPlatformAdmin: true } or { IsPlatformTechnician: true };
+        _towers = (await Api.GetAsync<TriggersDto>("api/v1/follow-lists/triggers")).Towers;
+    }
+}

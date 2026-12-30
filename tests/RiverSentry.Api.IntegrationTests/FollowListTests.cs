@@ -357,11 +357,55 @@ public sealed class FollowListTests : IAsyncLifetime
 
         var alarm = Assert.Single(live.Incidents);
         Assert.Contains("a tower this family follows", alarm.Cause);
-        Assert.Equal([_followerDevice.Name], alarm.Followed!.Sounding);
-        Assert.Equal([_secondDevice.Name], alarm.Followed.NotConfirmed);
+        Assert.Equal([_followerDevice.Name], alarm.Followed!.Sounding.Select(t => t.Name));
+        Assert.Equal([_secondDevice.Name], alarm.Followed.NotConfirmed.Select(t => t.Name));
         // The public is told nothing about who follows whom.
         var open = await _host.Anonymous().GetStringAsync("api/v1/public/live");
         Assert.DoesNotContain("follows", open);
+    }
+
+    // Trigger towers
+
+    [Fact]
+    public async Task A_followed_tower_is_a_trigger_tower_and_only_real_water_counts_as_having_set_off()
+    {
+        await SaveAsync(_sourceA);
+        var origin = (long)Wire(_sourceA, _keyA).Node;
+        async Task IncidentAsync(DateTime at, TowerAlarmKind kind)
+        {
+            var incident = new Incident
+            {
+                Id = Guid.NewGuid(), ScopeId = _here.Id, OriginNode = origin, OriginSequence = at.Ticks,
+                StartedAt = at, UpdatedAt = at
+            };
+            await _host.SaveAsync(incident, new IncidentTower
+            {
+                Id = Guid.NewGuid(), IncidentId = incident.Id, DeviceId = _followerDevice.Id,
+                AlarmKind = (byte)kind, OnAt = at, OnReceivedAt = at
+            });
+        }
+        var real = DateTime.UtcNow.AddDays(-9);
+        await IncidentAsync(real, TowerAlarmKind.Upstream);
+        await IncidentAsync(DateTime.UtcNow.AddDays(-1), TowerAlarmKind.Drill);
+
+        var trigger = Assert.Single((await _host.As(_admin)
+            .GetFromJsonAsync<TriggersDto>("api/v1/follow-lists/triggers"))!.Towers);
+
+        Assert.Equal(_sourceA.Id, trigger.TowerId);
+        var follower = Assert.Single(trigger.Followers);
+        Assert.Equal((_here.Name, false, "notConfirmed", false),
+            (follower.FamilyName, follower.OnSiteOnly, follower.Path, follower.InForce));
+        Assert.Equal(real, trigger.LastSetOffAt!.Value, TimeSpan.FromSeconds(1));
+        Assert.Contains("Nothing has been heard from it.", trigger.Concerns);
+        Assert.NotNull(trigger.Model);
+        // Who follows a tower is told to its own family and to River Sentry, not to the follower or a stranger.
+        Assert.Empty((await _host.As(_owner).GetFromJsonAsync<TriggersDto>("api/v1/follow-lists/triggers"))!.Towers);
+        var anonymous = await _host.Anonymous().GetAsync("api/v1/follow-lists/triggers");
+        Assert.Equal(HttpStatusCode.Unauthorized, anonymous.StatusCode);
+        var directory = (await _host.As(_admin)
+            .GetFromJsonAsync<FollowDirectoryDto>("api/v1/follow-lists/directory"))!.Towers;
+        Assert.Equal([_here.Name], directory.Single(t => t.TowerId == _sourceA.Id).SetsOff!);
+        Assert.Empty(directory.Single(t => t.TowerId == _sourceB.Id).SetsOff!);
     }
 
     // A change on site

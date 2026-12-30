@@ -16,7 +16,7 @@ public sealed record FollowOutcome(string? Error = null, bool Stale = false, boo
 /// A family's follow list as people use it: what it should be, what each of its towers says it holds, and the
 /// decision a person takes when the two differ. Nothing followed is ever dropped without somebody saying so.
 /// </summary>
-public sealed class FollowListService(RiverSentryDbContext db, RemoteSigner signer, RemoteCommandService commands)
+public sealed partial class FollowListService(RiverSentryDbContext db, RemoteSigner signer, RemoteCommandService commands)
 {
     public async Task<FollowDirectoryDto> DirectoryAsync(CancellationToken ct)
     {
@@ -34,9 +34,12 @@ public sealed class FollowListService(RiverSentryDbContext db, RemoteSigner sign
                 c.Device.FamilyId is { } f ? areas[f].Order().ToList() : [],
                 c.Device.Latitude, c.Device.Longitude,
                 // Whether it is in the follower's own family depends on who is asking.
-                FollowRules.Unfollowable(c, Guid.Empty), FollowRules.Warning(c)))
+                FollowRules.Unfollowable(c, Guid.Empty), FollowRules.Warning(c), Model: FollowRules.Model(c.Device.ProductType)))
             .ToList();
-        return new FollowDirectoryDto(DateTime.UtcNow, towers);
+        var triggers = (await TriggersAsync(_ => true, ct)).Towers.ToDictionary(t => t.TowerId);
+        return new FollowDirectoryDto(DateTime.UtcNow, towers.Select(t => triggers.TryGetValue(t.TowerId, out var x)
+            ? t with { SetsOff = x.Followers.Select(f => f.FamilyName).ToList(), LastSetOffAt = x.LastSetOffAt }
+            : t with { SetsOff = [] }).ToList());
     }
 
     private static string PermanentId(Device d) =>
@@ -76,7 +79,7 @@ public sealed class FollowListService(RiverSentryDbContext db, RemoteSigner sign
                 tower?.Device.Family?.Name, status, problem,
                 tower is null ? null : FollowRules.Warning(tower), Utc(e.PathConfirmedAt),
                 e.PathConfirmedByDeviceId is { } by ? byId.GetValueOrDefault(by)?.Device.Name : null,
-                Utc(e.NoAnswerAt), ReportedState.AsUtc(e.AddedAt));
+                Utc(e.NoAnswerAt), ReportedState.AsUtc(e.AddedAt), FollowRules.Model(tower?.Device.ProductType));
         }).ToList();
 
         var digest = FollowRules.Digest(master);
@@ -90,7 +93,8 @@ public sealed class FollowListService(RiverSentryDbContext db, RemoteSigner sign
                     .Select(h => Named(h, candidates)).ToList();
             return new FollowerTowerDto(m.Device.Id, m.Device.Name, word, text, Utc(state?.ReportedAt),
                 word == "onPhone" ? Utc(state?.CarriedAt) : null, claimed ? Utc(state!.FieldChangedAt) : null,
-                claimed && state!.FieldByUserId is { } u ? names.GetValueOrDefault(u) : null, !claimed, holds);
+                claimed && state!.FieldByUserId is { } u ? names.GetValueOrDefault(u) : null, !claimed, holds,
+                FollowRules.Model(m.Device.ProductType));
         }).ToList();
 
         return new FollowListViewDto(familyId, family.Name, list?.ListVersion ?? 0, Utc(list?.UpdatedAt),

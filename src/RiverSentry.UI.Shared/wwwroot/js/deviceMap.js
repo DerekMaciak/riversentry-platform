@@ -30,11 +30,12 @@ export function showMarkers(mapId, markers, fit) {
     instance.layer.clearLayers();
     for (const tower of markers) {
         const kind = tower.css.split(' ')[0];
-        const label = `${tower.name}, ${tower.stateWord}`;
+        const label = `${tower.name}, ${tower.stateWord}${tower.trigger ? `, ${tower.trigger}` : ''}`;
         const marker = L.marker([tower.lat, tower.lng], {
             icon: L.divIcon({
                 className: `device-marker marker-${kind}`,
-                html: `<span class="shape"><span>${symbols[kind] ?? '?'}</span></span>`,
+                html: `<span class="shape"><span>${symbols[kind] ?? '?'}</span></span>`
+                    + (tower.trigger ? '<span class="trigger-mark" aria-hidden="true">▲</span>' : ''),
                 iconSize: [48, 48],
                 iconAnchor: [24, 24],
                 popupAnchor: [0, -16]
@@ -48,7 +49,8 @@ export function showMarkers(mapId, markers, fit) {
         popup.className = 'map-popup';
         popup.innerHTML = `<strong>${escapeHtml(tower.name)}</strong>
             <span>${escapeHtml(tower.familyName)}</span>
-            <span><b>${escapeHtml(tower.stateWord)}</b> · ${escapeHtml(tower.age)}</span>`;
+            <span><b>${escapeHtml(tower.stateWord)}</b> · ${escapeHtml(tower.age)}</span>`
+            + (tower.trigger ? `<span><b>▲ ${escapeHtml(tower.trigger)}</b></span>` : '');
         const open = document.createElement('button');
         open.type = 'button';
         open.className = 'btn';

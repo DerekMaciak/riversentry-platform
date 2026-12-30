@@ -1,0 +1,12 @@
+@* A device's picture, model code and type name, wherever it is chosen or named. *@
+@if (Model is { } model)
+{
+    <span class="device-face">
+        <TypeImage Code="@model.Code" ImageRef="@model.ImageRef" />
+        <span class="small muted"><b>@model.Code</b> @model.Name</span>
+    </span>
+}
+
+@code {
+    [Parameter] public DeviceModelDto? Model { get; set; }
+}

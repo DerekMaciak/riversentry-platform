@@ -8,17 +8,38 @@ namespace RiverSentry.Contracts.DTOs.V1;
 /// <param name="Label">What a follower's alarm calls it: at most 15 characters, nothing private.</param>
 /// <param name="Unavailable">Why it can never be followed; null when it can be picked.</param>
 /// <param name="Warning">It can be picked, with this to be said.</param>
+/// <summary>What kind of device it is, for its picture and name on screen.</summary>
+public sealed record DeviceModelDto(string Code, string Name, string? ImageRef, bool? HasWaterSensor);
+
 public sealed record FollowDirectoryTowerDto(
     Guid TowerId, long Node, string PermanentId, string Name, string Label, string? PublicKey, string? KeyId,
     Guid? FamilyId, string? FamilyName, IReadOnlyList<string> Areas, double Latitude, double Longitude,
-    string? Unavailable, string? Warning);
+    string? Unavailable, string? Warning,
+    IReadOnlyList<string>? SetsOff = null, DateTime? LastSetOffAt = null, DeviceModelDto? Model = null);
+
+/// <param name="OnSiteOnly">A tower of that family says it follows; the platform's list does not.</param>
+/// <param name="LastSetOffAt">The last time real water here sounded that family. Drills are not counted.</param>
+/// <param name="Path"><c>confirmed</c>, <c>notConfirmed</c>, <c>noAnswer</c>, <c>attention</c> or <c>onSite</c>.</param>
+/// <param name="InForce">Every tower of that family has signed that it holds the platform's list.</param>
+public sealed record TriggerFollowerDto(
+    Guid FamilyId, string FamilyName, double? Latitude, double? Longitude, bool OnSiteOnly, DateTime? LastSetOffAt,
+    string Path, bool InForce);
+
+/// <summary>A tower some other family follows. The role comes only from follow lists.</summary>
+/// <param name="Concerns">Why its warning might not get out; empty when nothing is known to be wrong.</param>
+public sealed record TriggerTowerDto(
+    Guid TowerId, long Node, string Name, Guid? FamilyId, string? FamilyName, double Latitude, double Longitude,
+    IReadOnlyList<TriggerFollowerDto> Followers, DateTime? LastSetOffAt, IReadOnlyList<string> Concerns,
+    DeviceModelDto? Model = null);
+
+public sealed record TriggersDto(DateTime AsOf, IReadOnlyList<TriggerTowerDto> Towers);
 
 public sealed record FollowDirectoryDto(DateTime AsOf, IReadOnlyList<FollowDirectoryTowerDto> Towers);
 
 /// <param name="Status"><c>confirmed</c>, <c>notConfirmed</c>, <c>noAnswer</c> or <c>attention</c>.</param>
 public sealed record FollowedTowerDto(
     Guid TowerId, long Node, string Name, string? FamilyName, string Status, string? Problem, string? Warning,
-    DateTime? ConfirmedAt, string? ConfirmedBy, DateTime? NoAnswerAt, DateTime AddedAt);
+    DateTime? ConfirmedAt, string? ConfirmedBy, DateTime? NoAnswerAt, DateTime AddedAt, DeviceModelDto? Model = null);
 
 /// <param name="Name">Null when the platform knows no tower with this node and key.</param>
 public sealed record FollowSiteEntryDto(long Node, string KeyId, Guid? TowerId, string? Name);
@@ -32,7 +53,7 @@ public sealed record FollowSiteEntryDto(long Node, string KeyId, Guid? TowerId, 
 public sealed record FollowerTowerDto(
     Guid TowerId, string Name, string State, string Text, DateTime? ReportedAt, DateTime? CarriedAt,
     DateTime? ChangedOnSiteAt, string? ChangedOnSiteBy, bool Signed,
-    IReadOnlyList<FollowSiteEntryDto>? Holds);
+    IReadOnlyList<FollowSiteEntryDto>? Holds, DeviceModelDto? Model = null);
 
 /// <param name="Stamp">Sent back with a decision, so that it is not taken on a view that has moved on.</param>
 /// <param name="State"><c>applied</c>, <c>waiting</c>, <c>onPhone</c>, <c>decide</c> or <c>noList</c>.</param>

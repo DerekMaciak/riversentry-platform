@@ -33,6 +33,16 @@ public sealed class FollowListsController(
         return await lists.DirectoryAsync(ct);
     }
 
+    /// <summary>Which towers set off other families. Staff see all; others see those of their own families.</summary>
+    [HttpGet("follow-lists/triggers")]
+    public async Task<ActionResult<TriggersDto>> Triggers(CancellationToken ct)
+    {
+        var access = await AccessAsync();
+        Response.Headers.CacheControl = "no-store";
+        return await lists.TriggersAsync(
+            family => Staff(access) || family is { } id && access.Families.ContainsKey(id), ct);
+    }
+
     [HttpGet("families/{id:guid}/follow-list")]
     public async Task<ActionResult<FollowListViewDto>> Get(Guid id, CancellationToken ct)
     {

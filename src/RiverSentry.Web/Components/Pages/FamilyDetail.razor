@@ -37,10 +37,14 @@
         {
             <p class="muted">This family has no towers yet.</p>
         }
+        @if (_triggers is not null && _towers.Any(t => _triggers.ContainsKey(t.Id)))
+        {
+            <p class="small"><b>▲ means:</b> when this tower gets wet, another family sounds. Every tower here still sets off its own family.</p>
+        }
         <ul class="rows">
             @foreach (var tower in _towers.OrderBy(t => t.Urgency).ThenBy(t => t.Name, TowerView.ByName))
             {
-                <li @key="tower.Id"><TowerRow Tower="tower" /></li>
+                <li @key="tower.Id"><TowerRow Tower="tower" Trigger="_triggers?.GetValueOrDefault(tower.Id)" SayNoTrigger="@(_triggers is not null)" /></li>
             }
         </ul>
     </section>
@@ -91,6 +95,7 @@
     private bool _technician;
     private IReadOnlyList<AreaDto> _areas = [];
     private IReadOnlyList<TowerView> _towers = [];
+    private IReadOnlyDictionary<Guid, TriggerTowerDto>? _triggers;
     private string _name = "", _description = "", _email = "", _phone = "", _address = "", _website = "";
     private bool _active;
 
@@ -106,6 +111,7 @@
         var family = (await Api.GetAsync<List<FamilyDetailDto>>("api/v1/families")).FirstOrDefault(f => f.Id == Id)
             ?? throw Missing();
         _towers = (await Data.LoadAsync()).Mine.Where(t => t.FamilyId == Id).ToList();
+        _triggers = await Api.TriggersAsync(Session);
         _areas = Session.SeesAreas(me)
             ? (await Api.GetAsync<List<AreaDto>>("api/v1/areas")).Where(a => a.Families.Any(f => f.Id == Id)).ToList()
             : [];

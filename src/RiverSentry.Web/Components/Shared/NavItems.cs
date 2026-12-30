@@ -27,6 +27,7 @@ public static class NavItems
         }
         if (Session.SeesAreas(me)) items.Add(new("areas", "Areas", "area", true));
         if (Session.SeesFamilies(me)) items.Add(new("families", "Families", "family", true));
+        if (me is not null) items.Add(new("triggers", "Trigger towers", "tower", true));
         items.Add(new("maintenance", "Maintenance", "wrench", true));
         if (Session.ManagesUsers(me)) items.Add(new("users", "Users & access", "users", true));
         if (me is { IsPlatformAdmin: true } or { IsPlatformTechnician: true })

@@ -2,9 +2,9 @@
 // is chosen (✓), can be chosen (+) or cannot (×). Tapping one that can be chosen toggles it.
 const maps = {};
 
-export function show(mapId, markers, page, fit, home) {
+function open(mapId) {
     const element = document.getElementById(mapId);
-    if (!element || !window.L) return;
+    if (!element || !window.L) return null;
 
     let instance = maps[mapId];
     if (instance && instance.map.getContainer() !== element) {
@@ -17,11 +17,64 @@ export function show(mapId, markers, page, fit, home) {
             attribution: '&copy; <a href="https://www.openstreetmap.org/copyright">OpenStreetMap</a>',
             maxZoom: 19
         }).addTo(map);
-        instance = maps[mapId] = { map, layer: L.layerGroup().addTo(map) };
-        fit = true;
+        instance = maps[mapId] = { map, layer: L.layerGroup().addTo(map), fresh: true };
     }
-
     instance.layer.clearLayers();
+    return instance;
+}
+
+const text = value => Object.assign(document.createElement('span'), { textContent: value });
+
+// Towers, families and arrows from a tower to the family it sets off. What a pin means is in its words.
+export function showRiver(mapId, towers, families, arrows, page, fit) {
+    const instance = open(mapId);
+    if (!instance) return;
+    const map = instance.map;
+    const points = towers.map(t => [t.lat, t.lng]).concat(families.map(f => [f.lat, f.lng]));
+    if ((fit || instance.fresh) && points.length) {
+        map.fitBounds(L.latLngBounds(points).pad(0.15), { maxZoom: 14 });
+        instance.fresh = false;
+    }
+    for (const arrow of arrows) {
+        L.polyline([arrow.from, arrow.to], { color: arrow.warn ? '#b3261e' : '#06243d', weight: 3, dashArray: arrow.dashed ? '8 7' : null })
+            .addTo(instance.layer);
+        // The head sits near the family end, turned along the line.
+        const a = map.project(arrow.from), b = map.project(arrow.to);
+        const angle = Math.atan2(b.y - a.y, b.x - a.x) * 180 / Math.PI;
+        const at = [arrow.from[0] + (arrow.to[0] - arrow.from[0]) * 0.82, arrow.from[1] + (arrow.to[1] - arrow.from[1]) * 0.82];
+        L.marker(at, {
+            icon: L.divIcon({ className: 'arrow-head', html: `<span style="transform: rotate(${angle}deg)">➤</span>`, iconSize: [22, 22], iconAnchor: [11, 11] }),
+            interactive: false
+        }).addTo(instance.layer);
+    }
+    for (const family of families) {
+        const marker = L.circleMarker([family.lat, family.lng], { radius: 11, color: family.sounds ? '#b3261e' : '#06243d', fillOpacity: 0.85 })
+            .bindTooltip(text(family.label), { permanent: true, direction: 'bottom', interactive: true })
+            .addTo(instance.layer);
+        if (page) marker.on('click', () => page.invokeMethodAsync('PickFamily', family.id));
+    }
+    for (const tower of towers) {
+        const marker = L.marker([tower.lat, tower.lng], {
+            icon: L.divIcon({
+                className: `device-marker ${tower.kind}`,
+                html: `<span class="shape"><span>${tower.symbol}</span></span>`,
+                iconSize: [48, 48],
+                iconAnchor: [24, 24]
+            }),
+            title: tower.label,
+            alt: tower.label,
+            zIndexOffset: 1000
+        }).bindTooltip(text(tower.caption), { permanent: towers.length <= 30, direction: 'top', offset: [0, -20] })
+            .addTo(instance.layer);
+        if (page) marker.on('click', () => page.invokeMethodAsync('PickTower', tower.id));
+    }
+}
+
+export function show(mapId, markers, page, fit, home) {
+    const instance = open(mapId);
+    if (!instance) return;
+    fit = fit || instance.fresh;
+    instance.fresh = false;
     if (home) {
         for (const tower of markers.filter(m => m.chosen)) {
             L.polyline([[tower.lat, tower.lng], [home.lat, home.lng]], { color: '#0b5f8a', weight: 2.5, dashArray: '6 6' })

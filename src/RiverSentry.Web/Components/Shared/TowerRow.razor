@@ -14,6 +14,10 @@ else
 @code {
     [Parameter, EditorRequired] public TowerView Tower { get; set; } = default!;
     [Parameter] public bool ShowFamily { get; set; }
+    /// <summary>Set when another family follows this tower.</summary>
+    [Parameter] public TriggerTowerDto? Trigger { get; set; }
+    /// <summary>Also say of a tower that it sets off nobody else; only when that has been read.</summary>
+    [Parameter] public bool SayNoTrigger { get; set; }
 
     private async Task Open() => await JS.InvokeVoidAsync("rsBridge", $"app://device/{Tower.Id}");
 
@@ -35,6 +39,15 @@ else
                 <span class="small">@cause</span>
             }
             <span class="small muted device-state-word">@Tower.Word · @Tower.Heard</span>
+            @if (Trigger is not null)
+            {
+                <span><span class="badge trigger">▲ @Triggers.Badge(Trigger)</span></span>
+                <span class="small">Sets off: @Triggers.SetsOff(Trigger)</span>
+            }
+            else if (SayNoTrigger)
+            {
+                <span class="small muted">Triggers no other family</span>
+            }
             @if (Tower.AwaitingRegistration)
             {
                 <span class="small">Not registered yet</span>

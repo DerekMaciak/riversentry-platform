@@ -79,6 +79,10 @@
                     {
                         <p class="muted">Heard @TowerStatus.Age(ReportedAt).ToLowerInvariant()</p>
                     }
+                    @if (_trigger is not null)
+                    {
+                        <TriggerCard Tower="_trigger" />
+                    }
                     <div class="actions">
                         <FollowButton TowerId="DeviceId" />
                         @if (tower.FamilyId is { } followFamily && _mine is not null)
@@ -412,6 +416,7 @@
     private TowerLiveDto? _live;
     private IReadOnlyList<IncidentDto> _incidents = [];
     private bool _platform;
+    private TriggerTowerDto? _trigger;
     private bool _keys;
 
     private bool CanEdit => _mine?.Role >= AccessRole.Administrator;
@@ -474,6 +479,7 @@
             ? await Api.GetAsync<TowerRecordDto>($"api/v1/towers/{DeviceId}/record")
             : null;
         _reports = reports;
+        _trigger = (await Api.TriggersAsync(Session))?.GetValueOrDefault(DeviceId);
         _platform = me?.IsPlatformAdmin == true;
         _keys = _platform || me?.IsPlatformTechnician == true;
 

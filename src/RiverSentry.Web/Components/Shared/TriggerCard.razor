@@ -1,0 +1,15 @@
+@inject ClientClock Clock
+
+@* Which other families one tower sets off. The triangle and the words say it; colour only helps. *@
+<div class="trigger-facts stack">
+    <DeviceFace Model="Tower.Model" />
+    <div><span class="badge trigger">▲ @Triggers.Badge(Tower)</span></div>
+    <div class="small"><b>Sets off:</b> @Triggers.SetsOff(Tower)</div>
+    <div class="small muted">
+        @(Tower.LastSetOffAt is { } at ? $"Last did so {Clock.When(at)} · drills not counted" : "Never yet")
+    </div>
+</div>
+
+@code {
+    [Parameter, EditorRequired] public TriggerTowerDto Tower { get; set; } = default!;
+}

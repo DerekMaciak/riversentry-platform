@@ -1,0 +1,263 @@
+@page "/river-map"
+@inherits RsPage
+
+<PageTitle>Who sets off whom - River Sentry</PageTitle>
+
+<PageFrame Phase="Phase" Stale="Stale" LoadedAt="LoadedAt" OnRetry="ReloadAsync" LoadingTitle="Loading the river map…">
+    <h1>River map: who sets off whom</h1>
+    <div class="actions" role="group" aria-label="Mode">
+        <button type="button" class="btn @(_editing ? "" : "primary")" aria-pressed="@(_editing ? "false" : "true")" @onclick="() => _editing = false">What if this gets wet?</button>
+        <button type="button" class="btn @(_editing ? "primary" : "")" aria-pressed="@(_editing ? "true" : "false")" @onclick="() => _editing = true">Edit connections</button>
+    </div>
+    <p class="small muted">"What if" shows what is set up. It does not prove the radio gets through: each path shows that separately once tested. No siren sounds.</p>
+    <ActionNote Error="@ActionError" Done="@ActionDone" />
+
+    <div class="follow-layout with-map">
+        <section class="card follow-map-card">
+            <RiverMapView Towers="Pins()" Families="Homes()" Arrows="Arrows()" OnTower="PickTower" OnFamily="PickFamily" />
+            <p class="small muted">Solid arrow: confirmed by the family's towers. Dashed: a draft, or still waiting. ▲ sets off another family.</p>
+        </section>
+        <div class="stack">
+            <section class="card stack river-pick">
+                <h2>@(_editing ? "1. The tower that gets wet" : "Which tower gets wet?")</h2>
+                <label class="field">
+                    <span>Tower</span>
+                    <select value="@_tower" @onchange="e => PickTower(Guid.TryParse(e.Value?.ToString(), out var id) ? id : Guid.Empty)">
+                        <option value="@Guid.Empty">Choose a tower</option>
+                        @foreach (var t in _directory.Where(t => !_editing || t.Unavailable is null).OrderBy(t => t.FamilyName).ThenBy(t => t.Name))
+                        {
+                            <option value="@t.TowerId">@(t.FamilyName ?? "No family"): @t.Name (@t.Model?.Code)</option>
+                        }
+                    </select>
+                </label>
+                @if (Chosen is { } chosen)
+                {
+                    <div><strong>@chosen.Name</strong> <span class="small muted">@chosen.FamilyName</span></div>
+                    <DeviceFace Model="chosen.Model" />
+                    @if (chosen.Model?.HasWaterSensor == false)
+                    {
+                        <p>It has no water sensor, so it can never get wet or set anything off.</p>
+                    }
+                    else if (_editing && chosen.Unavailable is { } why)
+                    {
+                        <p>× Cannot be followed: @why</p>
+                    }
+                }
+            </section>
+
+            @if (!_editing && Chosen is { } wet && wet.Model?.HasWaterSensor != false)
+            {
+                <section class="card stack river-result">
+                    <h2>If @wet.Name gets wet</h2>
+                    <p class="small">Only actually wet towers set off other families, and it stops there.</p>
+                    <ul class="rows">
+                        @foreach (var family in _families)
+                        {
+                            var sounds = Sounds(family.Id, wet);
+                            <li @key="family.Id">
+                                <div><strong>@family.Name</strong> <span class="badge @(sounds ? "alarm" : "plain")">@(sounds ? "▲ Sounds" : "Stays quiet")</span></div>
+                                <div class="small">
+                                    @if (family.Id == wet.FamilyId) { <span>Its own tower is wet.</span> }
+                                    else if (sounds) { <span>Follows @(wet.Name). @PathWords(Follower(wet.TowerId, family.Id)?.Path)</span> }
+                                    else if (_followed.Any(p => p.Family == family.Id)) { <span>Follows other towers, not this one.</span> }
+                                    else { <span>Follows no other towers.</span> }
+                                </div>
+                            </li>
+                        }
+                    </ul>
+                </section>
+            }
+
+            @if (_editing)
+            {
+                <section class="card stack river-edit">
+                    <h2>2. The family that should sound</h2>
+                    @if (Chosen is not { Unavailable: null } source)
+                    {
+                        <p class="muted">Choose the tower first.</p>
+                    }
+                    else
+                    {
+                        <ul class="rows">
+                            @foreach (var family in _families.Where(f => f.Id != source.FamilyId))
+                            {
+                                var on = After((source.TowerId, family.Id));
+                                <li @key="family.Id">
+                                    <button type="button" class="btn" aria-pressed="@(on ? "true" : "false")" @onclick="() => PickFamily(family.Id)">
+                                        @(on ? $"− Stop {family.Name} sounding for this tower" : $"+ {family.Name} should sound")
+                                    </button>
+                                </li>
+                            }
+                        </ul>
+                    }
+                </section>
+                @if (_draft.Count > 0)
+                {
+                    <section class="card stack river-draft">
+                        <h2>Draft, not published</h2>
+                        <ul class="rows">
+                            @foreach (var (pair, add) in _draft)
+                            {
+                                <li @key="pair">
+                                    @if (add)
+                                    {
+                                        <span><b>+ @FamilyName(pair.Family)</b> will also sound when <b>@TowerName(pair.Tower)</b> gets wet.</span>
+                                    }
+                                    else
+                                    {
+                                        <span><b>! Removal: @FamilyName(pair.Family)</b> will no longer sound for <b>@TowerName(pair.Tower)</b>.</span>
+                                    }
+                                </li>
+                            }
+                        </ul>
+                        <div class="actions">
+                            <button type="button" class="btn primary" disabled="@Saving" @onclick="PublishAsync">Publish these changes</button>
+                            <button type="button" class="btn" disabled="@Saving" @onclick="() => _draft.Clear()">Discard draft</button>
+                        </div>
+                        <p class="small muted">Each tower keeps its old list until it confirms the new one.</p>
+                    </section>
+                }
+            }
+        </div>
+    </div>
+</PageFrame>
+
+@code {
+    private IReadOnlyList<FollowDirectoryTowerDto> _directory = [];
+    private IReadOnlyList<TriggerTowerDto> _triggers = [];
+    private List<(Guid Id, string Name)> _families = [];
+    private HashSet<(Guid Tower, Guid Family)> _followed = [];
+    private readonly Dictionary<(Guid Tower, Guid Family), bool> _draft = [];
+    private Guid _tower;
+    private bool _editing;
+
+    protected override string Title => "Who sets off whom";
+    protected override bool RequiresSignIn => true;
+    protected override TimeSpan? RefreshEvery => TimeSpan.FromSeconds(30);
+
+    protected override async Task LoadAsync()
+    {
+        _directory = (await Api.GetAsync<FollowDirectoryDto>("api/v1/follow-lists/directory")).Towers;
+        _triggers = (await Api.GetAsync<TriggersDto>("api/v1/follow-lists/triggers")).Towers;
+        _families = _directory.Where(t => t.FamilyId is not null).DistinctBy(t => t.FamilyId)
+            .Select(t => (t.FamilyId!.Value, t.FamilyName ?? "A family"))
+            .OrderBy(f => f.Item2, StringComparer.OrdinalIgnoreCase).ToList();
+        _followed = _triggers.SelectMany(t => t.Followers.Select(f => (t.TowerId, f.FamilyId))).ToHashSet();
+        foreach (var (pair, add) in _draft.ToList())
+            if (_followed.Contains(pair) == add) _draft.Remove(pair);
+    }
+
+    private FollowDirectoryTowerDto? Chosen => _directory.FirstOrDefault(t => t.TowerId == _tower);
+
+    private bool After((Guid Tower, Guid Family) pair) => _draft.TryGetValue(pair, out var add) ? add : _followed.Contains(pair);
+
+    private bool Sounds(Guid family, FollowDirectoryTowerDto wet) => family == wet.FamilyId || _followed.Contains((wet.TowerId, family));
+
+    private TriggerFollowerDto? Follower(Guid tower, Guid family) =>
+        _triggers.FirstOrDefault(t => t.TowerId == tower)?.Followers.FirstOrDefault(f => f.FamilyId == family);
+
+    private static string PathWords(string? path) => path switch
+    {
+        "confirmed" => "✓ Path confirmed.",
+        "noAnswer" => "! No answer on the last path test.",
+        "attention" => "! This connection needs attention.",
+        "onSite" => "! Set on site; not on the platform's list.",
+        _ => "⋯ Path not yet confirmed."
+    };
+
+    private string FamilyName(Guid id) => _families.FirstOrDefault(f => f.Id == id).Name ?? "A family";
+    private string TowerName(Guid id) => _directory.FirstOrDefault(t => t.TowerId == id)?.Name ?? "a tower";
+
+    private Task PickTower(Guid id)
+    {
+        if (!_editing || _directory.FirstOrDefault(t => t.TowerId == id) is { Unavailable: null }) _tower = id;
+        return Task.CompletedTask;
+    }
+
+    private Task PickFamily(Guid family)
+    {
+        if (!_editing || Chosen is not { Unavailable: null } source || source.FamilyId == family) return Task.CompletedTask;
+        var pair = (source.TowerId, family);
+        var add = !After(pair);
+        if (_followed.Contains(pair) == add) _draft.Remove(pair);
+        else _draft[pair] = add;
+        ActionDone = ActionError = null;
+        return Task.CompletedTask;
+    }
+
+    private IEnumerable<FollowDirectoryTowerDto> Located => _directory.Where(t => t.Latitude != 0 || t.Longitude != 0);
+
+    private IReadOnlyList<RiverMapView.Tower> Pins()
+    {
+        var wet = !_editing && Chosen is { } c && c.Model?.HasWaterSensor != false ? c.TowerId : Guid.Empty;
+        return Located.Select(t =>
+        {
+            var trigger = _triggers.Any(x => x.TowerId == t.TowerId);
+            var (symbol, kind, word) = t.TowerId == wet ? ("!", "follow-wet", "WET: ")
+                : t.TowerId == _tower ? ("✓", "follow-chosen", "")
+                : trigger ? ("▲", "follow-open", "▲ ") : ("•", "follow-closed", "");
+            return new RiverMapView.Tower(t.TowerId, t.Latitude, t.Longitude, symbol, kind,
+                $"{word}{t.Name} · {t.Model?.Code}", $"{word}{t.Name}, {t.FamilyName ?? "no family"}");
+        }).ToList();
+    }
+
+    private (double Lat, double Lng)? Home(Guid family)
+    {
+        var own = Located.Where(t => t.FamilyId == family).ToList();
+        return own.Count == 0 ? null : (own.Average(t => t.Latitude), own.Average(t => t.Longitude));
+    }
+
+    private IReadOnlyList<RiverMapView.Family> Homes() => _families.Where(f => Home(f.Id) is not null).Select(f =>
+    {
+        var at = Home(f.Id)!.Value;
+        var sounds = !_editing && Chosen is { } wet && wet.Model?.HasWaterSensor != false && Sounds(f.Id, wet);
+        return new RiverMapView.Family(f.Id, at.Lat, at.Lng, sounds ? $"SOUNDS: {f.Name}" : f.Name, sounds);
+    }).ToList();
+
+    private IReadOnlyList<RiverMapView.Arrow> Arrows()
+    {
+        var pairs = _followed.Concat(_draft.Keys).Distinct().Where(p => _editing || p.Tower == _tower);
+        var arrows = new List<RiverMapView.Arrow>();
+        foreach (var pair in pairs)
+        {
+            if (Located.FirstOrDefault(t => t.TowerId == pair.Tower) is not { } from || Home(pair.Family) is not { } to)
+                continue;
+            var draft = _draft.TryGetValue(pair, out var add);
+            var inForce = Follower(pair.Tower, pair.Family)?.InForce == true;
+            arrows.Add(new([from.Latitude, from.Longitude], [to.Lat, to.Lng], draft || !inForce,
+                !_editing || draft && !add));
+        }
+        return arrows;
+    }
+
+    /// <summary>One family's list at a time, each answered for; what fails stays in the draft.</summary>
+    private async Task PublishAsync()
+    {
+        var failed = new List<string>();
+        var sent = new List<string>();
+        foreach (var family in _draft.Keys.Select(p => p.Family).Distinct().ToList())
+        {
+            var changes = _draft.Where(p => p.Key.Family == family).ToList();
+            try
+            {
+                var view = await Api.GetAsync<FollowListViewDto>($"api/v1/families/{family}/follow-list");
+                var ids = view.Followed.Select(f => f.TowerId).ToHashSet();
+                foreach (var (pair, add) in changes)
+                    if (add) ids.Add(pair.Tower); else ids.Remove(pair.Tower);
+                await Api.SendAsync(HttpMethod.Put, $"api/v1/families/{family}/follow-list",
+                    new FollowListSaveDto(view.Version, ids.ToList()));
+                foreach (var (pair, _) in changes) _draft.Remove(pair);
+                sent.Add(FamilyName(family));
+            }
+            catch (ApiProblem problem)
+            {
+                failed.Add($"{FamilyName(family)}: {problem.Message}");
+            }
+        }
+
+        ActionDone = sent.Count == 0 ? null
+            : $"Sent for {string.Join(", ", sent)}. Waiting for towers to confirm.";
+        ActionError = failed.Count == 0 ? null : "Not published. " + string.Join(" ", failed);
+        await ReloadAsync();
+    }
+}
