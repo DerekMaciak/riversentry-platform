@@ -170,9 +170,11 @@ public sealed class TowerIngestService(RiverSentryDbContext db, ILogger<TowerIng
         var statusState = Verification.Unsigned;
         var verified = await db.TowerReports
             .Where(r => r.DeviceId == deviceId && r.Verification == ReportTrust.Verified && !r.NeedsReview)
-            .OrderByDescending(r => r.MeasuredAt).ThenByDescending(r => r.UptimeSeconds).FirstOrDefaultAsync(ct);
+            .OrderByDescending(r => r.MeasuredAt).ThenByDescending(r => r.UptimeSeconds)
+            .ThenByDescending(r => r.NewestSequence).ThenByDescending(r => r.ReceivedAt).FirstOrDefaultAsync(ct);
         var any = await db.TowerReports.Where(r => r.DeviceId == deviceId)
-            .OrderByDescending(r => r.MeasuredAt).ThenByDescending(r => r.UptimeSeconds).FirstOrDefaultAsync(ct);
+            .OrderByDescending(r => r.MeasuredAt).ThenByDescending(r => r.UptimeSeconds)
+            .ThenByDescending(r => r.NewestSequence).ThenByDescending(r => r.ReceivedAt).FirstOrDefaultAsync(ct);
         if (section.Status is { } status)
         {
             var signed = section.StatusSignature;

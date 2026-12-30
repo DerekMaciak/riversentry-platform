@@ -56,7 +56,22 @@ jobs:
           exit 1
 
       - name: Integration tests
-        run: dotnet test tests/RiverSentry.Api.IntegrationTests/RiverSentry.Api.IntegrationTests.csproj --configuration Release
+        run: dotnet test tests/RiverSentry.Api.IntegrationTests/RiverSentry.Api.IntegrationTests.csproj --configuration Release --logger "trx;LogFileName=integration.trx" --results-directory test-results
+
+      # Failed tests are named on the run's page, so the whole log is not needed to see which.
+      - name: Name failed tests
+        if: failure()
+        run: |
+          python3 - <<'PY'
+          import glob, xml.etree.ElementTree as ET
+          for path in glob.glob('test-results/*.trx'):
+              root = ET.parse(path).getroot()
+              ns = {'t': root.tag[1:].split('}')[0]}
+              for r in root.findall('.//t:UnitTestResult', ns):
+                  if r.get('outcome') == 'Failed':
+                      why = ' '.join((r.findtext('.//t:Message', '', ns) or '').split())[:600]
+                      print(f"::error title={r.get('testName')[:200]}::{why}")
+          PY
 
       - name: Browser tests
         env:

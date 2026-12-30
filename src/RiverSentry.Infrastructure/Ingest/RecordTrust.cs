@@ -72,7 +72,9 @@ public static class ReportTrust
                     .Max(o => o.MeasuredAt))
             .ToListAsync(ct);
         static Dictionary<Guid, TowerReport> Newest(List<TowerReport> rows) => rows.GroupBy(r => r.DeviceId)
-            .ToDictionary(g => g.Key, g => g.OrderByDescending(r => r.UptimeSeconds).First());
+            .ToDictionary(g => g.Key, g => g.OrderByDescending(r => r.UptimeSeconds)
+                // A signed time is whole seconds, so two reports can share one: the later in the log wins.
+                .ThenByDescending(r => r.NewestSequence).ThenByDescending(r => r.ReceivedAt).First());
         var trusted = Newest(verified);
         return Newest(any).ToDictionary(p => p.Key,
             p => new Latest(Pick(trusted.GetValueOrDefault(p.Key), p.Value)!, trusted.GetValueOrDefault(p.Key), p.Value));
