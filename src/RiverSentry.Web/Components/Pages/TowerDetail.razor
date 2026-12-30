@@ -1,6 +1,7 @@
 @page "/device/{DeviceId:guid}"
 @inherits RsPage
 @inject IRiverSentryApiClient Open
+@inject TowerData Data
 @inject PublicData Public
 
 <PageTitle>@(_name ?? "Tower") - River Sentry</PageTitle>
@@ -51,7 +52,7 @@
                     }
                     @if (tower.AwaitingRegistration)
                     {
-                        <p class="status-note">Not yet public: not registered.</p>
+                        <p class="status-note">Not registered yet: the public cannot see it.</p>
                     }
                     @if (!tower.Reports)
                     {
@@ -384,7 +385,8 @@
             : await Api.GetOrNothingAsync<DeviceStatusDto>($"api/v1/towers/{DeviceId}/status");
 
         var type = (await Public.DeviceTypesAsync()).FirstOrDefault(t => t.Code == tower.TypeCode);
-        var events = (await Open.GetRecentAlertsAsync(200)).Where(a => a.DeviceId == DeviceId).ToList();
+        var events = (await Data.WithUnregisteredAsync(await Open.GetRecentAlertsAsync(200)))
+            .Where(a => a.DeviceId == DeviceId).ToList();
 
         var openLive = await Public.LiveAsync();
         var live = mine is null ? null : await Api.GetOrNothingAsync<TowerLiveDto>($"api/v1/towers/{DeviceId}/live");

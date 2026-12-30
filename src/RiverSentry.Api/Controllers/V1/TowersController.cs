@@ -29,6 +29,29 @@ public sealed class TowersController(
         return (await towers.OrderBy(d => d.Name).ToListAsync(ct)).Select(d => ToDto(d, access)).ToList();
     }
 
+    /// <summary>
+    /// Alarm history of the caller's towers that are not registered yet: the public lists leave those out.
+    /// Active alarms come first, so that the count never drops one.
+    /// </summary>
+    [HttpGet("unregistered-alerts")]
+    public async Task<ActionResult<IReadOnlyList<AlertEventDto>>> UnregisteredAlerts(
+        int count = 50, CancellationToken ct = default)
+    {
+        var ids = (await AccessAsync()).Devices.Keys.ToList();
+        var towers = Db.Devices.Where(listing.Unregistered).Where(d => ids.Contains(d.Id));
+        var alerts = await Db.AlertEvents.AsNoTracking().Include(a => a.Device)
+            .Where(a => towers.Any(d => d.Id == a.DeviceId))
+            .OrderByDescending(a => a.ResolvedAt == null).ThenByDescending(a => a.TriggeredAt)
+            .Take(Math.Clamp(count, 1, 200))
+            .ToListAsync(ct);
+        return alerts.Select(a => new AlertEventDto
+        {
+            Id = a.Id, DeviceId = a.DeviceId, DeviceName = a.Device.Name, AlarmType = a.AlarmType,
+            Severity = a.Severity, Description = a.Description, TriggeredAt = ReportedState.AsUtc(a.TriggeredAt),
+            ResolvedAt = a.ResolvedAt is { } at ? ReportedState.AsUtc(at) : null, IsActive = a.IsActive
+        }).ToList();
+    }
+
     [HttpGet("{id:guid}")]
     public async Task<ActionResult<TowerDto>> Get(Guid id, CancellationToken ct)
     {
@@ -121,6 +144,6 @@ public sealed class TowersController(
             Capabilities(d.ProductType), d.Latitude, d.Longitude, d.LocationDescription, d.Notes,
             d.ShownState, d.LastStatusAt, d.IsPubliclyVisible, role,
             role >= AccessRole.Administrator ? new TowerOwnerDto(d.OwnerName, d.OwnerPhone, d.OwnerEmail) : null,
-            d.IsSimulated, d.ReportsState, d.IsPubliclyVisible && !d.IsSimulated && !listing.Lists(d));
+            d.IsSimulated, d.ReportsState, !d.IsSimulated && !listing.Registered(d));
     }
 }

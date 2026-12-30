@@ -111,6 +111,25 @@ public sealed record TowerSet(IReadOnlyList<TowerView> All, IReadOnlyList<TowerV
 /// <summary>The towers anyone may see, with the signed-in user's own added over them.</summary>
 public sealed class TowerData(IRiverSentryApiClient open, PlatformApi api, Session session, PublicData publicData)
 {
+    /// <summary>
+    /// The public alarm history with that of the signed-in user's unregistered towers added. A problem with the
+    /// sign-in leaves the public history as it is.
+    /// </summary>
+    public async Task<IReadOnlyList<AlertEventDto>> WithUnregisteredAsync(IReadOnlyList<AlertEventDto> open)
+    {
+        if (!await session.IsSignedInAsync()) return open;
+        try
+        {
+            var own = await api.GetAsync<List<AlertEventDto>>("api/v1/towers/unregistered-alerts?count=200");
+            var held = open.Select(a => a.Id).ToHashSet();
+            return open.Concat(own.Where(a => !held.Contains(a.Id))).OrderByDescending(a => a.TriggeredAt).ToList();
+        }
+        catch (ApiProblem)
+        {
+            return open;
+        }
+    }
+
     public async Task<TowerSet> LoadAsync()
     {
         var publicTowers = await open.GetDevicesAsync();

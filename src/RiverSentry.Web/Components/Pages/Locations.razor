@@ -1,6 +1,7 @@
 @page "/locations"
 @inherits RsPage
 @inject IRiverSentryApiClient Open
+@inject TowerData Data
 
 <PageTitle>Locations - River Sentry</PageTitle>
 
@@ -42,7 +43,7 @@
                     @if (_open == location.Id)
                     {
                         <ul class="rows">
-                            @foreach (var tower in _towers.Where(t => t.FamilyName == location.Name).OrderBy(t => t.Name, TowerView.ByName))
+                            @foreach (var tower in _towers.Where(t => t.FamilyId == location.Id || t.FamilyId is null && t.FamilyName == location.Name).OrderBy(t => t.Name, TowerView.ByName))
                             {
                                 <li @key="tower.Id"><TowerRow Tower="tower" /></li>
                             }
@@ -64,8 +65,34 @@
 
     protected override async Task LoadAsync()
     {
-        _locations = (await Open.GetDeviceFamiliesAsync()).OrderBy(f => f.Name).ToList();
-        _towers = (await Open.GetDevicesAsync()).Select(TowerView.From).ToList();
+        var locations = (await Open.GetDeviceFamiliesAsync()).ToList();
+        var towers = (await Open.GetDevicesAsync()).Select(TowerView.From).ToList();
+        (_locations, _towers) = (locations.OrderBy(f => f.Name).ToList(), towers);
+        if (!await Session.IsSignedInAsync()) return;
+
+        // The signed-in user's own towers that are still to be registered, which the public lists leave out.
+        List<TowerView> own;
+        try
+        {
+            own = (await Data.LoadAsync()).Mine
+                .Where(t => t.AwaitingRegistration && t.FamilyId is not null && towers.All(p => p.Id != t.Id)).ToList();
+        }
+        catch (ApiProblem)
+        {
+            return;
+        }
+        foreach (var family in own.GroupBy(t => t.FamilyId!.Value))
+        {
+            // A family with nothing public is not in the public list at all.
+            var at = locations.FindIndex(l => l.Id == family.Key);
+            if (at < 0)
+                locations.Add(new DeviceFamilyDto
+                {
+                    Id = family.Key, Name = family.First().FamilyName ?? "", DeviceCount = family.Count()
+                });
+            else locations[at].DeviceCount += family.Count();
+        }
+        (_locations, _towers) = (locations.OrderBy(f => f.Name).ToList(), towers.Concat(own).ToList());
     }
 
     private void Toggle(Guid id) => _open = _open == id ? null : id;

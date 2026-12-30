@@ -2,6 +2,7 @@ using System.Text.Json;
 using Microsoft.Playwright;
 using RiverSentry.Contracts.Ingest;
 using RiverSentry.Domain.Entities;
+using RiverSentry.Domain.Enums;
 using RiverSentry.Infrastructure.Data;
 using RiverSentry.TowerSimulator;
 using static Microsoft.Playwright.Assertions;
@@ -32,12 +33,20 @@ public class IdentityScreenTests(SiteFixture site) : IClassFixture<SiteFixture>
     public async Task An_unregistered_tower_says_it_is_not_public_and_an_RS1A_says_it_does_not_report()
     {
         var id = Guid.NewGuid();
+        // A family with nothing registered is not in the public list of locations at all.
+        var family = new Family { Id = Guid.NewGuid(), Name = "E2E unbuilt family" };
         await site.DbAsync(db =>
         {
+            db.Families.Add(family);
             db.Devices.Add(new Device
             {
                 Id = id, Name = "E2E unregistered", MacAddress = "E2E0000000F1", ProductTypeId = 2,
-                Latitude = 30.07, Longitude = -99.37, CreatedAt = DateTime.UtcNow
+                FamilyId = family.Id, Latitude = 30.07, Longitude = -99.37, CreatedAt = DateTime.UtcNow
+            });
+            db.AlertEvents.Add(new AlertEvent
+            {
+                Id = Guid.NewGuid(), DeviceId = id, AlarmType = AlarmType.HighWaterAlarm,
+                TriggeredAt = DateTime.UtcNow
             });
             return db.SaveChangesAsync();
         });
@@ -47,7 +56,7 @@ public class IdentityScreenTests(SiteFixture site) : IClassFixture<SiteFixture>
 
         foreach (var (path, expected) in new[]
         {
-            ($"/device/{id}", "Not yet public: not registered."),
+            ($"/device/{id}", "Not registered yet"),
             ($"/device/{silent}", "does not report")
         })
         {
@@ -58,10 +67,33 @@ public class IdentityScreenTests(SiteFixture site) : IClassFixture<SiteFixture>
             await admin.AssertHealthyAsync();
         }
 
+        foreach (var path in new[] { "/", "/alerts" })
+        {
+            await admin.Page.GotoAsync(path);
+            await RoleScreenTests.Settled(admin.Page);
+            var row = admin.Page.Locator("li.row").Filter(new() { HasText = "E2E unregistered" })
+                .Filter(new() { HasText = "Not registered yet" }).Filter(new() { HasText = "High water alarm" });
+            await Expect(row.First).ToBeVisibleAsync();
+            problems.AddRange(await ProblemsAsync(admin.Page, path));
+            await admin.AssertHealthyAsync();
+        }
+
+        await admin.Page.GotoAsync("/locations");
+        await RoleScreenTests.Settled(admin.Page);
+        var card = admin.Page.Locator(".location-card").Filter(new() { HasText = family.Name });
+        await card.GetByRole(AriaRole.Button, new() { Name = "Show 1 tower" }).ClickAsync();
+        await Expect(card.GetByText("E2E unregistered")).ToBeVisibleAsync();
+        await Expect(card.GetByText("Not registered yet")).ToBeVisibleAsync();
+        await admin.AssertHealthyAsync();
+
         await using var anyone = await site.OpenPageAsync(Small);
-        await anyone.Page.GotoAsync("/devices");
-        await RoleScreenTests.Settled(anyone.Page);
-        await Expect(anyone.Page.GetByText("E2E unregistered")).ToHaveCountAsync(0);
+        foreach (var path in new[] { "/devices", "/", "/alerts", "/locations" })
+        {
+            await anyone.Page.GotoAsync(path);
+            await RoleScreenTests.Settled(anyone.Page);
+            await Expect(anyone.Page.GetByText("E2E unregistered")).ToHaveCountAsync(0);
+            await Expect(anyone.Page.GetByText(family.Name)).ToHaveCountAsync(0);
+        }
 
         Assert.True(problems.Count == 0, string.Join("\n", problems.Distinct()));
     }

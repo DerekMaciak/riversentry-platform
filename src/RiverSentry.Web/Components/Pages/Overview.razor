@@ -75,6 +75,10 @@
                     <li class="row">
                         <span class="grow">
                             <b>@Clock.When(alert.TriggeredAt) · @alert.DeviceName</b>
+                            @if (_towers.All.Any(t => t.Id == alert.DeviceId && t.AwaitingRegistration))
+                            {
+                                <span class="small">Not registered yet</span>
+                            }
                             <span class="small muted">@(alert.AlarmType == AlarmType.HighWaterAlarm ? "High water alarm" : "Flood warning")</span>
                         </span>
                         <span class="badge @(alert.IsActive ? "alarm" : "plain")">@(alert.IsActive ? "Active" : "Ended")</span>
@@ -157,7 +161,9 @@
         var active = await Open.GetActiveAlertsAsync();
         var recent = await Open.GetRecentAlertsAsync(20);
         var families = await Open.GetDeviceFamiliesAsync();
-        (_towers, _active, _recent) = (towers, active, recent);
+        var all = await Data.WithUnregisteredAsync(recent);
+        var alarming = active.Concat(all.Where(a => a.IsActive && active.All(x => x.Id != a.Id))).ToList();
+        (_towers, _active, _recent) = (towers, alarming, all);
         _families = families.OrderByDescending(f => f.DeviceCount).ThenBy(f => f.Name).ToList();
     }
 

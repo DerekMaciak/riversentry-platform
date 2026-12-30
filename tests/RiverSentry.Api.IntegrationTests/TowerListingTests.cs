@@ -97,6 +97,37 @@ public sealed class TowerListingTests : IAsyncLifetime
     }
 
     [Fact]
+    public async Task Alarm_history_of_an_unregistered_tower_is_given_to_those_with_access_only()
+    {
+        AlertEvent Alert(Device d) => new()
+        {
+            Id = Guid.NewGuid(), DeviceId = d.Id, AlarmType = AlarmType.HighWaterAlarm, TriggeredAt = DateTime.UtcNow
+        };
+        var (unbuilt, listed) = (Alert(_new), Alert(_site));
+        await _host.SaveAsync(unbuilt, listed);
+        const string route = "api/v1/towers/unregistered-alerts";
+        async Task<List<Guid>> IdsAsync(HttpClient client, string path) =>
+            (await client.GetFromJsonAsync<List<AlertEventDto>>(path))!.Select(a => a.Id)
+            .Where(id => id == unbuilt.Id || id == listed.Id).ToList();
+
+        // A private one too: it is marked and listed the same way.
+        foreach (var isPublic in new[] { true, false })
+        {
+            await _host.DbAsync(db => db.Devices.Where(d => d.Id == _new.Id)
+                .ExecuteUpdateAsync(s => s.SetProperty(d => d.PublicVisibility, isPublic)));
+            foreach (var user in new[] { _admin, _owner, _viewer })
+                Assert.Equal([unbuilt.Id], await IdsAsync(_host.As(user), route));
+            Assert.True((await TowerAsync(_new.Id)).GetProperty("awaitingRegistration").GetBoolean());
+        }
+
+        foreach (var path in new[] { "api/alerts", "api/alerts/active" })
+        foreach (var client in new[] { _host.Anonymous(), _host.As(_owner) })
+            Assert.Equal([listed.Id], await IdsAsync(client, path));
+        Assert.Empty(await IdsAsync(_host.As(_technician), route));
+        Assert.Equal(HttpStatusCode.Unauthorized, (await _host.Anonymous().GetAsync(route)).StatusCode);
+    }
+
+    [Fact]
     public async Task A_new_reporting_tower_is_public_only_once_registered()
     {
         Assert.Null(await PublicAsync(_new.Id));

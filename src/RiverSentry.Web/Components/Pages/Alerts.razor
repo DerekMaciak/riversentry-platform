@@ -56,6 +56,10 @@
                 <li class="row" @key="alert.Id">
                     <span class="grow">
                         <b>@alert.DeviceName</b>
+                        @if (_towers.Any(t => t.Id == alert.DeviceId && t.AwaitingRegistration))
+                        {
+                            <span class="small">Not registered yet</span>
+                        }
                         <span class="small">@(alert.AlarmType == AlarmType.HighWaterAlarm ? "High water alarm" : "Flood warning")@(alert.FamilyName is null ? "" : $" · {alert.FamilyName}")</span>
                         <span class="small muted">Started @Clock.When(alert.TriggeredAt)@(alert.ResolvedAt is { } ended ? $" · ended {Clock.When(ended)}" : "")</span>
                     </span>
@@ -98,7 +102,8 @@
         // The public reads first: a signed-in user's sign-in problem must not hide a public alarm.
         var active = (await Open.GetActiveAlertsAsync()).Where(a => a.IsActive).ToList();
         _active = active;
-        _recent = await Open.GetRecentAlertsAsync(50);
+        var recent = await Open.GetRecentAlertsAsync(50);
+        _recent = recent;
         try
         {
             var set = await Data.LoadAsync();
@@ -110,6 +115,8 @@
             (_towers, _incidents) = ((await Open.GetDevicesAsync()).Select(TowerView.From).ToList(), open.Incidents);
             _reporting = TowerSet.Uploaders(open).Count;
         }
+        _recent = await Data.WithUnregisteredAsync(recent);
+        _active = active.Concat(_recent.Where(a => a.IsActive && active.All(x => x.Id != a.Id))).ToList();
         _heard = _towers.Count(t => t.Reports && TowerStatus.IsFresh(t.LastReportAt));
     }
 }

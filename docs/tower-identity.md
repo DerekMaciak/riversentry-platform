@@ -97,8 +97,10 @@ as Azure Communication Services Email (a new, paid resource), a verified sending
 
 - A **new** tower of a reporting model is in the public map, anonymous routes and the store app's
   `/api/devices` only once it has been registered at least once (revoking later does not hide it). An alarm
-  from a tower that is not yet public is therefore not shown publicly. Staff and owners see all their towers,
-  with "Not yet public: not registered".
+  from a tower that is not yet public is therefore not shown publicly. Signed-in people see the towers they have access to,
+  public or private, marked "Not registered yet": in the tower lists and pages, Locations and the alarm history
+  (`GET /api/v1/towers/unregistered-alerts`, added to the public history by the website). Anonymous lists and
+  routes are unchanged.
 - Towers that existed before carry `GrandfatheredAt` (set by the migration) and stay public.
   `PublicListing:GrandfatherCutoffUtc` can end that; it is left unset.
 - A model without software (`ProductTypes.ReportsState = false`, today only **RS-1A**) is always **Armed**,
