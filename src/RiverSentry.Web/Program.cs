@@ -81,6 +81,20 @@ if (app.Configuration["WEBSITE_SITE_NAME"] is not null)
     app.UseForwardedHeaders(forwarded);
 }
 
+// Set as the answer starts, so that error pages rewritten further down carry them too.
+app.Use((context, next) =>
+{
+    context.Response.OnStarting(() =>
+    {
+        var headers = context.Response.Headers;
+        headers.XContentTypeOptions = "nosniff";
+        headers.XFrameOptions = "SAMEORIGIN";
+        headers["Referrer-Policy"] = "strict-origin-when-cross-origin";
+        return Task.CompletedTask;
+    });
+    return next(context);
+});
+
 if (!app.Environment.IsDevelopment())
 {
     app.UseExceptionHandler("/Error", createScopeForErrors: true);

@@ -23,7 +23,7 @@ public class MaintenanceController : ControllerBase
     [HttpGet]
     public async Task<IActionResult> GetRecent([FromQuery] int count = 50, CancellationToken ct = default)
     {
-        var records = await _maintenanceService.GetRecentAsync(count, ct);
+        var records = await _maintenanceService.GetRecentAsync(Math.Clamp(count, 0, 500), ct);
         return Ok(records);
     }
 
