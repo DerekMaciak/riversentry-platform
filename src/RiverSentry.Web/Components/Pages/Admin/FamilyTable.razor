@@ -1,9 +1,9 @@
-@page "/admin/families"
+﻿@page "/admin/families"
 @inherits AdminPage
 
-<PageTitle>Family records - River Sentry</PageTitle>
+<PageTitle>Families - River Sentry</PageTitle>
 
-<AdminFrame Heading="Family records" Phase="Phase" Stale="Stale" LoadedAt="LoadedAt" OnRetry="ReloadAsync">
+<AdminFrame Heading="Families" Phase="Phase" Stale="Stale" LoadedAt="LoadedAt" OnRetry="ReloadAsync">
     <p class="small muted">Families are not deleted: mark one as not in use. Its towers and people stay as they are.</p>
     <ActionNote Error="@ActionError" Done="@ActionDone" />
     <RsDataGrid T="AdminFamilyDto" @ref="_grid" Load="LoadPageAsync" SortOptions="Sorts">
@@ -59,7 +59,7 @@
     private AdminFamilyDto? _record;
     private Form? _form;
 
-    protected override string Title => "Family records";
+    protected override string Title => "Families";
     protected override Task LookupsAsync() => NameFamiliesAndAreasAsync();
 
     private Task<RsPageResult<AdminFamilyDto>> LoadPageAsync(RsQuery query, CancellationToken _) =>

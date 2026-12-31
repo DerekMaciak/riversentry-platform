@@ -1,13 +1,15 @@
-@page "/admin/audit"
+﻿@page "/admin/audit"
 @inherits AdminPage
 
-<PageTitle>Audit log records - River Sentry</PageTitle>
+<PageTitle>Audit log - River Sentry</PageTitle>
 
-<AdminFrame Heading="Audit log records" Phase="Phase" Stale="Stale" LoadedAt="LoadedAt" OnRetry="ReloadAsync">
+<AdminFrame Heading="Audit log" Phase="Phase" Stale="Stale" LoadedAt="LoadedAt" OnRetry="ReloadAsync">
     <p class="small muted">Every change and refused attempt. It can only be read. Names are looked up now; the log itself keeps none.</p>
     <RsDataGrid T="AdminAuditDto" @ref="_grid" Load="LoadPageAsync" SortOptions="Sorts">
         <Filters>
+            <RsChoice Label="Person" Dense="true" Value="@_actor" ValueChanged="v => FilterAsync(() => _actor = v)" Options="_people" />
             <RsChoice Label="About" Dense="true" Value="@_type" ValueChanged="v => FilterAsync(() => _type = v)" Options="Types" />
+            <RsChoice Label="Action" Dense="true" Value="@_action" ValueChanged="v => FilterAsync(() => _action = v)" Options="Actions" />
             <RsChoice Label="Result" Dense="true" Value="@_outcome" ValueChanged="v => FilterAsync(() => _outcome = v)" Options="Outcomes" />
             <RsDate Label="From day" Value="_from" ValueChanged="v => FilterAsync(() => _from = v)" />
             <RsDate Label="To day" Value="_to" ValueChanged="v => FilterAsync(() => _to = v)" />
@@ -20,10 +22,10 @@
             <RsColumn T="AdminAuditDto" Title="Result" SortKey="result" Context="a">@a.Outcome</RsColumn>
         </Columns>
         <RowActions Context="a">
-            <MudButton Variant="Variant.Outlined" aria-label="@($"Details of {a.Action} {Word(a.EntityType)}")" OnClick="() => _entry = Entry(a)">Details</MudButton>
+            <MudButton Variant="Variant.Outlined" aria-label="@($"Details of {a.Action} {Word(a.EntityType)}")" OnClick="() => (_entry, _record) = (Entry(a), a.EntityKey)">Details</MudButton>
         </RowActions>
     </RsDataGrid>
-    <RsEntryDialog Entry="_entry" OnClose="() => _entry = null" />
+    <RsEntryDialog Entry="_entry" Record="@_record" OnClose="() => _entry = null" />
 </AdminFrame>
 
 @code {
@@ -32,15 +34,25 @@
     private static readonly RsOption[] Outcomes = [new("", "All"), new("Succeeded", "Done"), new("Refused", "Refused")];
 
     private RsDataGrid<AdminAuditDto>? _grid;
-    private string _type = "", _outcome = "";
+    private static readonly RsOption[] Actions = [new("", "Any"), new("Created", "Created"), new("Updated", "Updated"), new("Deleted", "Deleted")];
+
+    private List<RsOption> _people = [new("", "Anyone")];
+    private string _type = "", _outcome = "", _actor = "", _action = "";
     private DateOnly? _from, _to;
     private RsHistoryEntry? _entry;
+    private string? _record;
 
-    protected override string Title => "Audit log records";
-    protected override Task LookupsAsync() => NameFamiliesAndAreasAsync();
+    protected override string Title => "Audit log";
+    protected override async Task LookupsAsync()
+    {
+        await NameFamiliesAndAreasAsync();
+        var users = await Api.GetAsync<List<UserDto>>("api/v1/users?take=200");
+        _people = [new("", "Anyone"), .. users.Select(u => new RsOption(u.Id.ToString(), u.Email ?? u.DisplayName ?? u.Id.ToString()))];
+    }
 
     private Task<RsPageResult<AdminAuditDto>> LoadPageAsync(RsQuery query, CancellationToken _) =>
-        QueryAsync<AdminAuditDto>("api/v1/admin/audit", query, ("entityType", _type), ("outcome", _outcome),
+        QueryAsync<AdminAuditDto>("api/v1/admin/audit", query, ("actorId", _actor), ("action", _action),
+            ("entityType", _type), ("outcome", _outcome),
             ("from", StartOf(_from)), ("to", StartOf(_to?.AddDays(1))));
 
     // Midnight where the reader is, sent as the time it was in UTC.

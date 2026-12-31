@@ -1,25 +1,38 @@
-@page "/admin/api-clients"
+﻿@page "/admin/api-clients"
 @using RiverSentry.Contracts.DTOs.Licensed
 @inherits AdminPage
 
-<PageTitle>Licensed client records - River Sentry</PageTitle>
+<PageTitle>Licensed clients - River Sentry</PageTitle>
 
-<AdminFrame Heading="Licensed client records" Phase="Phase" Stale="Stale" LoadedAt="LoadedAt" OnRetry="ReloadAsync">
+<AdminFrame Heading="Licensed clients" Phase="Phase" Stale="Stale" LoadedAt="LoadedAt" OnRetry="ReloadAsync">
     <p class="small muted">A change here keeps the client's keys and takes effect at once. Keys, webhooks and revoking are on the client's page. Clients are not deleted.</p>
     <ActionNote Error="@ActionError" Done="@ActionDone" />
+    @if (_issued is not null)
+    {
+        <section class="card stack" data-testid="issued-key">
+            <h2>Key for @_issuedName: copy it now</h2>
+            <p class="small">It is shown only this once. Give it to the customer over a private channel.</p>
+            <label class="field"><span>API key</span><input readonly value="@_issued.Key" /></label>
+            <div class="actions">
+                <a class="btn" href="@Shell.Href($"api-clients/{_issued.ClientId}")">Open the client</a>
+                <button type="button" class="btn" @onclick="() => _issued = null">I have copied it</button>
+            </div>
+        </section>
+    }
     @if (Only is not null)
     {
         <p><a class="chip" href="@Shell.Href("admin/api-clients")">Show all clients</a></p>
     }
     <RsDataGrid T="AdminApiClientDto" @ref="_grid" Load="LoadPageAsync" SortOptions="Sorts">
         <Filters><RsChoice Label="State" Dense="true" Value="@_state" ValueChanged="FilterAsync" Options="States" /></Filters>
-        <Actions><a class="btn" href="@Shell.Href("api-clients")">New client</a></Actions>
+        <Actions><MudButton Variant="Variant.Filled" Color="Color.Primary" OnClick="New">New client</MudButton></Actions>
         <Columns>
             <RsColumn T="AdminApiClientDto" Title="Name" SortKey="name" Context="c">@c.Name</RsColumn>
             <RsColumn T="AdminApiClientDto" Title="May read" Context="c">@string.Join(", ", c.Scopes)</RsColumn>
             <RsColumn T="AdminApiClientDto" Title="Covers" Context="c">@Covers(c)</RsColumn>
             <RsColumn T="AdminApiClientDto" Title="Expires" SortKey="expires" Context="c">@Clock.Date(c.ExpiresAt)</RsColumn>
             <RsColumn T="AdminApiClientDto" Title="Per minute" SortKey="rate" Context="c">@c.RequestsPerMinute</RsColumn>
+            <RsColumn T="AdminApiClientDto" Title="Last used" SortKey="used" Context="c">@(c.LastUsedAt is { } used ? Clock.When(used) : "Never")</RsColumn>
             <RsColumn T="AdminApiClientDto" Title="State" Context="c">@c.State</RsColumn>
         </Columns>
         <RowActions Context="c">
@@ -33,7 +46,8 @@
     </RsDataGrid>
 
     <RsEditDialog @ref="Editor" Visible="_form is not null" VisibleChanged="v => { if (!v) _form = null; }"
-                  Title="@($"Edit {_record?.Name}")" Save="SaveAsync" OnReload="() => EditAsync(_record!.Id)">
+                  Title="@(_record is null ? "New client" : $"Edit {_record.Name}")" SaveText="@(_record is null ? "Create and show key" : "Save")"
+                  Save="SaveAsync" OnReload="() => EditAsync(_record!.Id)">
         @if (_form is { } f)
         {
             <RsText Label="Customer name" @bind-Value="f.Name" Required="true" MaxLength="200" Wide="true" />
@@ -43,7 +57,14 @@
                 <RsCheckList Label="Areas" Options="_areas" Selected="f.Areas" />
             }
             <RsCheckList Label="Families" Options="_families" Selected="f.Families" />
-            <RsDate Label="Expires on" @bind-Value="f.Expires" />
+            @if (_record is null)
+            {
+                <RsNumber Label="Expires in (days)" @bind-Value="f.Days" Required="true" Lowest="1" Highest="730" />
+            }
+            else
+            {
+                <RsDate Label="Expires on" @bind-Value="f.Expires" />
+            }
             <RsNumber Label="Requests per minute" @bind-Value="f.PerMinute" Required="true" Lowest="1" Highest="600" />
         }
     </RsEditDialog>
@@ -61,7 +82,7 @@
         public string? Name;
         public HashSet<string> Scopes = [], Areas = [], Families = [];
         public DateOnly? Expires, ExpiresWas;
-        public double? PerMinute;
+        public double? PerMinute = 60, Days = 365;
     }
 
     private static readonly RsSortOption[] Sorts = [new("name", "Name"), new("expires", "Expires"), new("rate", "Per minute"), new("used", "Last used")];
@@ -75,8 +96,10 @@
     private string _state = "";
     private AdminApiClientDto? _record;
     private Form? _form;
+    private IssuedApiKeyDto? _issued;
+    private string _issuedName = "";
 
-    protected override string Title => "Licensed client records";
+    protected override string Title => "Licensed clients";
     protected override string Key => Only?.ToString() ?? "";
 
     protected override async Task LookupsAsync()
@@ -96,6 +119,27 @@
     {
         _state = state;
         return _grid!.RestartAsync();
+    }
+
+    private void New() => (_record, _form, _issued, ActionError, ActionDone) = (null, new Form(), null, null, null);
+
+    private async Task<RsSaveResult> CreateAsync(Form f)
+    {
+        IssuedApiKeyDto? issued = null;
+        var request = new CreateApiClientRequest
+        {
+            Name = f.Name ?? "", Scopes = [.. f.Scopes], AreaIds = [.. f.Areas.Select(Guid.Parse)],
+            FamilyIds = [.. f.Families.Select(Guid.Parse)], ExpiresInDays = (int)(f.Days ?? 0),
+            RequestsPerMinute = (int)(f.PerMinute ?? 0)
+        };
+        return await SendAsync(
+            async () => issued = await Api.SendAsync<IssuedApiKeyDto>(HttpMethod.Post, "api/v1/api-clients", request),
+            async () =>
+            {
+                (_issued, _issuedName, _form) = (issued, f.Name ?? "", null);
+                await _grid!.ReloadAsync();
+                await JS.InvokeVoidAsync("scrollTo", 0, 0);
+            }, "Client created.");
     }
 
     private async Task EditAsync(Guid id)
@@ -121,7 +165,8 @@
 
     private Task<RsSaveResult> SaveAsync()
     {
-        var (f, record) = (_form!, _record!);
+        if (_record is not { } record) return CreateAsync(_form!);
+        var f = _form!;
         if (f.Expires is not { } date) return Task.FromResult(new RsSaveResult("Choose the expiry date."));
 
         // The end of the chosen day where the administrator is; an unchanged day keeps the exact stored time.

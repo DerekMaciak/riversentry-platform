@@ -13,6 +13,12 @@ public sealed record NavApp(string Key, string Label, string Icon, IReadOnlyList
 /// <summary>Only destinations the person may use are listed.</summary>
 public static class NavItems
 {
+    /// <summary>Modules whose list, for River Sentry administrators, is the data table of the same name.</summary>
+    private static readonly HashSet<string> ListTables = new(StringComparer.OrdinalIgnoreCase)
+    {
+        "api-clients", "areas", "audit", "device-types", "families", "users"
+    };
+
     private static bool Anyone(MeDto? me) => true;
     private static bool SignedIn(MeDto? me) => me is not null;
     private static bool PlatformAdmin(MeDto? me) => me?.IsPlatformAdmin == true;
@@ -73,6 +79,8 @@ public static class NavItems
     public static NavModule? Current(string relative)
     {
         var path = relative.Split('?', '#')[0].TrimEnd('/');
+        // A data table that replaced a module's own list still belongs to that module.
+        if (path.Split('/') is ["admin", var table] && ListTables.Contains(table)) path = table;
         var first = path.Split('/')[0] switch
         {
             "devices" or "device" => "towers",
@@ -143,6 +151,7 @@ public static class NavItems
     public static bool IsCurrent(NavItem item, string relative)
     {
         var path = relative.Split('?', '#')[0].TrimEnd('/');
+        if (path.Split('/') is ["admin", var table] && ListTables.Contains(table)) path = table;
         var first = path.Split('/')[0];
         return item.Path switch
         {

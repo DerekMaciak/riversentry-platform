@@ -1,9 +1,9 @@
-@page "/admin/users"
+﻿@page "/admin/users"
 @inherits AdminPage
 
-<PageTitle>User records - River Sentry</PageTitle>
+<PageTitle>Users and access - River Sentry</PageTitle>
 
-<AdminFrame Heading="User records" Phase="Phase" Stale="Stale" LoadedAt="LoadedAt" OnRetry="ReloadAsync">
+<AdminFrame Heading="Users &amp; access" Phase="Phase" Stale="Stale" LoadedAt="LoadedAt" OnRetry="ReloadAsync">
     <p class="small muted">Accounts are made by signing in. Name and email come from the sign-in. Access to families and areas is on each account's page.</p>
     <ActionNote Error="@ActionError" Done="@ActionDone" />
     <RsDataGrid T="AdminUserDto" @ref="_grid" Load="LoadPageAsync" SortOptions="Sorts">
@@ -48,7 +48,7 @@
     private AdminUserDto? _record;
     private bool _admin, _technician;
 
-    protected override string Title => "User records";
+    protected override string Title => "Users & access";
     protected override Task LookupsAsync() => NameFamiliesAndAreasAsync();
 
     private static string Called(AdminUserDto u) => u.DisplayName ?? u.Email ?? "account without a name";

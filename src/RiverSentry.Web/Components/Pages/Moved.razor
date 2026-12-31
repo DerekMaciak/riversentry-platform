@@ -1,0 +1,12 @@
+@* The older list screens whose work a data table now does: old addresses and bookmarks still arrive. *@
+@page "/api-clients"
+@page "/audit"
+@page "/device-types"
+@inject ShellState Shell
+@inject NavigationManager Nav
+
+@code {
+    protected override void OnInitialized() => GoTo(Nav.ToBaseRelativePath(Nav.Uri).Split('?', '#')[0].TrimEnd('/'));
+
+    private void GoTo(string table) => Nav.NavigateTo(Shell.Href($"admin/{table.ToLowerInvariant()}"), replace: true);
+}

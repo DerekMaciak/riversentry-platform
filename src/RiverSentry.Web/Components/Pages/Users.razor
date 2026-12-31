@@ -1,74 +1,26 @@
-@page "/users"
+﻿@page "/users"
 @inherits RsPage
 
 <PageTitle>Users and access - River Sentry</PageTitle>
 
 <PageFrame Phase="Phase" Stale="Stale" LoadedAt="LoadedAt" OnRetry="ReloadAsync">
     <h1>Users &amp; access</h1>
-    @if (_platform)
-    {
-        <form class="filters" @onsubmit="SearchAsync">
-            <label class="field"><span>Search by name or email</span><input type="search" @bind="_search" /></label>
-            <button type="submit" class="btn">Search</button>
-        </form>
-        <section class="card">
-            @if (_users.Count == 0)
+    @* River Sentry administrators have the users table; this is for those who manage a family or area. *@
+    <p class="muted">Choose where to manage access.</p>
+    <section class="card">
+        <ul class="rows">
+            @foreach (var scope in _scopes)
             {
-                <p class="muted">No accounts match.</p>
+                <li><a class="row" href="@Shell.Href(scope.Path)"><Icon Name="@scope.Icon" /><span class="grow"><b>@scope.Name</b><span class="small muted">@scope.Role</span></span><Icon Name="next" /></a></li>
             }
-            <ul class="rows">
-                @foreach (var user in _users)
-                {
-                    <li @key="user.Id">
-                        <a class="row" href="@Shell.Href($"users/{user.Id}")">
-                            <Icon Name="user" />
-                            <span class="grow">
-                                <b>@(user.DisplayName ?? user.Email ?? "Account without a name")</b>
-                                <span class="small muted">@(user.Email ?? "No verified email")</span>
-                            </span>
-                            @if (user.IsPlatformTechnician)
-                            {
-                                <span class="badge plain">Technician</span>
-                            }
-                            @if (user.IsPlatformAdmin)
-                            {
-                                <span class="badge plain">River Sentry admin</span>
-                            }
-                            <Icon Name="next" />
-                        </a>
-                    </li>
-                }
-            </ul>
-            @if (_more)
-            {
-                <button type="button" class="btn" @onclick="MoreAsync">Load more</button>
-            }
-        </section>
-    }
-    else
-    {
-        <p class="muted">Choose where to manage access.</p>
-        <section class="card">
-            <ul class="rows">
-                @foreach (var scope in _scopes)
-                {
-                    <li><a class="row" href="@Shell.Href(scope.Path)"><Icon Name="@scope.Icon" /><span class="grow"><b>@scope.Name</b><span class="small muted">@scope.Role</span></span><Icon Name="next" /></a></li>
-                }
-            </ul>
-        </section>
-    }
+        </ul>
+    </section>
 </PageFrame>
 
 @code {
-    private const int Page = 50;
     private sealed record Scope(string Name, string Path, string Icon, AccessRole Role);
 
-    private bool _platform;
-    private List<UserDto> _users = [];
     private List<Scope> _scopes = [];
-    private string _search = "";
-    private bool _more;
-    private int _take = Page;
 
     protected override string Title => "Users & access";
     protected override bool RequiresSignIn => true;
@@ -77,31 +29,16 @@
     {
         var me = await Session.MeAsync();
         if (!Session.ManagesUsers(me)) throw Refused();
-        _platform = me!.IsPlatformAdmin;
-        if (_platform)
+        if (me!.IsPlatformAdmin)
         {
-            _users = await Api.GetAsync<List<UserDto>>($"api/v1/users?take={_take}&search={Uri.EscapeDataString(_search)}");
-            _more = _users.Count == _take && _take < 200;
+            Nav.NavigateTo(Shell.Href("admin/users"), replace: true);
+            return;
         }
-        else
-        {
-            _scopes = me.Grants.Where(g => g.Role >= AccessRole.Administrator)
-                .Select(g => g.FamilyId is { } family
-                    ? new Scope(g.ScopeName, $"families/{family}", "family", g.Role)
-                    : new Scope(g.ScopeName, $"areas/{g.AreaId}", "area", g.Role))
-                .OrderBy(s => s.Name).ToList();
-        }
-    }
 
-    private Task SearchAsync()
-    {
-        _take = Page;
-        return ReloadAsync();
-    }
-
-    private Task MoreAsync()
-    {
-        _take += Page;
-        return ReloadAsync();
+        _scopes = me.Grants.Where(g => g.Role >= AccessRole.Administrator)
+            .Select(g => g.FamilyId is { } family
+                ? new Scope(g.ScopeName, $"families/{family}", "family", g.Role)
+                : new Scope(g.ScopeName, $"areas/{g.AreaId}", "area", g.Role))
+            .OrderBy(s => s.Name).ToList();
     }
 }

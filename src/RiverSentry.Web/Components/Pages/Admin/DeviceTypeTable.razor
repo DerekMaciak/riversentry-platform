@@ -1,14 +1,16 @@
-@page "/admin/device-types"
+﻿@page "/admin/device-types"
 @inherits AdminPage
+@inject PublicData Public
 
-<PageTitle>Device type records - River Sentry</PageTitle>
+<PageTitle>Device types - River Sentry</PageTitle>
 
-<AdminFrame Heading="Device type records" Phase="Phase" Stale="Stale" LoadedAt="LoadedAt" OnRetry="ReloadAsync">
+<AdminFrame Heading="Device types" Phase="Phase" Stale="Stale" LoadedAt="LoadedAt" OnRetry="ReloadAsync">
     <p class="small muted">Types are not deleted: mark one as not in use. A safety function a type has cannot be turned off.</p>
     <ActionNote Error="@ActionError" Done="@ActionDone" />
     <RsDataGrid T="AdminDeviceTypeDto" @ref="_grid" Load="LoadPageAsync" SortOptions="Sorts">
         <Actions><MudButton Variant="Variant.Filled" Color="Color.Primary" OnClick="New">Add device type</MudButton></Actions>
         <Columns>
+            <RsColumn T="AdminDeviceTypeDto" Title="Picture" Context="t"><span class="device-face"><TypeImage Code="@t.Code" ImageRef="@t.ImageRef" /></span></RsColumn>
             <RsColumn T="AdminDeviceTypeDto" Title="Code" SortKey="code" Context="t">@t.Code</RsColumn>
             <RsColumn T="AdminDeviceTypeDto" Title="Name" SortKey="name" Context="t">@t.Name</RsColumn>
             <RsColumn T="AdminDeviceTypeDto" Title="Has" Context="t">@Functions(t.Capabilities)</RsColumn>
@@ -32,7 +34,10 @@
             <RsText Label="Picture address" @bind-Value="f.ImageRef" MaxLength="500" />
             <RsCheck Label="New towers of this type are shown to the public" @bind-Value="f.PublicByDefault" />
             <RsCheck Label="In use" @bind-Value="f.IsActive" />
-            <RsCheckList Label="Has these functions" Options="All" Selected="f.Has" />
+            @foreach (var (function, i) in All.Select((o, i) => (o, i)))
+            {
+                <RsChoice Label="@function.Label" Value="@f.Fitted[i]" ValueChanged="v => f.Fitted[i] = v" Options="Choices(function)" />
+            }
         }
     </RsEditDialog>
 
@@ -49,7 +54,8 @@
         public string? Code, Name, Description, ImageRef;
         public double? Order = 0;
         public bool IsActive = true, PublicByDefault;
-        public HashSet<string> Has = [];
+        /// <summary>One per function of <see cref="All"/>: "yes", "no" or "" for not defined.</summary>
+        public string[] Fitted = ["", "", "", "", "", "", ""];
     }
 
     private static readonly RsSortOption[] Sorts = [new("code", "Code"), new("name", "Name"), new("towers", "Towers"), new("active", "In use")];
@@ -63,18 +69,21 @@
     private AdminDeviceTypeDto? _record;
     private Form? _form;
 
-    protected override string Title => "Device type records";
+    protected override string Title => "Device types";
 
-    private static HashSet<string> Set(CapabilitiesDto c)
-    {
-        bool?[] flags = [c.WaterSensor, c.Lights, c.Speaker, c.Battery, c.Charger, c.Wifi, c.Cellular];
-        return All.Where((_, i) => flags[i] == true).Select(o => o.Value).ToHashSet();
-    }
+    private static bool?[] Flags(CapabilitiesDto c) =>
+        [c.WaterSensor, c.Lights, c.Speaker, c.Battery, c.Charger, c.Wifi, c.Cellular];
+
+    // An extra modem a unit may or may not have; its own report says which.
+    private static bool Optional(RsOption function) => function.Value == "cellular";
+
+    private static RsOption[] Choices(RsOption function) =>
+        [new("", "Not defined"), new("yes", Optional(function) ? "Optional: a unit may have it" : "Fitted"), new("no", "Not fitted")];
 
     private static string Functions(CapabilitiesDto c)
     {
-        var has = Set(c);
-        var words = All.Where(o => has.Contains(o.Value)).Select(o => o.Label).ToList();
+        var flags = Flags(c);
+        var words = All.Where((_, i) => flags[i] == true).Select(o => Optional(o) ? $"{o.Label} (optional)" : o.Label).ToList();
         return words.Count == 0 ? "Nothing listed" : string.Join(", ", words);
     }
 
@@ -93,7 +102,8 @@
             _form = new Form
             {
                 Code = d.Code, Name = d.Name, Description = d.Description, ImageRef = d.ImageRef, Order = d.DisplayOrder,
-                IsActive = d.IsActive, PublicByDefault = d.IsPublicByDefault, Has = Set(d.Capabilities)
+                IsActive = d.IsActive, PublicByDefault = d.IsPublicByDefault,
+                Fitted = [.. Flags(d.Capabilities).Select(x => x switch { true => "yes", false => "no", null => "" })]
             };
         }
         catch (ApiProblem problem)
@@ -105,17 +115,17 @@
     private Task<RsSaveResult> SaveAsync()
     {
         var (f, record) = (_form!, _record);
+        bool?[] fitted = [.. f.Fitted.Select(x => x switch { "yes" => true, "no" => false, _ => (bool?)null })];
         var request = new AdminDeviceTypeRequest
         {
             Version = record?.Version, Code = f.Code, Name = f.Name, Description = f.Description, ImageRef = f.ImageRef,
             DisplayOrder = (int)(f.Order ?? 0), IsActive = f.IsActive, IsPublicByDefault = f.PublicByDefault,
-            Capabilities = new CapabilitiesDto(f.Has.Contains("water"), f.Has.Contains("lights"), f.Has.Contains("speaker"),
-                f.Has.Contains("battery"), f.Has.Contains("charger"), f.Has.Contains("wifi"), f.Has.Contains("cellular"))
+            Capabilities = new CapabilitiesDto(fitted[0], fitted[1], fitted[2], fitted[3], fitted[4], fitted[5], fitted[6])
         };
         var says = new List<string>();
         if (record is not null && record.IsActive != f.IsActive)
             says.Add(f.IsActive ? "Towers can be registered as this type again." : "The type is marked as not in use.");
-        if (record is not null && !Set(record.Capabilities).SetEquals(f.Has))
+        if (record is not null && !Flags(record.Capabilities).SequenceEqual(fitted))
             says.Add($"What is checked and shown changes for every tower of this type ({record.TowerCount}). A safety function, once on, cannot be turned off.");
         if (record is not null && record.IsPublicByDefault != f.PublicByDefault)
             says.Add("This applies to towers registered from now on.");
@@ -126,6 +136,7 @@
             async () =>
             {
                 _form = null;
+                Public.Forget();
                 await _grid!.ReloadAsync();
             }));
     }

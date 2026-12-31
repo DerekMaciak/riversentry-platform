@@ -1,9 +1,9 @@
-@page "/admin/areas"
+﻿@page "/admin/areas"
 @inherits AdminPage
 
-<PageTitle>Area records - River Sentry</PageTitle>
+<PageTitle>Areas - River Sentry</PageTitle>
 
-<AdminFrame Heading="Area records" Phase="Phase" Stale="Stale" LoadedAt="LoadedAt" OnRetry="ReloadAsync">
+<AdminFrame Heading="Areas" Phase="Phase" Stale="Stale" LoadedAt="LoadedAt" OnRetry="ReloadAsync">
     <p class="small muted">Areas are not deleted: mark one as not in use. Which families are in an area is set on the area's page.</p>
     <ActionNote Error="@ActionError" Done="@ActionDone" />
     <RsDataGrid T="AdminAreaDto" @ref="_grid" Load="LoadPageAsync" SortOptions="Sorts">
@@ -54,7 +54,7 @@
     private AdminAreaDto? _record;
     private Form? _form;
 
-    protected override string Title => "Area records";
+    protected override string Title => "Areas";
     protected override Task LookupsAsync() => NameFamiliesAndAreasAsync();
 
     private Task<RsPageResult<AdminAreaDto>> LoadPageAsync(RsQuery query, CancellationToken _) =>

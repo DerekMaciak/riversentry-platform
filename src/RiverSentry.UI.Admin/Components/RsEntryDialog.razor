@@ -6,6 +6,7 @@
         @if (Entry is not null)
         {
             <p class="small muted">@Entry.When · @Entry.Who</p>
+            <p class="small">Record: @(Record ?? "Not given")</p>
             <p class="small">Came from: @Entry.Source</p>
             @if (Entry.Reason is not null)
             {
@@ -21,5 +22,6 @@
     private static readonly DialogOptions Options = new() { MaxWidth = MaxWidth.Medium, FullWidth = true };
 
     [Parameter] public RsHistoryEntry? Entry { get; set; }
+    [Parameter] public string? Record { get; set; }
     [Parameter] public EventCallback OnClose { get; set; }
 }

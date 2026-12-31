@@ -1,17 +1,17 @@
-@page "/api-clients/{Id:guid}"
+﻿@page "/api-clients/{Id:guid}"
 @inherits RsPage
 
 <PageTitle>Licensed client - River Sentry</PageTitle>
 
 <PageFrame Phase="Phase" Stale="Stale" LoadedAt="LoadedAt" OnRetry="ReloadAsync" NotFoundTitle="Client not found"
-           BackPath="api-clients" BackText="All clients">
+           BackPath="admin/api-clients" BackText="All clients">
     @if (_detail is not null)
     {
         var client = _detail.Client;
         var active = client.State == "Active";
         <div class="pagehead">
             <h1>@client.Name</h1>
-            <a class="btn" href="@Shell.Href("api-clients")"><Icon Name="back" />All clients</a>
+            <a class="btn" href="@Shell.Href("admin/api-clients")"><Icon Name="back" />All clients</a>
         </div>
         <ActionNote Error="@ActionError" Done="@ActionDone" />
 
@@ -49,7 +49,7 @@
                         </span>
                         @if (key.RevokedAt is null)
                         {
-                            <button type="button" class="btn danger" disabled="@Saving" @onclick="() => RevokeKeyAsync(key.Id)">@(_confirm == key.Id ? "Confirm revoke" : "Revoke")</button>
+                            <button type="button" class="btn danger" disabled="@Saving" @onclick="() => _revokingKey = key.Id">Revoke</button>
                         }
                     </li>
                 }
@@ -87,7 +87,7 @@
                         {
                             <button type="button" class="btn" disabled="@Saving" @onclick="() => EnableAsync(hook.Id)">Turn on</button>
                         }
-                        <button type="button" class="btn danger" disabled="@Saving" @onclick="() => RemoveAsync(hook.Id)">@(_confirm == hook.Id ? "Confirm remove" : "Remove")</button>
+                        <button type="button" class="btn danger" disabled="@Saving" @onclick="() => _removingHook = hook">Remove</button>
                     </div>
                     @if (_logOf == hook.Id)
                     {
@@ -121,6 +121,12 @@
         <ConfirmDialog Open="_revoking" Title="Revoke this client?" ConfirmLabel="Revoke" OnConfirm="RevokeAsync" OnCancel="() => _revoking = false">
             <p>Its keys stop working at once and its webhooks send nothing more. This cannot be undone.</p>
         </ConfirmDialog>
+        <ConfirmDialog Open="_revokingKey is not null" Title="Revoke this key?" ConfirmLabel="Revoke key" OnConfirm="RevokeKeyAsync" OnCancel="() => _revokingKey = null">
+            <p>The customer's system can no longer read with this key. This cannot be undone.</p>
+        </ConfirmDialog>
+        <ConfirmDialog Open="_removingHook is not null" Title="Remove this webhook?" ConfirmLabel="Remove webhook" OnConfirm="RemoveAsync" OnCancel="() => _removingHook = null">
+            <p>Nothing more is sent to @_removingHook?.Url, and its delivery log goes with it.</p>
+        </ConfirmDialog>
     }
 </PageFrame>
 
@@ -130,7 +136,8 @@
     private ApiClientDetailDto? _detail;
     private IReadOnlyList<WebhookDeliveryDto> _log = [];
     private Guid? _logOf;
-    private Guid? _confirm;
+    private Guid? _revokingKey;
+    private WebhookDto? _removingHook;
     private bool _revoking;
     private string? _key;
     private string? _secret;
@@ -153,18 +160,6 @@
     private static string Names(IReadOnlyList<ApiScopeDto> scopes) =>
         scopes.Count == 0 ? "None" : string.Join(", ", scopes.Select(s => s.Name));
 
-    /// <summary>The first press asks; the second does it.</summary>
-    private bool Confirmed(Guid id)
-    {
-        if (_confirm == id)
-        {
-            _confirm = null;
-            return true;
-        }
-        _confirm = id;
-        return false;
-    }
-
     private async Task RevokeAsync()
     {
         _revoking = false;
@@ -175,9 +170,10 @@
     private Task IssueAsync() => ActAsync(async () =>
         _key = (await Api.PostForAsync<IssuedApiKeyDto>($"{Path}/keys")).Key, "Key issued.");
 
-    private async Task RevokeKeyAsync(Guid id)
+    private async Task RevokeKeyAsync()
     {
-        if (!Confirmed(id)) return;
+        var id = _revokingKey!.Value;
+        _revokingKey = null;
         _key = null;
         await ActAsync(() => Api.SendAsync(HttpMethod.Delete, $"{Path}/keys/{id}"), "Key revoked.");
     }
@@ -194,9 +190,10 @@
     private Task EnableAsync(Guid hook) =>
         ActAsync(() => Api.SendAsync(HttpMethod.Post, $"{Path}/webhooks/{hook}/enable"), "Webhook turned on.");
 
-    private async Task RemoveAsync(Guid hook)
+    private async Task RemoveAsync()
     {
-        if (!Confirmed(hook)) return;
+        var hook = _removingHook!.Id;
+        _removingHook = null;
         _secret = null;
         await ActAsync(() => Api.SendAsync(HttpMethod.Delete, $"{Path}/webhooks/{hook}"), "Webhook removed.");
     }

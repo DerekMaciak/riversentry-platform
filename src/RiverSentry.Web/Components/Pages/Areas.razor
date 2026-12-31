@@ -1,4 +1,4 @@
-@page "/areas"
+﻿@page "/areas"
 @inherits RsPage
 
 <PageTitle>Areas - River Sentry</PageTitle>
@@ -8,7 +8,7 @@
     <section class="card">
         @if (_areas.Count == 0)
         {
-            <p class="muted">No areas yet.</p>
+            <EmptyState Icon="area" Title="No areas yet." />
         }
         <ul class="rows">
             @foreach (var area in _areas)
@@ -18,7 +18,7 @@
                         <Icon Name="area" />
                         <span class="grow">
                             <b>@area.Name</b>
-                            <span class="small muted">@area.Families.Count @(area.Families.Count == 1 ? "family" : "families")@(area.IsActive ? "" : " · not active")</span>
+                            <span class="small muted">@Words.Count(area.Families.Count, "family", "families")@(area.IsActive ? "" : " · not active")</span>
                         </span>
                         <Icon Name="next" />
                     </a>
@@ -26,37 +26,22 @@
             }
         </ul>
     </section>
-    @if (_platform)
-    {
-        <form class="card stack" @onsubmit="AddAsync">
-            <h2>New area</h2>
-            <label class="field"><span>Name</span><input @bind="_name" maxlength="200" required /></label>
-            <label class="field"><span>Description</span><input @bind="_description" maxlength="1000" /></label>
-            <ActionNote Error="@ActionError" Done="@ActionDone" />
-            <div class="actions"><button type="submit" class="btn primary" disabled="@Saving">@(Saving ? "Saving…" : "Add area")</button></div>
-        </form>
-    }
 </PageFrame>
 
 @code {
     private IReadOnlyList<AreaDto> _areas = [];
-    private bool _platform;
-    private string _name = "";
-    private string _description = "";
 
     protected override string Title => "Areas";
     protected override bool RequiresSignIn => true;
 
     protected override async Task LoadAsync()
     {
-        _platform = (await Session.MeAsync())?.IsPlatformAdmin == true;
+        // River Sentry administrators have the areas table, where they can also add one.
+        if ((await Session.MeAsync())?.IsPlatformAdmin == true)
+        {
+            Nav.NavigateTo(Shell.Href("admin/areas"), replace: true);
+            return;
+        }
         _areas = await Api.GetAsync<List<AreaDto>>("api/v1/areas");
-    }
-
-    private async Task AddAsync()
-    {
-        if (await ActAsync(() => Api.SendAsync(HttpMethod.Post, "api/v1/areas",
-                new AreaRequest { Name = _name, Description = _description }), "Area added."))
-            (_name, _description) = ("", "");
     }
 }
