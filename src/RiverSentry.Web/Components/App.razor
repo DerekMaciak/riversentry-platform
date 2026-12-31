@@ -22,7 +22,7 @@
                 var theme = released ? 'dark' : saved === 'light' || saved === 'dark' ? saved : deviceTheme();
                 document.documentElement.dataset.theme = theme;
                 var bar = document.querySelector('meta[name="theme-color"]');
-                if (bar) bar.content = theme === 'light' ? '#ffffff' : '#0d1117';
+                if (bar) bar.content = released ? '#0d1117' : '#0a1f3d';
             }
             apply();
             device.addEventListener('change', apply);
