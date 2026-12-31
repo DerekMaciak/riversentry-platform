@@ -4,6 +4,21 @@ Read from `claude/admin-grid` (c4d1878) on 2026-12-31. Line numbers move after t
 check them before editing. Paths are under `src/RiverSentry.Web/Components/` unless shown.
 Effort: S under half a day, M one to two days, L more. Standard: `.claude/skills/ui-standard/`.
 
+## Done on `claude/ui-refresh` (2026-12-31)
+
+- #1 alarm banner and wording: Monitor uses `AlarmBanners`; the header line uses the same words. A
+  high-water alert is no longer called a flood alarm on Monitor or in the header.
+- #2 `TowerStatus.Look` and `StateBadge`; #7 `OpenTowerAsync`.
+- #3 and #4: the data tables are now the only list and edit screens for device types, licensed clients and
+  the audit log, and for users, families and areas as far as River Sentry administrators go (others keep
+  their short lists). Old addresses redirect. Kept: every detail page, towers, registering, trigger towers.
+- #10 only for licensed client keys and webhooks.
+- #9 `SaveButton`, #11 `Words.Count` and #12 `EmptyState`: started, not everywhere.
+- Phase 2 A: `wwwroot/look.css`, website only, proven by `ReleasedShellTests`.
+
+Open: #5, #6, #8, the rest of #10 (`TowerKeyPanel`, `RemotePanel`), #13 to #18, and per-screen layout work
+(tower detail facts in cards and tabs, sectioned forms, follow list split, map colours from tokens).
+
 **Constraint for all of it:** the released store app loads the production website (`?shell=mobile`
 without `appv`) and renders `RiverSentry.UI.Shared` components and CSS. Refactors must not change
 what it shows (`docs/mobile-app-compatibility.md`, `docs/platform-app.md`).

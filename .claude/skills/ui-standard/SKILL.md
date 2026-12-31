@@ -18,8 +18,9 @@ state at once and never be told more than we know.
    elevation, motion and every component. Dark and light, both.
 3. Follow the accessibility skill, `.claude/skills/accessibility/SKILL.md` (WCAG 2.2 AA; not repeated here).
 4. **Do not change what the released store app shows.** It loads the production website with
-   `?shell=mobile` and no `appv`, and renders `RiverSentry.UI.Shared` components. Scope new looks so
-   that shell keeps today's (tokens included: its CSS is the shared file). Read
+   `?shell=mobile` and no `appv`, and renders `RiverSentry.UI.Shared` components. New looks go in
+   `RiverSentry.Web/wwwroot/look.css` under `:root[data-look]`; `ReleasedShellTests` fails if one reaches
+   the store shell, which keeps today's (tokens included: its CSS is the shared file). Read
    `docs/mobile-app-compatibility.md` and `docs/platform-app.md`.
 
 ## Page layouts
