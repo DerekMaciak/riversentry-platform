@@ -29,3 +29,8 @@ Requirements and current state: [docs/requirements.md](docs/requirements.md). Pl
   never phone details, never old health as current. Their routes only read. [docs/licensed-api.md](docs/licensed-api.md).
 - No route may accept an anonymous write. `/api/v1` controllers derive from `V1Controller`.
 - Never show a tower as fine from old or missing data: use `ReportedState`.
+
+## Accessibility
+
+Target: WCAG 2.2 AA. Read [.claude/skills/accessibility](.claude/skills/accessibility/SKILL.md) before changing any screen;
+state per screen is in [docs/accessibility-status.md](docs/accessibility-status.md). Claim no compliance without a manual audit.
