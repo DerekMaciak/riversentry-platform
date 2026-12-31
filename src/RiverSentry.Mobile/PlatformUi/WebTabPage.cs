@@ -9,7 +9,7 @@ public sealed class WebTabPage : ContentPage
 
     public WebTabPage(string path)
     {
-        BackgroundColor = Color.FromArgb("#0d1117");
+        Look.Set(this, BackgroundColorProperty, RiverSentry.Mobile.Core.Palette.Bg);
         Shell.SetNavBarIsVisible(this, false);
         Content = _view;
         Load(path);

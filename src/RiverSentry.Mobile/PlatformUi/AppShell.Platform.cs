@@ -16,6 +16,7 @@ public partial class AppShell
     private void BuildPlatformTabs(MapPage mapPage)
     {
         _map = mapPage;
+        Look.TabBar(this);
 #if WINDOWS
         // MAUI has no native map on Windows.
         ContentPage map = _webMap = new WebTabPage("map");
