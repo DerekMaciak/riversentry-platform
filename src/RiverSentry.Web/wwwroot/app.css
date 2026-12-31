@@ -19,6 +19,8 @@ h1, h2, .device-name, .badge, .chip, .rows li, .check span { overflow-wrap: anyw
 .app { --alarm-h: 0px; --head: calc(57px + var(--alarm-h) + env(safe-area-inset-top)); }
 .app:has(.header-alarm) { --alarm-h: 48px; }
 .app-header { flex-wrap: wrap; }
+/* With the alarm line the header is 4 + 48 + 4 + 48 and its border: exactly --head, so menus and rails start under it. */
+.app-header:has(.header-alarm) { row-gap: 4px; padding-top: calc(4px + env(safe-area-inset-top)); }
 html:has(.app-header) { scroll-padding-top: 112px; }
 .brand-shield { display: none; height: 30px; width: auto; }
 .hamburger { display: none; }
@@ -237,7 +239,7 @@ body:has(.app) #rs-starting { display: none; }
 .account-button .avatar::before { content: attr(data-initials); }
 .account-button .account-name { max-width: 16ch; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
 .account-signin { flex: none; }
-.account-menu { position: fixed; inset: var(--head) max(8px, env(safe-area-inset-right)) auto auto; margin: 0; padding: 8px; width: min(280px, calc(100vw - 16px)); max-height: calc(100dvh - 72px); overflow: auto; background: var(--surface); color: var(--text); border: 1px solid var(--line); border-radius: 12px; box-shadow: 0 8px 24px rgba(0, 0, 0, .35); }
+.account-menu { position: fixed; inset: var(--head) max(8px, env(safe-area-inset-right)) auto auto; margin: 0; padding: 8px; width: min(280px, calc(100vw - 16px)); max-height: calc(100dvh - var(--head, 64px) - 8px); overflow: auto; background: var(--surface); color: var(--text); border: 1px solid var(--line); border-radius: 12px; box-shadow: 0 8px 24px rgba(0, 0, 0, .35); }
 .account-menu:popover-open { display: flex; flex-direction: column; gap: 2px; }
 .account-menu .account-who { display: flex; flex-direction: column; margin: 0; padding: 8px 12px; border-bottom: 1px solid var(--line); overflow-wrap: anywhere; }
 .account-menu a, .account-menu button { display: flex; align-items: center; gap: 12px; min-height: 48px; padding: 0 12px; border: 0; border-radius: 8px; background: none; color: var(--text); font: inherit; text-align: left; text-decoration: none; cursor: pointer; }
@@ -249,7 +251,7 @@ body:has(.app) #rs-starting { display: none; }
 
 /* Notification panel and list. */
 .notify-backdrop { position: fixed; inset: 0; background: rgb(0 0 0 / .45); z-index: 940; }
-.notify-panel { position: fixed; top: calc(60px + env(safe-area-inset-top)); right: 8px; bottom: 8px; width: min(440px, calc(100vw - 16px)); background: var(--bg); color: var(--text); border: 1px solid var(--line); border-radius: 12px; z-index: 950; overflow: auto; overscroll-behavior: contain; padding: 12px; display: flex; flex-direction: column; gap: 10px; text-align: left; font-weight: 400; }
+.notify-panel { position: fixed; top: calc(var(--head, 57px) + 3px); right: 8px; bottom: 8px; width: min(440px, calc(100vw - 16px)); background: var(--bg); color: var(--text); border: 1px solid var(--line); border-radius: 12px; z-index: 950; overflow: auto; overscroll-behavior: contain; padding: 12px; display: flex; flex-direction: column; gap: 10px; text-align: left; font-weight: 400; }
 .notify-panel > * { flex: none; }
 body.notify-open { overflow: hidden; }
 /* The panel is inside the header, which must then be above the bottom bar. */

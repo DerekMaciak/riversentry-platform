@@ -23,7 +23,11 @@ public class AccessibilityTests(SiteFixture site)
     /// </summary>
     private static readonly Dictionary<string, string> Routes = new()
     {
-        ["/"] = "/", ["/account"] = "/account", ["/alarms"] = "/alarms", ["/alerts"] = "/alerts",
+        ["/"] = "/", ["/account"] = "/account", ["/admin"] = "/admin",
+        ["/admin/api-clients"] = "/admin/api-clients", ["/admin/areas"] = "/admin/areas",
+        ["/admin/audit"] = "/admin/audit", ["/admin/device-types"] = "/admin/device-types",
+        ["/admin/families"] = "/admin/families", ["/admin/towers"] = "/admin/towers", ["/admin/users"] = "/admin/users",
+        ["/alarms"] = "/alarms", ["/alerts"] = "/alerts",
         ["/api-clients"] = "/api-clients", ["/api-clients/{Id:guid}"] = "/api-clients/{none}",
         ["/areas"] = "/areas", ["/areas/{Id:guid}"] = "/areas/{area}", ["/audit"] = "/audit",
         ["/device-types"] = "/device-types", ["/device/{DeviceId:guid}"] = "/device/{tower}",

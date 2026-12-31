@@ -32,9 +32,13 @@ public class AdminDataScreenTests(SiteFixture site)
     private static async Task FitsAsync(SitePage browser)
     {
         await browser.AssertHealthyAsync();
+        // A dialog grows from 90% to full size as it opens: measured part way, its buttons read as too small.
+        await browser.Page.WaitForFunctionAsync(
+            "() => document.getAnimations().every(a => a.playState !== 'running' || a.effect.getComputedTiming().endTime === Infinity)");
         var layout = await browser.Page.EvaluateAsync<System.Text.Json.JsonElement>(RoleScreenTests.Measure);
         Assert.True(layout.GetProperty("wide").GetInt32() <= 1, "The page scrolls sideways.");
-        Assert.Empty(layout.GetProperty("small").EnumerateArray().Select(s => s.GetString()));
+        var small = string.Join("\n", layout.GetProperty("small").EnumerateArray().Select(s => s.GetString()));
+        Assert.True(small.Length == 0, $"Small controls on {browser.Page.Url}:\n{small}");
     }
 
     [Theory]

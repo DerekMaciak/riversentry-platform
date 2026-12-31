@@ -13,7 +13,7 @@ Methods used so far:
 
 ## Website pages
 
-All 36 routes pass **axe** (no violations on 2026-12-31) and **reflow**, and a new route fails the test until added. What axe saw is the
+All 44 routes pass **axe** (no violations on 2026-12-31) and **reflow**, and a new route fails the test until added. What axe saw is the
 page as first loaded with the test data: forms, sections and dialogs that open later were not scanned
 (except one confirm dialog), and pages opened with no matching record show only "not found".
 
@@ -32,6 +32,7 @@ page as first loaded with the test data: forms, sections and dialogs that open l
 | `/families`, `/families/{id}` | | 3, 7 |
 | `/users`, `/users/{id}` | | 3, 8 (grids being changed) |
 | `/areas`, `/areas/{id}` | | 3 |
+| `/admin`, `/admin/*` (data tables) | scanned by axe as administrator and signed out | 6, 8 |
 | `/api-clients` | | |
 | `/api-clients/{id}` | scanned as "not found" only | 3, 6 |
 | `/tower-keys`, `/tower-keys/{id}` | | 3, 6 |
