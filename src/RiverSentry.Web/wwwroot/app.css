@@ -2,6 +2,8 @@
 .top { display: flex; align-items: center; gap: 12px; min-height: 56px; padding: env(safe-area-inset-top) max(16px, env(safe-area-inset-right)) 0 max(16px, env(safe-area-inset-left)); background: var(--surface); border-bottom: 1px solid var(--line); position: sticky; top: 0; z-index: 500; }
 .brand { display: flex; align-items: center; min-height: 48px; }
 .brand-logo { height: 36px; width: auto; }
+/* The logo's lettering is white, so on a light page it sits on its own dark plate. */
+:root[data-theme="light"] .brand-logo { box-sizing: content-box; padding: 3px 8px; background: #151b23; border-radius: 8px; }
 .mobile-logo { height: 30px; width: auto; flex: none; }
 .titles { flex: 1; min-width: 0; display: block; }
 .upd { display: block; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }

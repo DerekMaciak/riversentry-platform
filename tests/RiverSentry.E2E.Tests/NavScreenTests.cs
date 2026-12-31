@@ -114,6 +114,7 @@ public class NavScreenTests(SiteFixture site)
         await Filter(towers).FillAsync("zzz");
         await Expect(towers).ToContainTextAsync("No module matches.");
         await Filter(towers).FillAsync("");
+        await Expect(towers.GetByRole(AriaRole.Link).First).ToHaveTextAsync("Towers");
         await ShotAsync(page, "rail-dark");
         await FitsAsync(page);
         await Accessibility.AssertAsync(page, "rail and pane, dark", ".nav-rail");
