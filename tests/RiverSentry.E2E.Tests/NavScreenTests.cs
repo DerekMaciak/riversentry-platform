@@ -119,9 +119,13 @@ public class NavScreenTests(SiteFixture site)
         await FitsAsync(page);
         await Accessibility.AssertAsync(page, "rail and pane, dark", ".nav-rail");
 
-        var broken = await page.EvaluateAsync<string[]>(
-            "() => [...document.querySelectorAll('.app-button span')].filter(s => s.scrollWidth > s.parentElement.clientWidth || s.offsetHeight > 20).map(s => s.textContent)");
-        Assert.Empty(broken);
+        const string Broken =
+            "() => [...document.querySelectorAll('.app-button span')].filter(s => s.scrollWidth > s.parentElement.clientWidth || s.getBoundingClientRect().width > s.parentElement.clientWidth || s.offsetHeight > 20).map(s => s.textContent)";
+        Assert.Empty(await page.EvaluateAsync<string[]>(Broken));
+        // The longest name is widest when it is where you are, in bold.
+        await OpenAsync(page, "/admin");
+        await Expect(App(page, "Administration")).ToHaveAttributeAsync("aria-current", "true");
+        Assert.Empty(await page.EvaluateAsync<string[]>(Broken));
 
         await page.EmulateMediaAsync(new() { ColorScheme = ColorScheme.Light });
         await page.WaitForFunctionAsync("() => document.documentElement.dataset.theme === 'light'");

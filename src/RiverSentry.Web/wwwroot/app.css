@@ -16,7 +16,7 @@ h1, h2, .device-name, .badge, .chip, .rows li, .check span { overflow-wrap: anyw
 .sheet nav a[aria-current] { background: var(--surface2); color: var(--accent); font-weight: 700; box-shadow: inset 3px 0 var(--accent); }
 
 /* --head is what the sticky header takes, with the alarm line when there is one. */
-.app { --rail: 80px; --pane: 232px; --alarm-h: 0px; --head: calc(64px + var(--alarm-h) + env(safe-area-inset-top)); }
+.app { --rail: 84px; --pane: 232px; --alarm-h: 0px; --head: calc(64px + var(--alarm-h) + env(safe-area-inset-top)); }
 .app:has(.header-alarm) { --alarm-h: 48px; }
 .app-header { flex-wrap: wrap; }
 /* The first row is 64px and the alarm line sits right under it: together exactly --head, so menus and rails start
@@ -34,6 +34,9 @@ html:has(.app-header) { scroll-padding-top: 112px; }
 .nav-rail li { padding: 0 2px; }
 .app-button { position: relative; display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 3px; width: 100%; min-height: 52px; padding: 5px 0; background: none; border: 0; border-radius: 10px; color: var(--text2); font: inherit; font-size: .6875rem; line-height: 1.2; text-align: center; white-space: nowrap; cursor: pointer; }
 .app-button .ic { width: 22px; height: 22px; }
+/* The names must fit the narrow rail whole, so they use faces of known width: the system's own face can be far wider
+   (DejaVu on Linux). "Administration", bold when it is where you are, is the longest. */
+.app-button span { font-family: "Segoe UI", Roboto, Arial, "Liberation Sans", sans-serif; }
 .app-button:hover, .rail-toggle:hover, .app-pane a:hover, .drawer a:hover { background: var(--surface2); }
 .app-button.open { background: var(--surface2); color: var(--text); }
 .app-pane { position: fixed; inset: var(--head) auto 0 var(--rail); width: var(--pane); height: auto; margin: 0; padding: 8px 6px; border: 0; border-right: 1px solid var(--line); background: var(--surface); color: var(--text); overflow-y: auto; }
@@ -291,6 +294,8 @@ body.notify-open .top { z-index: 960; }
 .entry.on { border-left: 4px solid var(--alarm); padding-left: 8px; }
 .entry.drill-on { border-left-style: dashed; }
 .entry-badges { display: flex; flex-wrap: wrap; gap: 6px; margin-top: 4px; }
+/* A long state ("Alarm on ...") wraps inside the panel: with wider fonts it is longer than a phone is wide. */
+.entry-badges .badge { max-width: 100%; white-space: normal; }
 .entry-more { display: flex; flex-wrap: wrap; gap: 8px; align-items: flex-start; justify-content: space-between; }
 .entry-more details { flex: 1 1 200px; min-width: 0; }
 .entry-more summary { min-height: 44px; display: flex; align-items: center; gap: 6px; cursor: pointer; }

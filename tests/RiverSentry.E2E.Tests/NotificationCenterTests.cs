@@ -88,7 +88,11 @@ public class NotificationCenterTests(SiteFixture site)
                 const box = el.getBoundingClientRect();
                 if (box.height < 44 || box.width < 44) bad.push(`small: ${el.textContent.trim().slice(0, 40)} ${box.width}x${box.height}`);
             }
-            if (panel.scrollWidth > panel.clientWidth) bad.push('scrolls sideways');
+            if (panel.scrollWidth > panel.clientWidth) {
+                const edge = panel.getBoundingClientRect().left + panel.clientWidth - parseFloat(getComputedStyle(panel).paddingRight);
+                const wide = [...panel.querySelectorAll('*')].filter(e => e.checkVisibility() && e.getBoundingClientRect().right > edge + 1);
+                bad.push(`scrolls sideways by ${panel.scrollWidth - panel.clientWidth}: ` + wide.slice(0, 5).map(e => `${e.tagName.toLowerCase()}.${e.className} ${Math.round(e.getBoundingClientRect().width)} '${e.textContent.trim().slice(0, 25)}'`).join(', '));
+            }
             return bad;
         }
         """;
