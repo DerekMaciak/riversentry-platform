@@ -24,8 +24,8 @@ html:has(.app-header) { scroll-padding-top: 112px; }
 .hamburger { display: none; }
 
 .nav-rail { position: fixed; top: var(--head); bottom: 0; left: 0; width: 96px; background: var(--surface); border-right: 1px solid var(--line); overflow-y: auto; z-index: 400; }
-.nav-rail > ul { list-style: none; margin: 0; padding: 8px 4px; display: flex; flex-direction: column; gap: 4px; }
-.app-button { display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 4px; width: 100%; min-height: 64px; padding: 6px 2px; background: none; border: 0; border-radius: 8px; color: var(--text); font: inherit; font-size: .75rem; line-height: 1.2; text-align: center; overflow-wrap: anywhere; cursor: pointer; }
+.nav-rail > ul { list-style: none; margin: 0; padding: 8px 2px; display: flex; flex-direction: column; gap: 4px; }
+.app-button { display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 4px; width: 100%; min-height: 64px; padding: 6px 0; background: none; border: 0; border-radius: 8px; color: var(--text); font: inherit; font-size: .75rem; line-height: 1.2; text-align: center; overflow-wrap: anywhere; cursor: pointer; }
 .app-button .ic { width: 24px; height: 24px; }
 .app-button:hover, .app-pane a:hover, .drawer a:hover, .pane-pin:hover { background: var(--surface2); }
 /* Where you are is marked by a bar and bold type as well as the colour. */
