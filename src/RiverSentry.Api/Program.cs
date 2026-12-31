@@ -41,6 +41,7 @@ builder.Services.AddScoped<LiveViews>();
 builder.Services.AddScoped<MonitorViews>();
 builder.Services.AddScoped<EventViews>();
 builder.Services.AddScoped<NotificationEvaluator>();
+builder.Services.AddScoped<NotificationFeed>();
 builder.Services.AddSingleton<NotificationSignal>();
 builder.Services.AddSingleton<FollowEntitlements>();
 builder.Services.AddHostedService<NotificationWorker>();

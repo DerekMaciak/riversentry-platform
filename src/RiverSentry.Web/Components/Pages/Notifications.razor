@@ -8,117 +8,21 @@
         <h1>Notifications</h1>
         <div class="actions">
             <a class="btn" href="@Shell.Href("following")">What I follow</a>
-            @if (_data is { Unread: > 0 })
-            {
-                <button type="button" class="btn" disabled="@Saving" @onclick="ReadAllAsync">Mark all as read</button>
-            }
         </div>
     </div>
-    <ChannelNote Channels="_data!.Channels" />
-    <ActionNote Error="@ActionError" Done="@ActionDone" />
-
+    <ChannelNote Channels="_channels!" />
     <section class="card">
-        @if (_data.Items.Count == 0)
-        {
-            <p class="muted">Nothing has been sent to you. That does not mean nothing has happened: follow towers, families or areas to be told.</p>
-        }
-        <ul class="rows">
-            @foreach (var item in _data.Items)
-            {
-                <li @key="item.Id">
-                    <button type="button" class="row notification @(item.ReadAt is null ? "unread" : "")" @onclick="() => OpenAsync(item)">
-                        <Icon Name="@IconFor(item.Kind)" />
-                        <span class="grow">
-                            <b>@item.Title</b>
-                            <span class="small">@item.Body</span>
-                            <span class="small muted">@Clock.When(item.OccurredAt)</span>
-                        </span>
-                        <span class="row-end">
-                            @if (item.ReadAt is null)
-                            {
-                                <span class="badge plain">New</span>
-                            }
-                            @if (item.Verified == false)
-                            {
-                                <span class="badge unknown">Unverified</span>
-                            }
-                        </span>
-                    </button>
-                </li>
-            }
-        </ul>
+        <NotificationFeed />
     </section>
-    @if (_page > 1 || _data.More)
-    {
-        <div class="actions">
-            @if (_page > 1)
-            {
-                <button type="button" class="btn" @onclick="() => TurnAsync(-1)">Newer</button>
-            }
-            @if (_data.More)
-            {
-                <button type="button" class="btn" @onclick="() => TurnAsync(1)">Older</button>
-            }
-        </div>
-    }
 </PageFrame>
 
 @code {
-    private NotificationPageDto? _data;
-    private int _page = 1;
+    private NotificationChannelsDto? _channels;
 
     protected override string Title => "Notifications";
     protected override bool RequiresSignIn => true;
-    protected override TimeSpan? RefreshEvery => TimeSpan.FromSeconds(20);
-    protected override bool Live => true;
 
+    // The list reads and refreshes itself.
     protected override async Task LoadAsync() =>
-        _data = await Api.GetAsync<NotificationPageDto>($"api/v1/notifications?page={_page}");
-
-    private static string IconFor(string kind) => kind switch
-    {
-        "alarm" => "alarm",
-        "drill" or "drillEnded" => "drill",
-        "notHeard" => "unknown",
-        "fault" => "fault",
-        "disarmed" or "remoteDisabled" => "offline",
-        "remoteProblem" => "fault",
-        "remoteRequested" or "remoteEnabled" or "remoteSilenced" => "tower",
-        _ => "bell"
-    };
-
-    private async Task TurnAsync(int by)
-    {
-        _page += by;
-        await ReloadAsync();
-    }
-
-    private async Task ReadAllAsync()
-    {
-        var upTo = Uri.EscapeDataString(_data!.Items.Count == 0 || _page > 1
-            ? LoadedAt!.Value.ToString("O")
-            : _data.Items.Max(i => i.CreatedAt).ToString("O"));
-        await ActAsync(() => Api.SendAsync(HttpMethod.Post, $"api/v1/notifications/read-all?before={upTo}"), "Marked as read.");
-    }
-
-    private async Task OpenAsync(NotificationDto item)
-    {
-        if (item.ReadAt is null)
-        {
-            try
-            {
-                await Api.SendAsync(HttpMethod.Post, $"api/v1/notifications/{item.Id}/read");
-            }
-            catch (ApiProblem)
-            {
-                // It stays unread; the tower still opens.
-            }
-        }
-        if (Shell.IsShell)
-        {
-            await JS.InvokeVoidAsync("rsBridge", $"app://device/{item.TowerId}");
-            await ReloadAsync();
-        }
-        else Shell.Go($"device/{item.TowerId}");
-    }
+        _channels = (await Api.GetAsync<NotificationPageDto>("api/v1/notifications?pageSize=1")).Channels;
 }

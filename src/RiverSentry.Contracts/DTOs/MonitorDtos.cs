@@ -78,4 +78,8 @@ public sealed record NotificationChannelsDto(bool InApp, bool Push, bool Email);
 public sealed record NotificationPageDto(
     int Unread, IReadOnlyList<NotificationDto> Items, bool More, NotificationChannelsDto Channels);
 
-public sealed record UnreadDto(int Unread);
+/// <param name="Unread">Unread lines.</param>
+/// <param name="Entries">Entries with something unread.</param>
+/// <param name="Alarms">Real alarms (not drills) on now among the caller's notifications, read or not.</param>
+/// <param name="AlarmId">The newest of those, so that a new one can be announced.</param>
+public sealed record UnreadDto(int Unread, int Entries = 0, int Alarms = 0, Guid? AlarmId = null, string? AlarmTitle = null);

@@ -1,0 +1,426 @@
+@inject PlatformApi Api
+@inject ShellState Shell
+@inject ClientClock Clock
+@inject LiveUpdates Updates
+@inject IJSRuntime JS
+@implements IDisposable
+
+@* The inbox, on the Notifications page and in the bell's panel. Alarms that are on come first and are never
+   filtered, paged away or cleared by reading. A failed read keeps what was there and says it is old. *@
+<div class="feed" @ref="_root" tabindex="-1">
+    @* The page says this in its own note above the list. *@
+    @if (Compact)
+    {
+        <p class="feed-warning" role="note">Notifications are a convenience. The tower sirens and lights are the warning.</p>
+    }
+
+    @if (_feed is null)
+    {
+        <p class="muted" role="@(_failed ? "alert" : "status")">
+            @if (_failed)
+            {
+                <text>Your notifications could not be read. This does not mean there is no alarm.</text>
+            }
+            else
+            {
+                <text>Reading your notifications. Nothing is known yet.</text>
+            }
+        </p>
+        @if (_failed)
+        {
+            <button type="button" class="btn" @onclick="ReloadAsync">Try again</button>
+        }
+    }
+    else
+    {
+        @if (_failed)
+        {
+            <div class="alert warn" role="alert">
+                <Icon Name="offline" />
+                <div class="body">
+                    <strong class="head">Not updating.</strong>
+                    Read at @Clock.Time(_feed.At). Newer alarms are not shown.
+                    <br /><button type="button" class="btn" @onclick="ReloadAsync">Try again</button>
+                </div>
+            </div>
+        }
+        @if (_problem is not null)
+        {
+            <p class="alert warn" role="alert">@_problem</p>
+        }
+        @if (_feed.Active.Count > 0)
+        {
+            <section class="feed-pinned" aria-label="Alarms on now">
+                <h2 class="small">Alarms on now</h2>
+                <ul class="rows">
+                    @foreach (var entry in _feed.Active)
+                    {
+                        <li @key="Key(entry)">@Entry(entry)</li>
+                    }
+                </ul>
+            </section>
+        }
+
+        <div class="feed-tabs" role="group" aria-label="Show">
+            @foreach (var (key, label) in Tabs)
+            {
+                <button type="button" class="btn" aria-pressed="@(_tab == key ? "true" : "false")"
+                        @onclick="() => ShowAsync(key)">@label</button>
+            }
+        </div>
+        @if (_feed.Families.Count > 0 || _feed.Areas.Count > 0 || _family.Length > 0 || _area.Length > 0)
+        {
+            <div class="feed-filters">
+                <label class="field">
+                    <span>Family</span>
+                    <select value="@_family" @onchange="e => FilterAsync(e.Value?.ToString(), _area)">
+                        <option value="">Every family</option>
+                        @foreach (var family in _feed.Families)
+                        {
+                            <option value="@family.Id">@family.Name</option>
+                        }
+                    </select>
+                </label>
+                <label class="field">
+                    <span>Area</span>
+                    <select value="@_area" @onchange="e => FilterAsync(_family, e.Value?.ToString())">
+                        <option value="">Every area</option>
+                        @foreach (var area in _feed.Areas)
+                        {
+                            <option value="@area.Id">@area.Name</option>
+                        }
+                    </select>
+                </label>
+            </div>
+        }
+
+        @if (_feed.Unread > 0)
+        {
+            <div class="actions">
+                <button type="button" class="btn" disabled="@_busy" @onclick="ReadAllAsync">Mark all as read</button>
+            </div>
+        }
+
+        @if (_feed.Items.Count == 0)
+        {
+            <p class="muted feed-empty">@EmptyText</p>
+        }
+        <ul class="rows feed-items">
+            @foreach (var entry in _feed.Items)
+            {
+                <li @key="Key(entry)">@Entry(entry)</li>
+            }
+        </ul>
+        @if (!Compact && (_page > 1 || _feed.More))
+        {
+            <div class="actions">
+                @if (_page > 1)
+                {
+                    <button type="button" class="btn" @onclick="() => TurnAsync(-1)">Newer</button>
+                }
+                @if (_feed.More)
+                {
+                    <button type="button" class="btn" @onclick="() => TurnAsync(1)">Older</button>
+                }
+            </div>
+        }
+    }
+    <p class="sr-only feed-said" role="status">@_said</p>
+</div>
+
+@code {
+    /// <summary>In the panel: only the latest few, with no pages.</summary>
+    [Parameter] public bool Compact { get; set; }
+
+    /// <summary>After something was marked as read.</summary>
+    [Parameter] public EventCallback OnChanged { get; set; }
+
+    private static readonly (string Key, string Label)[] Tabs =
+        [("all", "All"), ("unread", "Unread"), ("alarms", "Alarms"), ("faults", "Faults"), ("admin", "Admin")];
+
+    private NotificationFeedDto? _feed;
+    private bool _failed;
+    private bool _busy;
+    private string? _problem;
+    private string _said = "";
+    private string _tab = "all";
+    private string _family = "";
+    private string _area = "";
+    private int _page = 1;
+    private int _asked;
+    private Guid? _focusOn;
+    private bool _focusList;
+    private ElementReference _root;
+    private readonly Dictionary<Guid, ElementReference> _rows = [];
+    private readonly CancellationTokenSource _closed = new();
+
+    // The oldest update shown names the entry: it stays when new ones arrive.
+    private static Guid Key(NotificationEntryDto entry) => entry.Updates[^1].Id;
+
+    private string EmptyText
+    {
+        get
+        {
+            var filtered = _family.Length > 0 || _area.Length > 0;
+            if (_feed!.Active.Count > 0 && _tab == "all" && !filtered) return "Nothing else has been sent to you.";
+            return _tab switch
+            {
+                "unread" => "Nothing unread here.",
+                "alarms" => "No earlier alarms have been sent to you here. That does not mean there have been none.",
+                "faults" => "No faults have been sent to you here. That does not mean every tower is working.",
+                "admin" => "No remote commands here. They are told to River Sentry administrators and family owners.",
+                _ when filtered => "Nothing has been sent to you for this choice.",
+                _ => "Nothing has been sent to you. That does not mean nothing has happened: follow towers, families or areas to be told."
+            };
+        }
+    }
+
+    protected override async Task OnInitializedAsync() => await ReloadAsync();
+
+    protected override async Task OnAfterRenderAsync(bool firstRender)
+    {
+        // The button that was pressed may be gone: the focus stays on its entry.
+        if (_focusOn is { } key)
+        {
+            _focusOn = null;
+            if (_rows.TryGetValue(key, out var row))
+            {
+                try
+                {
+                    await row.FocusAsync();
+                }
+                catch (Exception ex) when (ex is JSException or InvalidOperationException)
+                {
+                }
+            }
+        }
+        // "Mark all as read" goes away once it has worked.
+        if (_focusList)
+        {
+            _focusList = false;
+            await _root.FocusAsync();
+        }
+        if (!firstRender) return;
+        Updates.Changed += OnTowersChanged;
+        _ = RepeatAsync();
+        if (!Clock.IsKnown)
+        {
+            await Clock.LearnAsync(JS);
+            StateHasChanged();
+        }
+    }
+
+    public async Task ReloadAsync()
+    {
+        var mine = ++_asked;
+        var path = $"api/v1/notifications/feed?tab={_tab}&page={_page}&pageSize={(Compact ? 8 : 20)}"
+            + (_family.Length > 0 ? $"&familyId={Uri.EscapeDataString(_family)}" : "")
+            + (_area.Length > 0 ? $"&areaId={Uri.EscapeDataString(_area)}" : "");
+        try
+        {
+            var read = await Api.GetAsync<NotificationFeedDto>(path);
+            if (mine != _asked) return;
+            _feed = read;
+            _failed = false;
+        }
+        catch (Exception ex) when (ex is ApiProblem or HttpRequestException or TaskCanceledException
+            or System.Text.Json.JsonException)
+        {
+            if (mine == _asked) _failed = true;
+        }
+    }
+
+    private void OnTowersChanged() => _ = RefreshAsync(TimeSpan.FromSeconds(2));
+
+    private async Task RefreshAsync(TimeSpan after)
+    {
+        try
+        {
+            await Task.Delay(after, _closed.Token);
+            await InvokeAsync(async () =>
+            {
+                await ReloadAsync();
+                StateHasChanged();
+            });
+        }
+        catch (Exception ex) when (ex is OperationCanceledException or ObjectDisposedException)
+        {
+        }
+    }
+
+    private async Task RepeatAsync()
+    {
+        using var timer = new PeriodicTimer(TimeSpan.FromSeconds(20));
+        try
+        {
+            while (await timer.WaitForNextTickAsync(_closed.Token)) await RefreshAsync(TimeSpan.Zero);
+        }
+        catch (OperationCanceledException)
+        {
+        }
+    }
+
+    private void Say()
+    {
+        if (_feed is null || _failed) return;
+        var shown = _feed.Items.Count;
+        _said = $"{shown} {(shown == 1 ? "entry" : "entries")} shown"
+            + (_feed.Active.Count > 0 ? $", and {_feed.Active.Count} on now above." : ".");
+    }
+
+    private async Task ShowAsync(string tab)
+    {
+        (_tab, _page) = (tab, 1);
+        await ReloadAsync();
+        Say();
+    }
+
+    private async Task FilterAsync(string? family, string? area)
+    {
+        (_family, _area, _page) = (family ?? "", area ?? "", 1);
+        await ReloadAsync();
+        Say();
+    }
+
+    private async Task TurnAsync(int by)
+    {
+        _page += by;
+        await ReloadAsync();
+        Say();
+    }
+
+    private async Task ReadAllAsync()
+    {
+        if (await SendAsync($"api/v1/notifications/read-all?before={Uri.EscapeDataString(_feed!.At.ToString("O"))}"))
+        {
+            _said = "Marked as read.";
+            _focusList = true;
+        }
+    }
+
+    private async Task ReadAsync(NotificationEntryDto entry)
+    {
+        if (!await SendAsync($"api/v1/notifications/entries/{entry.Id}/read")) return;
+        _said = "Marked as read.";
+        _focusOn = Key(entry);
+    }
+
+    private async Task<bool> SendAsync(string path)
+    {
+        if (_busy) return false;
+        _busy = true;
+        _problem = null;
+        try
+        {
+            await Api.SendAsync(HttpMethod.Post, path);
+            await ReloadAsync();
+            await OnChanged.InvokeAsync();
+            return true;
+        }
+        catch (ApiProblem problem)
+        {
+            _problem = $"Not marked as read. {problem.Message}";
+            return false;
+        }
+        finally
+        {
+            _busy = false;
+        }
+    }
+
+    private async Task OpenAsync(NotificationEntryDto entry)
+    {
+        // It stays unread if this fails; the tower still opens.
+        if (entry.Unread > 0) await SendAsync($"api/v1/notifications/entries/{entry.Id}/read");
+        if (Shell.IsShell) await JS.InvokeVoidAsync("rsBridge", $"app://device/{entry.TowerId}");
+        else Shell.Go($"device/{entry.TowerId}");
+    }
+
+    private static (string Text, string Style) StateWords(NotificationEntryDto entry) => entry.State switch
+    {
+        "on" => entry.Drill ? ("Drill on", "drill") : ("Alarm on", "alarm"),
+        "onNotCurrent" => (entry.Drill ? "Drill on · nothing current from the tower" : "Alarm on · nothing current from the tower",
+            entry.Drill ? "drill" : "alarm"),
+        "ended" => ("Ended", "plain"),
+        "open" => ("Still reported", "fault"),
+        "cleared" => ("Reported over", "plain"),
+        "notKnown" => ("State now not known", "unknown"),
+        _ => ("", "")
+    };
+
+    private static string IconFor(NotificationEntryDto entry) => entry.Category switch
+    {
+        "alarm" => entry.Drill ? "drill" : "alarm",
+        "admin" => "tower",
+        _ => entry.Updates[0].Kind switch
+        {
+            "notHeard" or "heardAgain" => "unknown",
+            "disarmed" or "armed" => "offline",
+            _ => "fault"
+        }
+    };
+
+    private RenderFragment Entry(NotificationEntryDto entry) => __builder =>
+    {
+        var (words, style) = StateWords(entry);
+        var on = entry.State is "on" or "onNotCurrent";
+        var key = Key(entry);
+        <div class="entry @(on ? (entry.Drill ? "on drill-on" : "on") : "")">
+            <button type="button" class="row notification @(entry.Unread > 0 ? "unread" : "")"
+                    @ref="_rows[key]" @onclick="() => OpenAsync(entry)">
+                <Icon Name="@IconFor(entry)" />
+                <span class="grow">
+                    <b>@entry.Title</b>
+                    <span class="small">@entry.Body</span>
+                    <span class="small muted">@Clock.When(entry.OccurredAt)</span>
+                    <span class="entry-badges">
+                        @if (words.Length > 0)
+                        {
+                            <span class="badge @style">@words</span>
+                        }
+                        @if (entry.Unread > 0)
+                        {
+                            <span class="badge plain">New</span>
+                        }
+                        @if (entry.Verified == false)
+                        {
+                            <span class="badge unknown">Unverified</span>
+                        }
+                    </span>
+                </span>
+            </button>
+            <div class="entry-more">
+                @if (entry.Updates.Count > 1)
+                {
+                    <details>
+                        <summary>@entry.Updates.Count updates</summary>
+                        <ul>
+                            @foreach (var update in entry.Updates)
+                            {
+                                <li class="small">
+                                    <b>@update.Title</b> @update.Body
+                                    <span class="muted">@Clock.When(update.OccurredAt)</span>
+                                    @if (update.Verified == false)
+                                    {
+                                        <span class="badge unknown">Unverified</span>
+                                    }
+                                </li>
+                            }
+                        </ul>
+                    </details>
+                }
+                @if (entry.Unread > 0)
+                {
+                    <button type="button" class="btn mark-read" disabled="@_busy" aria-label="Mark as read: @entry.Title"
+                            @onclick="() => ReadAsync(entry)">Mark as read</button>
+                }
+            </div>
+        </div>
+    };
+
+    public void Dispose()
+    {
+        Updates.Changed -= OnTowersChanged;
+        _closed.Cancel();
+    }
+}

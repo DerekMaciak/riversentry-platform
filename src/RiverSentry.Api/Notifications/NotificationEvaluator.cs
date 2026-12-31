@@ -119,7 +119,11 @@ public sealed class NotificationEvaluator(
     public Task<int> ForgetOldAsync(CancellationToken ct)
     {
         var before = DateTime.UtcNow - KeptFor;
-        return db.UserNotifications.Where(n => n.CreatedAt < before).ExecuteDeleteAsync(ct);
+        // However old, what is about an alarm still on is kept: it is pinned until the alarm ends.
+        return db.UserNotifications.Where(n => n.CreatedAt < before
+                && !db.IncidentTowers.Any(p => p.IncidentId == n.SubjectId && p.IsActive)
+                && !db.AlertEvents.Any(a => a.Id == n.SubjectId && a.ResolvedAt == null))
+            .ExecuteDeleteAsync(ct);
     }
 
     private static FollowEvents BitFor(NotificationKind kind) => kind switch

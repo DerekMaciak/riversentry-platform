@@ -37,6 +37,10 @@
     {
         <p class="muted">You follow nothing, so no notifications are made for you.</p>
     }
+    @if (_follows.Count > 0)
+    {
+        <p class="small muted">Where follows overlap, you are told what any of them asks for. Remote commands are told to River Sentry administrators and family owners whatever is ticked here.</p>
+    }
     <div class="card-grid">
         @foreach (var follow in _follows)
         {
@@ -56,6 +60,11 @@
                         </label>
                     }
                 </fieldset>
+                <p class="small how-told"><b>How you hear:</b> in River Sentry only. Push messages and e-mail are not available.</p>
+                @if (follow.Name is not null && !follow.Events.Contains("alarm"))
+                {
+                    <p class="small alarms-off"><b>Alarms are off for this follow.</b> Its alarms are not listed or pinned because of it.</p>
+                }
                 <div class="actions">
                     @if (follow.Name is not null)
                     {

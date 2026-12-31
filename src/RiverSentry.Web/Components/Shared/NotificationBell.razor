@@ -1,33 +1,69 @@
-@implements IDisposable
+@implements IAsyncDisposable
 @inject Session Session
 @inject PlatformApi Api
 @inject ShellState Shell
 @inject NavigationManager Nav
 @inject LiveUpdates Updates
+@inject IJSRuntime JS
 
-@* Unread notifications. A count that could not be read is shown as not known, never as none. *@
+@* Unread notifications, and a panel with the latest without leaving the page (the whole screen on a phone).
+   A count that could not be read is shown as not known, never as none. An alarm that is on shows on the bell
+   even after it was read, and a new one is announced to screen readers. *@
 @if (_signedIn)
 {
-    <a class="iconbtn bell" href="@Shell.Href("notifications")" aria-label="@Label" title="@Label">
+    <a @ref="_bell" class="iconbtn bell" href="@Shell.Href("notifications")" aria-label="@Label" title="@Label"
+       aria-haspopup="dialog" aria-expanded="@(_open ? "true" : "false")"
+       @onclick="ToggleAsync" @onclick:preventDefault>
         <Icon Name="bell" />
-        @if (_unread is null)
+        @if (_count is null)
         {
             <span class="bell-count unknown">?</span>
         }
-        else if (_unread > 0)
+        else if (_count.Entries > 0)
         {
-            <span class="bell-count">@(_unread > 99 ? "99+" : _unread.ToString())</span>
+            <span class="bell-count">@(_count.Entries > 99 ? "99+" : _count.Entries.ToString())</span>
+        }
+        else if (_count.Alarms > 0)
+        {
+            <span class="bell-count">!</span>
         }
     </a>
+    @* Not role="alert": an empty one on every page would pass for an alert that is showing.
+       One region outside and one inside the dialog: while the dialog is open, only what is inside it is read. *@
+    <span class="sr-only alarm-said" aria-live="assertive" aria-atomic="true">@(_open ? "" : _announce)</span>
+    @if (_open)
+    {
+        <div class="notify-backdrop" @onclick="CloseAsync"></div>
+        <div @ref="_panel" class="notify-panel" role="dialog" aria-modal="true" aria-labelledby="notify-title" tabindex="-1">
+            <div class="cardhead">
+                <h2 id="notify-title">Notifications</h2>
+                <button type="button" class="btn" @onclick="CloseAsync">Close</button>
+            </div>
+            <span class="sr-only alarm-said" aria-live="assertive" aria-atomic="true">@_announce</span>
+            <NotificationFeed Compact="true" OnChanged="ReadCountAsync" />
+            <div class="actions">
+                <a class="btn" href="@Shell.Href("notifications")" @onclick="CloseAsync">See all notifications</a>
+                <a class="btn" href="@Shell.Href("following")" @onclick="CloseAsync">What I follow</a>
+            </div>
+        </div>
+    }
 }
 
 @code {
     private bool _signedIn;
-    private int? _unread;
+    private UnreadDto? _count;
+    private bool _open;
+    private bool _focus;
+    private bool _rendered;
+    private Guid? _announced;
+    private string _announce = "";
+    private ElementReference _bell;
+    private ElementReference _panel;
+    private IJSObjectReference? _module;
     private readonly CancellationTokenSource _closed = new();
 
-    private string Label => _unread is null ? "Notifications: the count could not be read"
-        : $"Notifications: {_unread} unread";
+    private string Label => _count is null ? "Notifications: the count could not be read"
+        : (_count.Alarms > 0 ? "Alarm on. " : "") + $"Notifications: {_count.Entries} unread";
 
     protected override async Task OnInitializedAsync()
     {
@@ -36,41 +72,94 @@
         await ReadAsync();
     }
 
-    protected override void OnAfterRender(bool firstRender)
+    protected override async Task OnAfterRenderAsync(bool firstRender)
     {
-        if (!firstRender || !_signedIn) return;
-        Updates.Changed += OnChanged;
-        Nav.LocationChanged += OnNavigated;
-        _ = RepeatAsync();
+        if (!_signedIn) return;
+        if (firstRender)
+        {
+            _rendered = true;
+            Updates.Changed += OnChanged;
+            Nav.LocationChanged += OnNavigated;
+            _ = RepeatAsync();
+            // The region must be on the page before its words change.
+            if (Announce()) StateHasChanged();
+        }
+        if (_focus && _open)
+        {
+            _focus = false;
+            _module ??= await JS.InvokeAsync<IJSObjectReference>("import",
+                "./Components/Shared/NotificationBell.razor.js");
+            await _module.InvokeVoidAsync("open", _panel, _bell);
+        }
+    }
+
+    private bool Announce()
+    {
+        if (_count is null) return false;
+        if (_count.Alarms == 0)
+        {
+            _announce = "";
+            return true;
+        }
+        if (_count.AlarmId == _announced) return false;
+        _announced = _count.AlarmId;
+        _announce = $"Alarm on. {_count.AlarmTitle}";
+        return true;
+    }
+
+    private async Task ToggleAsync()
+    {
+        if (_open) await CloseAsync();
+        else _open = _focus = true;
+    }
+
+    private async Task CloseAsync()
+    {
+        if (!_open) return;
+        _open = false;
+        // What was already said inside is not said again outside.
+        _announce = "";
+        // Gives the focus back to the bell.
+        if (_module is not null) await _module.InvokeVoidAsync("close");
     }
 
     private async Task ReadAsync()
     {
         try
         {
-            _unread = (await Api.GetAsync<UnreadDto>("api/v1/notifications/unread")).Unread;
+            _count = await Api.GetAsync<UnreadDto>("api/v1/notifications/unread");
         }
         catch (Exception ex) when (ex is ApiProblem or HttpRequestException or System.Text.Json.JsonException)
         {
-            _unread = null;
+            _count = null;
         }
+        if (_rendered) Announce();
+    }
+
+    private async Task ReadCountAsync()
+    {
+        await ReadAsync();
+        StateHasChanged();
     }
 
     private void OnChanged() => _ = RefreshAsync(TimeSpan.FromSeconds(3));
 
-    private void OnNavigated(object? sender, Microsoft.AspNetCore.Components.Routing.LocationChangedEventArgs e) =>
+    private void OnNavigated(object? sender, Microsoft.AspNetCore.Components.Routing.LocationChangedEventArgs e)
+    {
+        _ = InvokeAsync(async () =>
+        {
+            await CloseAsync();
+            StateHasChanged();
+        });
         _ = RefreshAsync(TimeSpan.FromSeconds(1));
+    }
 
     private async Task RefreshAsync(TimeSpan after)
     {
         try
         {
             await Task.Delay(after, _closed.Token);
-            await InvokeAsync(async () =>
-            {
-                await ReadAsync();
-                StateHasChanged();
-            });
+            await InvokeAsync(ReadCountAsync);
         }
         catch (Exception ex) when (ex is OperationCanceledException or ObjectDisposedException)
         {
@@ -89,10 +178,19 @@
         }
     }
 
-    public void Dispose()
+    public async ValueTask DisposeAsync()
     {
         Updates.Changed -= OnChanged;
         Nav.LocationChanged -= OnNavigated;
         _closed.Cancel();
+        if (_module is null) return;
+        try
+        {
+            await _module.InvokeVoidAsync("close");
+            await _module.DisposeAsync();
+        }
+        catch (JSDisconnectedException)
+        {
+        }
     }
 }
