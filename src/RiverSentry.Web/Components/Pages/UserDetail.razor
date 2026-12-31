@@ -69,7 +69,7 @@
             <p class="small muted">On @ScopeName, @Name will be able to @Words.Allows(_role).@(_scope[0] == 'a' ? " Through an area, private units can only be viewed." : "")</p>
         }
         <ActionNote Error="@ActionError" Done="@ActionDone" />
-        <div class="actions"><button type="submit" class="btn primary" disabled="@(Saving || _scope.Length == 0)">@(Saving ? "Saving…" : "Give access")</button></div>
+        <div class="actions"><SaveButton Saving="Saving" Disabled="@(_scope.Length == 0)" Text="Give access" /></div>
     </form>
 
     <section class="card stack">

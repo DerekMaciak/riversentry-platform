@@ -111,7 +111,7 @@
                     }
                 </div>
                 <label class="field"><span>Notes (not shown to the public)</span><textarea @bind="_notes" maxlength="2000"></textarea></label>
-                <div class="actions"><button type="submit" class="btn primary" disabled="@(Saving || _tower.Length == 0)">@(Saving ? "Saving…" : "Add record")</button></div>
+                <div class="actions"><SaveButton Saving="Saving" Disabled="@(_tower.Length == 0)" Text="Add record" /></div>
             </form>
         }
     }

@@ -82,7 +82,7 @@
                 <label class="check"><input type="checkbox" @bind="_active" /><span>Active</span></label>
             }
             <ActionNote Error="@ActionError" Done="@ActionDone" />
-            <div class="actions"><button type="submit" class="btn primary" disabled="@Saving">@(Saving ? "Saving…" : "Save")</button></div>
+            <div class="actions"><SaveButton Saving="Saving" /></div>
         </form>
     }
 </PageFrame>

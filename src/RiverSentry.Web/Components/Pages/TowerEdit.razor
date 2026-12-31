@@ -38,7 +38,7 @@
         }
         <ActionNote Error="@ActionError" Done="@ActionDone" />
         <div class="actions">
-            <button type="submit" class="btn primary" disabled="@Saving">@(Saving ? "Saving…" : "Save")</button>
+            <SaveButton Saving="Saving" />
             @if (!Shell.IsShell)
             {
                 <a class="btn" href="@Shell.Href($"device/{Id}")">Back to the tower</a>

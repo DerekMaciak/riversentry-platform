@@ -74,7 +74,7 @@
             <label class="field"><span>Name</span><input @bind="_name" maxlength="200" required /></label>
             <label class="field"><span>Description</span><input @bind="_description" maxlength="1000" /></label>
             <label class="check"><input type="checkbox" @bind="_active" /><span>Active</span></label>
-            <div class="actions"><button type="submit" class="btn primary" disabled="@Saving">@(Saving ? "Saving…" : "Save")</button></div>
+            <div class="actions"><SaveButton Saving="Saving" /></div>
         </form>
     }
 

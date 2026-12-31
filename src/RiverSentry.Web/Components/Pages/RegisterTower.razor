@@ -33,7 +33,7 @@
         <label class="check"><input type="checkbox" @bind="_request.IsPublic" disabled="@_request.IsSimulated" /><span>Show this tower and its location to the public</span></label>
         <label class="check"><input type="checkbox" checked="@_request.IsSimulated" @onchange="SetSimulated" /><span>Simulated (test data, always private, can be deleted)</span></label>
         <ActionNote Error="@ActionError" Done="@ActionDone" />
-        <div class="actions"><button type="submit" class="btn primary" disabled="@Saving">@(Saving ? "Saving…" : "Register")</button></div>
+        <div class="actions"><SaveButton Saving="Saving" Text="Register" /></div>
     </form>
 </PageFrame>
 
