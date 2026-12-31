@@ -77,7 +77,8 @@
 
     private IReadOnlyList<RiverMapView.Arrow> Arrows() => _towers.Where(t => t.Latitude != 0 || t.Longitude != 0)
         .SelectMany(t => t.Followers.Where(f => f.Latitude is not null).Select(f => new RiverMapView.Arrow(
-            [t.Latitude, t.Longitude], [f.Latitude!.Value, f.Longitude!.Value], !f.InForce, false)))
+            t.TowerId, f.FamilyId, [t.Latitude, t.Longitude], [f.Latitude!.Value, f.Longitude!.Value], !f.InForce, false,
+            f.InForce ? "confirmed" : "not yet confirmed")))
         .ToList();
 
     protected override string Title => "Trigger towers";

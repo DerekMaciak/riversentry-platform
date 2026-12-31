@@ -211,7 +211,7 @@
     {
         var at = Home(f.Id)!.Value;
         var sounds = !_editing && Chosen is { } wet && wet.Model?.HasWaterSensor != false && Sounds(f.Id, wet);
-        return new RiverMapView.Family(f.Id, at.Lat, at.Lng, sounds ? $"SOUNDS: {f.Name}" : f.Name, sounds);
+        return new RiverMapView.Family(f.Id, at.Lat, at.Lng, f.Name, sounds);
     }).ToList();
 
     private IReadOnlyList<RiverMapView.Arrow> Arrows()
@@ -224,8 +224,10 @@
                 continue;
             var draft = _draft.TryGetValue(pair, out var add);
             var inForce = Follower(pair.Tower, pair.Family)?.InForce == true;
-            arrows.Add(new([from.Latitude, from.Longitude], [to.Lat, to.Lng], draft || !inForce,
-                !_editing || draft && !add));
+            arrows.Add(new(pair.Tower, pair.Family, [from.Latitude, from.Longitude], [to.Lat, to.Lng], draft || !inForce,
+                !_editing || draft && !add,
+                draft ? add ? "draft: will be added" : "draft: will be removed"
+                    : inForce ? "confirmed" : "not yet confirmed"));
         }
         return arrows;
     }

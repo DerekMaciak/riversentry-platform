@@ -162,3 +162,16 @@ body:has(.app) #rs-starting { display: none; }
 .follow-map-card .leaflet-tooltip { width: max-content; max-width: 170px; white-space: normal; overflow-wrap: anywhere; }
 .why-sounding b { overflow-wrap: anywhere; }
 .river-edit .rows li { padding: 4px 0; }
+.device-marker.map-family .shape { background: #06243d; border-radius: 5px; }
+.device-marker.map-family.sounds .shape { background: #b3261e; border: 4px solid #ffd54a; }
+.device-marker.map-other .shape { width: 14px; height: 14px; background: #616161; border-width: 2px; }
+.device-marker .pin-word { position: absolute; top: 33px; left: 50%; transform: translateX(-50%); padding: 0 4px; border-radius: 4px; background: #fff; color: #06243d; border: 1px solid #06243d; font-size: 10px; line-height: 13px; font-weight: 800; }
+.map-key ul { list-style: none; margin: 8px 0; padding: 0; display: grid; gap: 6px; }
+.map-key li { display: flex; gap: 8px; align-items: flex-start; overflow-wrap: anywhere; min-width: 0; }
+.map-key li > span:last-child { min-width: 0; }
+.map-key .key-arrow { display: block; }
+.key-tag { flex: 0 0 24px; height: 24px; border-radius: 50%; display: inline-flex; align-items: center; justify-content: center; font-weight: 800; color: #fff; background: #1565c0; border: 2px solid #fff; }
+.key-tag.follow-wet { background: #b3261e; border-color: #ffd54a; }
+.key-tag.follow-chosen { background: #1b5e20; }
+.key-tag.key-family { border-radius: 5px; background: #06243d; }
+.key-tag.key-family.sounds { background: #b3261e; border-color: #ffd54a; }

@@ -129,6 +129,11 @@ public class FollowScreenTests(SiteFixture site) : IAsyncLifetime
         await page.Locator(".river-pick select").SelectOptionAsync(source.Id.ToString());
         var quiet = page.Locator(".river-result li").Filter(new() { HasText = here.Name });
         await Expect(quiet).ToContainTextAsync("Sounds");
+        // The pins carry only tags; the key under the map says in words who sets off whom.
+        var key = page.Locator(".follow-map-card .map-key");
+        await Expect(key).ToContainTextAsync($"WET: {source.Name}");
+        await Expect(key.Locator(".key-arrow")).ToContainTextAsync(here.Name);
+        await Expect(key).ToContainTextAsync($"SOUNDS: {here.Name}");
         if (Environment.GetEnvironmentVariable("RIVERSENTRY_E2E_SCREENSHOTS") is { Length: > 0 } maps)
             await page.ScreenshotAsync(new() { Path = Path.Combine(maps, $"river-{viewport}.png"), FullPage = true });
 

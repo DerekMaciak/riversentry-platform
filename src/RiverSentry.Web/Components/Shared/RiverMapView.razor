@@ -3,6 +3,54 @@
 
 <div id="@_mapId" class="map-canvas" role="region" aria-label="@Label"></div>
 
+@* The pins carry only a number or a letter, so that they never hide one another. This says what they are. *@
+<div class="map-key small">
+    @if (Numbered.Count > 0)
+    {
+        <ul aria-label="Towers on the map">
+            @foreach (var (tower, tag) in Numbered)
+            {
+                <li @key="tower.Id">
+                    <span class="key-tag @tower.Kind" aria-hidden="true">@tag</span>
+                    <span>
+                        <b>@tower.Caption</b>
+                        @foreach (var arrow in Arrows.Where(a => a.Tower == tower.Id))
+                        {
+                            <span class="key-arrow">→ sets off @Lettered(arrow.Family) (@arrow.Note)</span>
+                        }
+                    </span>
+                </li>
+            }
+        </ul>
+    }
+    @if (Families.Count > 0)
+    {
+        <ul aria-label="Families on the map">
+            @foreach (var (family, tag) in LetteredFamilies.Where(f => Shown(f.Family)))
+            {
+                <li @key="family.Id">
+                    <span class="key-tag key-family @(family.Sounds ? "sounds" : "")" aria-hidden="true">@tag</span>
+                    <b>@family.Label</b>
+                </li>
+            }
+        </ul>
+        var others = LetteredFamilies.Where(f => !Shown(f.Family)).ToList();
+        if (others.Count > 0)
+        {
+            <details>
+                <summary>@(others.Count == 1 ? "1 other family" : $"{others.Count} other families")</summary>
+                <ul>
+                    @foreach (var (family, tag) in others)
+                    {
+                        <li @key="family.Id"><span class="key-tag key-family" aria-hidden="true">@tag</span> <span>@family.Label</span></li>
+                    }
+                </ul>
+            </details>
+        }
+    }
+    <p class="muted">Circles are towers, squares are families. Grey dots are other towers: tap one for its name.</p>
+</div>
+
 @code {
     [Parameter, EditorRequired] public IReadOnlyList<Tower> Towers { get; set; } = [];
     [Parameter, EditorRequired] public IReadOnlyList<Family> Families { get; set; } = [];
@@ -12,8 +60,26 @@
     [Parameter] public EventCallback<Guid> OnFamily { get; set; }
 
     public sealed record Tower(Guid Id, double Lat, double Lng, string Symbol, string Kind, string Caption, string Label);
-    public sealed record Family(Guid Id, double Lat, double Lng, string Label, bool Sounds);
-    public sealed record Arrow(double[] From, double[] To, bool Dashed, bool Warn);
+    public sealed record Family(Guid Id, double Lat, double Lng, string Name, bool Sounds)
+    {
+        public string Label => Sounds ? $"SOUNDS: {Name}" : Name;
+    }
+    public sealed record Arrow(Guid Tower, Guid Family, double[] From, double[] To, bool Dashed, bool Warn, string Note);
+
+    /// <summary>Wet first, then by name; the towers that are only scenery are not numbered.</summary>
+    private List<(Tower Tower, string Tag)> Numbered => Towers.Where(t => t.Kind != "follow-closed")
+        .OrderBy(t => t.Kind == "follow-wet" ? 0 : 1).ThenBy(t => t.Caption, StringComparer.OrdinalIgnoreCase)
+        .Select((t, i) => (t, (i + 1).ToString())).ToList();
+
+    private List<(Family Family, string Tag)> LetteredFamilies => Families.Select((f, i) => (f, Letters(i))).ToList();
+
+    private static string Letters(int i) => (i < 26 ? "" : Letters(i / 26 - 1)) + (char)('A' + i % 26);
+
+    private bool Shown(Family f) => Families.Count <= 6 || f.Sounds || Arrows.Any(a => a.Family == f.Id);
+
+    private string Lettered(Guid id) =>
+        LetteredFamilies.FirstOrDefault(f => f.Family.Id == id) is { Family: { } family } found
+            ? $"{family.Name} (square {found.Tag})" : "a family";
 
     private readonly string _mapId = $"river-map-{Guid.NewGuid():N}";
     private IJSObjectReference? _module;
@@ -33,7 +99,11 @@
         {
             _module ??= await JS.InvokeAsync<IJSObjectReference>("import", "./js/followMap.js");
             _self ??= DotNetObjectReference.Create(this);
-            await _module.InvokeVoidAsync("showRiver", _mapId, Towers, Families, Arrows, _self, fit);
+            var numbers = Numbered.ToDictionary(n => n.Tower.Id, n => n.Tag);
+            await _module.InvokeVoidAsync("showRiver", _mapId,
+                Towers.Select(t => new { t.Id, t.Lat, t.Lng, t.Symbol, t.Kind, t.Caption, t.Label, Tag = numbers.GetValueOrDefault(t.Id) }),
+                LetteredFamilies.Select(f => new { f.Family.Id, f.Family.Lat, f.Family.Lng, f.Family.Label, f.Family.Sounds, f.Tag }),
+                Arrows, _self, fit);
         }
         catch (JSException)
         {
