@@ -1,5 +1,7 @@
 # RiverSentry Platform — agent instructions
 
+UI work follows `.claude/skills/ui-standard/SKILL.md`: shared controls, no duplicated UI code (audit: `docs/ui-audit.md`).
+
 ## Mobile app compatibility (active constraint)
 
 The mobile app in the App Store / Play Store calls the production API and website directly.
