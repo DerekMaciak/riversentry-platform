@@ -1,3 +1,4 @@
+using RiverSentry.Api.Demo;
 using RiverSentry.Api.FollowLists;
 using Microsoft.EntityFrameworkCore;
 using RiverSentry.Api.Security;
@@ -184,10 +185,15 @@ public sealed class LiveViews(RiverSentryDbContext db, PublicListing listing)
         IQueryable<Incident> query, List<Tower> towers, HashSet<Guid> visible, EffectiveAccess? access,
         CancellationToken ct, int take = 100)
     {
-        var rows = await query.AsNoTracking().Include(i => i.Towers)
-            .Where(i => i.Towers.Any(t => visible.Contains(t.DeviceId)))
+        var seen = query.AsNoTracking().Include(i => i.Towers)
+            .Where(i => i.Towers.Any(t => visible.Contains(t.DeviceId)));
+        // Real ones are read on their own, so that a simulation can never push one off the list.
+        var demo = DemoPlan.Families.Select(f => f.Id).ToList();
+        async Task<List<Incident>> Newest(IQueryable<Incident> of) => await of
             .OrderByDescending(i => i.Towers.Any(t => t.IsActive)).ThenByDescending(i => i.StartedAt)
             .Take(take).ToListAsync(ct);
+        var rows = await Newest(seen.Where(i => !demo.Contains(i.ScopeId)));
+        rows.AddRange(await Newest(seen.Where(i => demo.Contains(i.ScopeId))));
         if (rows.Count == 0) return [];
         var byId = towers.ToDictionary(t => t.Id);
 
@@ -279,7 +285,7 @@ public sealed class LiveViews(RiverSentryDbContext db, PublicListing listing)
             var recorded = incident.Towers.Select(p => p.DeviceId).ToHashSet();
             result.Add(new IncidentDto(
                 incident.Id, $"{TowerNodeId.Text((uint)incident.OriginNode)}-{incident.OriginSequence}",
-                Title(kind, drill), drill, active, Utc(incident.StartedAt)!.Value,
+                (DemoData.IsDemo(incident.ScopeId) ? DemoData.SimulationPrefix : "") + Title(kind, drill), drill, active, Utc(incident.StartedAt)!.Value,
                 active || parts.Count == 0 ? null : parts.Max(p => p.EndedAt),
                 family.FirstOrDefault()?.FamilyName, causeText,
                 origin is not null && visible.Contains(origin.Id) ? origin.Id : null, parts,

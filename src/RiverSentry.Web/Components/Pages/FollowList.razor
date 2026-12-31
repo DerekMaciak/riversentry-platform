@@ -1,5 +1,6 @@
 @page "/families/{Id:guid}/follow"
 @using System.Globalization
+@using RiverSentry.Domain
 @inherits RsPage
 
 <PageTitle>Warnings from other families - River Sentry</PageTitle>
@@ -19,6 +20,10 @@
         <div class="alert warn" role="alert"><div class="body">Changing this needs a second sign-in step. Sign out and sign in with it.</div></div>
     }
     <ActionNote Error="@ActionError" Done="@ActionDone" />
+    @if (DemoData.IsDemo(Id))
+    {
+        <div class="alert warn" role="status"><div class="body"><b>SIMULATION.</b> The demo treats this family's towers as holding a saved list at once. Real towers must report that they hold it.</div></div>
+    }
 
     <div class="follow-layout @(view.MayEdit ? "with-map" : "")">
         @if (view.MayEdit)
@@ -259,7 +264,9 @@
     {
         _view = await Api.GetAsync<FollowListViewDto>($"api/v1/families/{Id}/follow-list");
         if (!_view.MayEdit) return;
-        _directory = (await Api.GetAsync<FollowDirectoryDto>("api/v1/follow-lists/directory")).Towers;
+        // Demo families follow only demo towers, and real ones only real towers: the others are not offered.
+        _directory = (await Api.GetAsync<FollowDirectoryDto>("api/v1/follow-lists/directory?demo=true")).Towers
+            .Where(t => DemoData.IsDemo(t.TowerId) == DemoData.IsDemo(Id)).ToList();
         var own = _directory.Where(t => t.FamilyId == Id && (t.Latitude != 0 || t.Longitude != 0)).ToList();
         _here = own.Count == 0 ? null : (own.Average(t => t.Latitude), own.Average(t => t.Longitude));
         // A refresh never throws away a choice that has not been saved, nor moves what it was made from.

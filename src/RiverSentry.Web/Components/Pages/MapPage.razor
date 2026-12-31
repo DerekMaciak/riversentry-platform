@@ -22,11 +22,12 @@
     <section class="card">
         <h2>Towers on this map</h2>
         <ul class="rows">
-            @foreach (var tower in _shown.OrderBy(t => t.Urgency).ThenBy(t => t.Name, TowerView.ByName))
+            @foreach (var tower in _shown.OrderBy(t => t.Urgency).ThenBy(t => t.Demo).ThenBy(t => t.Name, TowerView.ByName).Take(Limit))
             {
                 <li @key="tower.Id"><TowerRow Tower="tower" ShowFamily="true" Trigger="_triggers?.GetValueOrDefault(tower.Id)" /></li>
             }
         </ul>
+        <ShowMore Shown="Limit" Total="_shown.Count" OnMore="() => _limit += 100" />
     </section>
 </PageFrame>
 
@@ -35,6 +36,10 @@
     [SupplyParameterFromQuery] public Guid? DeviceId { get; set; }
 
     private IReadOnlyList<TowerView> _shown = [];
+    private int _limit = 40;
+
+    // The released store app draws this page too, and it is not changed: it gets the whole list.
+    private int Limit => Shell.IsShell ? int.MaxValue : _limit;
     private IReadOnlyList<MapTower> _mapped = [];
     private IReadOnlyDictionary<Guid, TriggerTowerDto>? _triggers;
 
@@ -48,7 +53,7 @@
         _shown = Family is null ? all : all.Where(t => t.FamilyName == Family).ToList();
         // A chosen tower is shown alone, so the map opens on it.
         _mapped = (DeviceId is { } id && _shown.Any(t => t.Id == id) ? _shown.Where(t => t.Id == id) : _shown)
-            .Select(t => t.ToMap()).ToList();
+            .Where(t => t.OnMap).Select(t => t.ToMap()).ToList();
         _triggers = await Api.TriggersAsync(Session);
         if (_triggers is not null)
             _mapped = _mapped.Select(m => _triggers.TryGetValue(m.Id, out var x) ? m with { Trigger = Triggers.Badge(x) } : m).ToList();

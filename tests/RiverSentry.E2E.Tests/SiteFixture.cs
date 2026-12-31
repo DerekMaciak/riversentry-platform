@@ -13,7 +13,7 @@ namespace RiverSentry.E2E.Tests;
 /// Uses the installed Edge; set RIVERSENTRY_E2E_BROWSER_CHANNEL to another channel
 /// ("chrome"), or to "chromium" for the browser that Playwright installs.
 /// </summary>
-public sealed class SiteFixture : IAsyncLifetime
+public class SiteFixture : IAsyncLifetime
 {
     public const string ChannelVariable = "RIVERSENTRY_E2E_BROWSER_CHANNEL";
 
@@ -39,11 +39,14 @@ public sealed class SiteFixture : IAsyncLifetime
     public string ApiUrl => _api!.BaseUrl;
     public string FamilyName { get; } = SeedData.GetFamilies()[0].Name;
 
+    /// <summary>More settings for the API, for a site of its own.</summary>
+    protected virtual IEnumerable<KeyValuePair<string, string>> ApiSettings => [];
+
     public async Task InitializeAsync()
     {
         try
         {
-            _api = await AppProcess.StartAsync("RiverSentry.Api", new Dictionary<string, string>
+            _api = await AppProcess.StartAsync("RiverSentry.Api", new Dictionary<string, string>(ApiSettings)
             {
                 ["ASPNETCORE_ENVIRONMENT"] = "Testing",
                 ["ConnectionStrings__DefaultConnection"] = _database.ConnectionString,

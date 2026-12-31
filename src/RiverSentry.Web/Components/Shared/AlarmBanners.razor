@@ -1,3 +1,4 @@
+@using RiverSentry.Domain
 @inject ShellState Shell
 @inject IJSRuntime JS
 
@@ -21,7 +22,7 @@ else
                     <div>@alarm.Detail</div>
                     @if (alarm.TowerId is { } id)
                     {
-                        <button type="button" class="btn" @onclick="() => OpenAsync(id)">@(alarm.Drill ? "See drill" : "See alarm")</button>
+                        <button type="button" class="btn" @onclick="() => OpenAsync(id)">@(alarm.Demo ? "See simulation" : alarm.Drill ? "See drill" : "See alarm")</button>
                     }
                 </div>
             </section>
@@ -41,7 +42,7 @@ else
     /// <summary>Shown when no alarm has been reported.</summary>
     [Parameter] public RenderFragment? None { get; set; }
 
-    private sealed record Alarm(bool Drill, string Head, string Text, string Detail, Guid? TowerId);
+    private sealed record Alarm(bool Drill, string Head, string Text, string Detail, Guid? TowerId, bool Demo = false);
 
     private List<Alarm> Alarms
     {
@@ -49,7 +50,7 @@ else
         {
             var list = new List<Alarm>();
             var covered = new HashSet<Guid>();
-            foreach (var incident in Incidents.Where(i => i.Active))
+            foreach (var incident in Incidents.Where(i => i.Active && !Simulated(i)))
             {
                 var parts = incident.Towers.Where(t => t.Active).ToList();
                 covered.UnionWith(parts.Select(t => t.TowerId));
@@ -72,7 +73,7 @@ else
                     incident.Cause, detail, incident.OriginTowerId ?? parts.FirstOrDefault()?.TowerId));
             }
 
-            var alarming = Towers.Where(t => t.IsAlarm && !covered.Contains(t.Id))
+            var alarming = Towers.Where(t => t.IsAlarm && !t.Demo && !covered.Contains(t.Id))
                 .GroupBy(t => (t.FamilyName, Drill: t.State == DeviceState.AlarmDrill));
             foreach (var group in alarming)
             {
@@ -102,8 +103,29 @@ else
                     alert.DeviceId));
             }
 
-            return list.OrderBy(a => a.Drill).ToList();
+            if (Simulation() is { } simulation) list.Add(simulation);
+            return list.OrderBy(a => a.Demo).ThenBy(a => a.Drill).ToList();
         }
+    }
+
+    private static bool Simulated(IncidentDto incident) =>
+        incident.Towers.Count > 0 && incident.Towers.All(t => DemoData.IsDemo(t.TowerId));
+
+    /// <summary>Hundreds of made-up towers are one banner, so that a real alarm is never far down the page.</summary>
+    private Alarm? Simulation()
+    {
+        var parts = Incidents.Where(i => i.Active && Simulated(i)).SelectMany(i => i.Towers.Where(t => t.Active))
+            .Select(t => t.TowerId).ToHashSet();
+        parts.UnionWith(Towers.Where(t => t.Demo && t.IsAlarm).Select(t => t.Id));
+        if (parts.Count == 0) return null;
+
+        var involved = Towers.Where(t => parts.Contains(t.Id)).ToList();
+        var families = involved.Select(t => t.FamilyName).Distinct().Count();
+        var first = involved.OrderBy(t => t.State == DeviceState.AlarmWater ? 0 : 1).ThenBy(t => t.Name, TowerView.ByName)
+            .FirstOrDefault();
+        return new Alarm(true, $"{DemoData.SimulationPrefix}{Words.FloodAlarm}",
+            $"{Words.Count(parts.Count, "demo tower")} sounding in {(families == 1 ? "1 demo family" : $"{families} demo families")}",
+            "Made-up towers for a demonstration. Nothing is happening at them.", first?.Id, true);
     }
 
     private Task OpenAsync(Guid id) => Shell.OpenTowerAsync(JS, id);

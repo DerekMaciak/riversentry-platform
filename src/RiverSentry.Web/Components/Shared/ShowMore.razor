@@ -1,0 +1,12 @@
+@* A long list is drawn a part at a time: what matters is sorted to the top, and the rest is one button away. *@
+@if (Total > Shown)
+{
+    <button type="button" class="btn" @onclick="OnMore">Show more (@(Total - Shown) more@(Of is null ? "" : $" {Of}"))</button>
+}
+
+@code {
+    [Parameter, EditorRequired] public int Shown { get; set; }
+    [Parameter, EditorRequired] public int Total { get; set; }
+    [Parameter] public string? Of { get; set; }
+    [Parameter] public EventCallback OnMore { get; set; }
+}

@@ -66,11 +66,13 @@
         <section class="card" @key="group.Key">
             <div class="cardhead"><h2>@group.Key</h2><span class="small muted">@Describe(group.ToList())</span></div>
             <ul class="rows device-grid">
-                @foreach (var tower in group.OrderBy(t => t.Urgency).ThenBy(t => t.Name, TowerView.ByName))
+                @foreach (var tower in group.OrderBy(t => t.Urgency).ThenBy(t => t.Name, TowerView.ByName).Take(Limit(group.Key)))
                 {
                     <li @key="tower.Id"><TowerRow Tower="tower" Trigger="_triggers?.GetValueOrDefault(tower.Id)" /></li>
                 }
             </ul>
+            <ShowMore Shown="Limit(group.Key)" Total="group.Count()" Of="@($"in {group.Key}")"
+                      OnMore="() => _more[group.Key] = Limit(group.Key) + 60" />
         </section>
     }
 </PageFrame>
@@ -131,7 +133,14 @@
     private IEnumerable<IGrouping<string, TowerView>> Groups => Shown
         .GroupBy(t => t.FamilyName ?? "No family")
         .OrderBy(g => g.Min(t => t.Urgency <= 1 ? t.Urgency : 2))
+        // Real families before made-up ones that are as urgent.
+        .ThenBy(g => g.All(t => t.Demo))
         .ThenBy(g => g.Key);
+
+    // The most urgent are first, so what is cut off is never what needs attention. A small family is shown whole.
+    private readonly Dictionary<string, int> _more = [];
+    // The released store app draws this page too, and it is not changed: it gets whole families.
+    private int Limit(string family) => Shell.IsShell ? int.MaxValue : _more.GetValueOrDefault(family, 8);
 
     private static string Describe(IReadOnlyList<TowerView> towers)
     {

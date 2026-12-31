@@ -53,6 +53,7 @@
 
     <main id="main" class="@(Shell.IsShell ? "mobile-shell-content" : "content")" tabindex="-1">
         <AdminNoticeBar />
+        <SimulationBanner />
         @Body
         @if (!Shell.IsShell)
         {

@@ -42,8 +42,8 @@ export function showMarkers(mapId, markers, fit) {
             }),
             title: label,
             alt: label,
-            // An alarm is never hidden under another marker.
-            zIndexOffset: kind === 'alarm' ? 2000 : kind === 'drill' ? 1000 : 0
+            // An alarm is never hidden under another marker, and a real one never under a simulated one.
+            zIndexOffset: kind === 'alarm' ? (tower.demo ? 1500 : 3000) : kind === 'drill' ? 1000 : 0
         });
         const popup = document.createElement('div');
         popup.className = 'map-popup';

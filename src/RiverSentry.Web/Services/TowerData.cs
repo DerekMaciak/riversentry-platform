@@ -26,6 +26,12 @@ public sealed record TowerView(
     public string? Health { get; init; }
     public bool Simulated { get; init; }
 
+    /// <summary>Made up for a demonstration. Sorted after a real tower that is as urgent.</summary>
+    public bool Demo => DemoData.IsDemo(Id);
+
+    /// <summary>A River Guard is indoors and is never a pin on a map.</summary>
+    public bool OnMap => TypeCode != RiverGuard;
+
     /// <summary>There is a report, and the tower did not sign it (or has no key to check it with).</summary>
     public bool Unverified { get; init; }
 
@@ -61,7 +67,7 @@ public sealed record TowerView(
         DisabledUntil = flags.DisabledUntil ?? DisabledUntil
     };
 
-    public const string RiverGuard = "RG-1A";
+    public const string RiverGuard = DemoData.RiverGuardType;
 
     /// <summary>"Tower 2" before "Tower 10".</summary>
     public static readonly StringComparer ByName =
@@ -80,7 +86,7 @@ public sealed record TowerView(
         _ => 3
     };
 
-    public MapTower ToMap() => new(Id, Name, FamilyName, Latitude, Longitude, State, LastReportAt, Reports);
+    public MapTower ToMap() => new(Id, Name, FamilyName, Latitude, Longitude, State, LastReportAt, Reports, Demo: Demo);
 
     // The API marks a disabled tower at the end of its name, for apps that only know the old shape.
     public static TowerView From(DeviceDto d) => new(

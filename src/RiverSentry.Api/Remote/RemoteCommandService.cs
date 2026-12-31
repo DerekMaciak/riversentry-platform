@@ -115,6 +115,7 @@ public sealed class RemoteCommandService(
             .Where(d => request.TowerId != null ? d.Id == request.TowerId : d.FamilyId == request.FamilyId)
             .OrderBy(d => d.Name).ToListAsync(ct);
         if (towers.Count == 0) return RemoteOutcome<RemoteRequestedDto>.NotFound();
+        if (towers.Any(t => DemoData.IsDemo(t.Id))) return No("Demo towers take no commands: there is nothing there.");
         var name = request.TowerId is null ? towers[0].Family!.Name : towers[0].Name;
         if (!string.Equals(request.Confirm?.Trim(), name.Trim(), StringComparison.OrdinalIgnoreCase))
             return No($"Type the {(request.TowerId is null ? "family" : "tower")} name, {name}, to confirm.");

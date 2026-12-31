@@ -1,0 +1,82 @@
+@implements IDisposable
+@inject Session Session
+@inject PlatformApi Api
+@inject NavigationManager Nav
+@inject LiveUpdates Updates
+
+@* Above every page while a demo flood is playing, so that nobody takes it for a real one. It is absent on any
+   system that does not allow demo data. *@
+@if (_status is { Sounding: > 0 } status)
+{
+    <section class="alert warn simulation-banner" role="status">
+        <Icon Name="drill" />
+        <div class="body">
+            <strong>SIMULATION</strong>: a demo flood is playing on made-up towers. Nothing is sent to anyone.
+        </div>
+    </section>
+}
+
+@code {
+    private DemoStatusDto? _status;
+    private bool _off;
+    private readonly CancellationTokenSource _closed = new();
+    private readonly SemaphoreSlim _reading = new(1, 1);
+
+    protected override async Task OnInitializedAsync()
+    {
+        Nav.LocationChanged += OnNavigated;
+        Updates.Changed += OnChanged;
+        await ReadAsync();
+        _ = RepeatAsync();
+    }
+
+    private async Task ReadAsync()
+    {
+        if (_off || _closed.IsCancellationRequested || !await _reading.WaitAsync(0)) return;
+        try
+        {
+            if (!await Session.IsSignedInAsync()) return;
+            _status = await Api.GetAsync<DemoStatusDto>("api/v1/demo");
+            // Production never turns it on while a page is open, so it is not asked again.
+            _off = !_status.Enabled;
+        }
+        catch (Exception ex) when (ex is ApiProblem or HttpRequestException or TaskCanceledException or System.Text.Json.JsonException)
+        {
+            // What is already said stays.
+        }
+        finally
+        {
+            _reading.Release();
+        }
+    }
+
+    private Task RefreshAsync() => InvokeAsync(async () =>
+    {
+        await ReadAsync();
+        StateHasChanged();
+    });
+
+    private void OnNavigated(object? sender, Microsoft.AspNetCore.Components.Routing.LocationChangedEventArgs e) =>
+        _ = RefreshAsync();
+
+    private void OnChanged() => _ = RefreshAsync();
+
+    private async Task RepeatAsync()
+    {
+        using var timer = new PeriodicTimer(TimeSpan.FromSeconds(10));
+        try
+        {
+            while (!_off && await timer.WaitForNextTickAsync(_closed.Token)) await RefreshAsync();
+        }
+        catch (Exception ex) when (ex is OperationCanceledException or ObjectDisposedException)
+        {
+        }
+    }
+
+    public void Dispose()
+    {
+        Nav.LocationChanged -= OnNavigated;
+        Updates.Changed -= OnChanged;
+        _closed.Cancel();
+    }
+}

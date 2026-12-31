@@ -12,6 +12,8 @@
         </nav>
         @ChildContent
     </RsAdminSurface>
+    @* Outside the tables' surface, so it keeps the look of the rest of the site. *@
+    @Below
 </PageFrame>
 
 @code {
@@ -27,6 +29,7 @@
     [Parameter] public DateTime? LoadedAt { get; set; }
     [Parameter] public EventCallback OnRetry { get; set; }
     [Parameter] public RenderFragment? ChildContent { get; set; }
+    [Parameter] public RenderFragment? Below { get; set; }
 
     private string Current => Nav.ToBaseRelativePath(Nav.Uri).Split('?', '#')[0].TrimEnd('/');
 }

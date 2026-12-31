@@ -26,11 +26,11 @@ public sealed class FollowListsController(
 
     /// <summary>Every registered tower, for the picker and for the controller to keep for offline use.</summary>
     [HttpGet("follow-lists/directory")]
-    public async Task<ActionResult<FollowDirectoryDto>> Directory(CancellationToken ct)
+    public async Task<ActionResult<FollowDirectoryDto>> Directory(bool demo = false, CancellationToken ct = default)
     {
         if (await RefuseStaffAsync("directory") is { } no) return no;
         Response.Headers.CacheControl = "no-store";
-        return await lists.DirectoryAsync(ct);
+        return await lists.DirectoryAsync(demo, ct);
     }
 
     /// <summary>Which towers set off other families. Staff see all; others see those of their own families.</summary>

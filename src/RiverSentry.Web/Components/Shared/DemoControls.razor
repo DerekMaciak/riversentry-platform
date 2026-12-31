@@ -1,0 +1,105 @@
+@implements IDisposable
+@inject PlatformApi Api
+
+@* The demo buttons on the administrator's page. Absent where demo data is not allowed; the API refuses there too. *@
+@if (_status is { Enabled: true } status)
+{
+    <section class="card stack demo-controls">
+        <h2>Demo data</h2>
+        <p>Made-up towers along the Guadalupe for showing the platform. Every one is named "Demo", is private and sends nothing to anyone.</p>
+        <p role="status">
+            @(!status.Loaded ? "Not loaded."
+                : $"Loaded: {status.Towers} demo towers and {status.Guards} River Guards in {status.Families} families.")
+            @(status.Sounding > 0 ? $" Flood playing: {status.Sounding} sounding." : status.Step > 0 ? " Flood starting." : "")
+        </p>
+        <ActionNote Error="@_error" Done="@_done" />
+        <div class="actions">
+            <button type="button" class="btn" disabled="@_busy" @onclick='() => RunAsync(HttpMethod.Post, "load", "Demo data is loaded and calm.")'>Load demo data</button>
+            @if (status.Step > 0 || status.Sounding > 0)
+            {
+                <button type="button" class="btn primary" disabled="@_busy" @onclick='() => RunAsync(HttpMethod.Delete, "flood", "The flood has ended.")'>Stop flood</button>
+            }
+            <button type="button" class="btn" disabled="@(_busy || !status.Loaded)" @onclick='() => RunAsync(HttpMethod.Post, "flood", "The flood is playing. It takes about two minutes.")'>Play flood</button>
+            <button type="button" class="btn danger" disabled="@(_busy || !status.Loaded)" @onclick="() => _confirming = true">Remove demo data</button>
+        </div>
+        @if (_busy)
+        {
+            <p class="small muted" role="status">Working. Loading or removing takes a little while.</p>
+        }
+    </section>
+
+    <ConfirmDialog Open="_confirming" Title="Remove demo data?" ConfirmLabel="Remove" OnConfirm="RemoveAsync"
+                   OnCancel="() => _confirming = false">
+        <p>Deletes the demo towers, families and areas, with their alarms and trigger links. Nothing else is touched.</p>
+        <p class="small muted">The audit log keeps the record that they were there.</p>
+    </ConfirmDialog>
+}
+
+@code {
+    private DemoStatusDto? _status;
+    private bool _busy, _confirming;
+    private string? _error, _done;
+    private readonly CancellationTokenSource _closed = new();
+
+    protected override async Task OnInitializedAsync()
+    {
+        await ReadAsync();
+        if (_status?.Enabled == true && RendererInfo.IsInteractive) _ = RepeatAsync();
+    }
+
+    private async Task ReadAsync()
+    {
+        try
+        {
+            _status = await Api.GetAsync<DemoStatusDto>("api/v1/demo");
+        }
+        catch (Exception ex) when (ex is ApiProblem or HttpRequestException or TaskCanceledException or System.Text.Json.JsonException)
+        {
+        }
+    }
+
+    private async Task RunAsync(HttpMethod method, string path, string done)
+    {
+        if (_busy) return;
+        (_busy, _error, _done) = (true, null, null);
+        try
+        {
+            await Api.SendAsync(method, path.Length == 0 ? "api/v1/admin/demo" : $"api/v1/admin/demo/{path}");
+            _done = done;
+        }
+        catch (ApiProblem problem)
+        {
+            _error = problem.Message;
+        }
+        finally
+        {
+            await ReadAsync();
+            _busy = false;
+        }
+    }
+
+    private async Task RemoveAsync()
+    {
+        await RunAsync(HttpMethod.Delete, "", "Demo data is removed.");
+        _confirming = false;
+    }
+
+    private async Task RepeatAsync()
+    {
+        using var timer = new PeriodicTimer(TimeSpan.FromSeconds(5));
+        try
+        {
+            while (await timer.WaitForNextTickAsync(_closed.Token))
+                await InvokeAsync(async () =>
+                {
+                    await ReadAsync();
+                    StateHasChanged();
+                });
+        }
+        catch (Exception ex) when (ex is OperationCanceledException or ObjectDisposedException)
+        {
+        }
+    }
+
+    public void Dispose() => _closed.Cancel();
+}

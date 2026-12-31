@@ -65,7 +65,11 @@ else
             }
             @if (Tower.Simulated)
             {
-                <span class="badge plain">SIMULATED</span>
+                <span class="badge plain">@(Tower.Demo ? "DEMO" : "SIMULATED")</span>
+            }
+            @if (Tower.TypeCode == TowerView.RiverGuard)
+            {
+                <span class="badge plain">PLANNED</span>
             }
             @if (Tower.Unverified)
             {

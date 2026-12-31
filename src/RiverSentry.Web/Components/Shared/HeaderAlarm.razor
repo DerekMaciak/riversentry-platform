@@ -1,4 +1,5 @@
 @using Microsoft.Extensions.Caching.Memory
+@using RiverSentry.Domain
 @implements IDisposable
 @inject IRiverSentryApiClient Open
 @inject PublicData Public
@@ -11,15 +12,17 @@
 
 @* The line under the website's header that says an alarm is active, on every page. It never says all is well:
    with nothing to report it is absent, and a failed check is said as such. *@
-@if (_real.Count > 0 || _drill.Count > 0)
+@if (_real.Count > 0 || _drill.Count > 0 || _demo.Count > 0)
 {
+    // A real alarm is said before anything else, and a real drill before a simulation.
     var drill = _real.Count == 0;
-    var towers = drill ? _drill : _real;
+    var demo = drill && _drill.Count == 0;
+    var towers = !drill ? _real : demo ? _demo : _drill;
     <div class="header-alarm @(drill ? "drill" : "real")" role="alert">
         <a href="@Shell.Href("alarms")">
             <Icon Name="@(drill ? "drill" : "alarm")" />
             <span class="grow">
-                @(drill ? Words.DrillAlarm : RealHead) · @(towers.Count == 1 ? towers.Values.First().Name : Words.Count(towers.Count, "tower"))@(_failed ? " · last known" : "")
+                @(!drill ? RealHead : demo ? DemoData.SimulationPrefix + Words.FloodAlarm : Words.DrillAlarm) · @(towers.Count == 1 ? towers.Values.First().Name : Words.Count(towers.Count, "tower"))@(_failed ? " · last known" : "")
             </span>
             <span class="see">See alarms</span>
         </a>
@@ -44,6 +47,7 @@ else if (_failed)
 
     private Dictionary<Guid, Sounding> _real = [];
     private Dictionary<Guid, Sounding> _drill = [];
+    private Dictionary<Guid, Sounding> _demo = [];
 
     // One line for all of them: what they all are, or else the general word.
     private string RealHead => _real.Values.Select(s => s.Head).Distinct().ToList() is [var one] ? one : Words.FloodAlarm;
@@ -156,8 +160,12 @@ else if (_failed)
             {
                 foreach (var (id, was) in _real) real.TryAdd(id, was);
                 foreach (var (id, was) in _drill) drill.TryAdd(id, was);
+                foreach (var (id, was) in _demo) real.TryAdd(id, was);
             }
-            (_real, _drill, _failed) = (real, drill, failed);
+            // Demo towers are counted apart, whatever they were listed as.
+            var demo = real.Where(a => DemoData.IsDemo(a.Key)).ToDictionary();
+            foreach (var id in demo.Keys) real.Remove(id);
+            (_real, _drill, _demo, _failed) = (real, drill, demo, failed);
             StateHasChanged();
         }
         finally

@@ -18,13 +18,15 @@ public sealed record FollowOutcome(string? Error = null, bool Stale = false, boo
 /// </summary>
 public sealed partial class FollowListService(RiverSentryDbContext db, RemoteSigner signer, RemoteCommandService commands)
 {
-    public async Task<FollowDirectoryDto> DirectoryAsync(CancellationToken ct)
+    public async Task<FollowDirectoryDto> DirectoryAsync(bool withDemo, CancellationToken ct)
     {
         var areas = (await db.AreaFamilies.AsNoTracking().Where(a => a.Area.IsActive)
             .Select(a => new { a.FamilyId, a.Area.Name }).ToListAsync(ct)).ToLookup(a => a.FamilyId, a => a.Name);
         var towers = (await FollowRules.CandidatesAsync(db, ct))
             // Registered towers only: one with no key was never able to be followed.
             .Where(c => c.Node is not null && (c.Key is not null || c.Device.RegisteredAt is not null))
+            // Phones keep this list for use on site, where a demo tower has no business.
+            .Where(c => withDemo || !DemoData.IsDemo(c.Device.Id))
             .OrderBy(c => c.Device.Name, StringComparer.OrdinalIgnoreCase)
             .Select(c => new FollowDirectoryTowerDto(
                 c.Device.Id, c.Node!.Value, PermanentId(c.Device), c.Device.Name, Label(c.Device),
@@ -73,11 +75,12 @@ public sealed partial class FollowListService(RiverSentryDbContext db, RemoteSig
             var tower = byId.GetValueOrDefault(e.SourceDeviceId);
             var problem = FollowRules.Problem(e, tower, familyId);
             var status = problem is not null ? "attention"
+                : DemoData.IsDemo(familyId) ? "confirmed"
                 : e.NoAnswerAt is { } n && (e.PathConfirmedAt is not { } c || n > c) ? "noAnswer"
                 : e.PathConfirmedAt is not null ? "confirmed" : "notConfirmed";
             return new FollowedTowerDto(e.SourceDeviceId, e.Node, tower?.Device.Name ?? e.Name,
                 tower?.Device.Family?.Name, status, problem,
-                tower is null ? null : FollowRules.Warning(tower), Utc(e.PathConfirmedAt),
+                tower is null ? null : FollowRules.Warning(tower), Utc(DemoData.IsDemo(familyId) ? e.PathConfirmedAt ?? e.AddedAt : e.PathConfirmedAt),
                 e.PathConfirmedByDeviceId is { } by ? byId.GetValueOrDefault(by)?.Device.Name : null,
                 Utc(e.NoAnswerAt), ReportedState.AsUtc(e.AddedAt), FollowRules.Model(tower?.Device.ProductType));
         }).ToList();
@@ -85,6 +88,14 @@ public sealed partial class FollowListService(RiverSentryDbContext db, RemoteSig
         var digest = FollowRules.Digest(master);
         var towers = members.OrderBy(m => m.Device.Name, StringComparer.OrdinalIgnoreCase).Select(m =>
         {
+            if (DemoData.IsDemo(familyId))
+                return new FollowerTowerDto(m.Device.Id, m.Device.Name, "applied",
+                    "Demo: counted as received at once. Real towers must report that they hold the list.",
+                    Utc(list?.UpdatedAt), null, null, null, true,
+                    master.Select(e => new FollowSiteEntryDto(e.Node, FollowRules.Hex(e.KeyId), e.SourceDeviceId, e.Name))
+                        .ToList(),
+                    FollowRules.Model(m.Device.ProductType));
+
             var state = states.GetValueOrDefault(m.Device.Id);
             var (word, text) = StateOf(list, master, digest, m, state);
             var claimed = state is not null && FollowRules.Claimed(state);
@@ -99,7 +110,7 @@ public sealed partial class FollowListService(RiverSentryDbContext db, RemoteSig
 
         return new FollowListViewDto(familyId, family.Name, list?.ListVersion ?? 0, Utc(list?.UpdatedAt),
             list is null ? null : names.GetValueOrDefault(list.UpdatedByUserId), mayEdit, needsSecondStep,
-            signer.Unavailable
+            DemoData.IsDemo(familyId) ? null : signer.Unavailable
             ?? ((await commands.FreezeAsync(ct)).Frozen ? "All signing is stopped by an administrator." : null),
             Overall(list, towers), Stamp(list, members, states), followed, towers);
     }
@@ -108,7 +119,9 @@ public sealed partial class FollowListService(RiverSentryDbContext db, RemoteSig
 
     /// <summary>The towers of a family that run software and so can follow anything.</summary>
     private static List<FollowCandidate> Members(List<FollowCandidate> candidates, Guid family) =>
-        candidates.Where(c => c.Device.FamilyId == family && c.Device.ProductType?.ReportsState != false).ToList();
+        candidates.Where(c => c.Device.FamilyId == family && c.Device.ProductType?.ReportsState != false
+            // Its software does not exist yet: there is nothing to send a list to.
+            && c.Device.ProductType?.Code != DemoData.RiverGuardType).ToList();
 
     private static FollowSiteEntryDto Named(HeldEntry held, List<FollowCandidate> candidates)
     {

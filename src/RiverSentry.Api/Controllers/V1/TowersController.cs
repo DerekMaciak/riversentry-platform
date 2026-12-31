@@ -175,6 +175,9 @@ public sealed class TowersController(
         if (tower.IsSimulated && (request.IsPublic == true || request.FamilyId is not null))
             return Invalid("A simulated tower stays private and in its own family.");
 
+        if (request.FamilyId is { } into && DemoData.IsDemo(into) != DemoData.IsDemo(id))
+            return Invalid("Demo towers and demo families only go with each other.");
+
         if (request.Name is not null)
         {
             if (Blank(request.Name) is not { } name) return Invalid("The name cannot be empty.");

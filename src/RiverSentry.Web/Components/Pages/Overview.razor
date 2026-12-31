@@ -31,7 +31,7 @@
             </a>
         }
     </nav>
-    <p class="small muted">@ScopeName. River Guards counted separately: @Guards.</p>
+    <p class="small muted">@ScopeName. River Guards counted separately: @Guards@(GuardsSounding > 0 ? $", {GuardsSounding} of them in alarm" : "").</p>
 
     <div class="overview-grid">
         <section class="card mapcard" aria-label="Map">
@@ -172,11 +172,12 @@
 
     private List<TowerView> Towers => Scoped.Where(t => t.TypeCode != TowerView.RiverGuard).ToList();
     private int Guards => Scoped.Count(t => t.TypeCode == TowerView.RiverGuard);
+    private int GuardsSounding => Scoped.Count(t => t.TypeCode == TowerView.RiverGuard && t.Urgency == 0);
 
-    private IReadOnlyList<MapTower> MapTowers => Scoped.Select(t => t.ToMap()).ToList();
+    private IReadOnlyList<MapTower> MapTowers => Scoped.Where(t => t.OnMap).Select(t => t.ToMap()).ToList();
 
     private List<TowerView> Attention =>
-        Scoped.Where(t => t.State != DeviceState.Armed || t.Fault).OrderBy(t => t.Urgency).ThenBy(t => t.Name, TowerView.ByName).ToList();
+        Scoped.Where(t => t.State != DeviceState.Armed || t.Fault).OrderBy(t => t.Urgency).ThenBy(t => t.Demo).ThenBy(t => t.Name, TowerView.ByName).ToList();
 
     private List<TowerView> Installed => _towers.All
         .Where(t => t.InstalledAt >= DateTime.UtcNow.AddDays(-90))

@@ -111,7 +111,8 @@ public sealed class NotificationEvaluator(
         }
 
         var shown = told.Where(n => !n.Muted).ToList();
-        await DeliverAsync(shown, ct);
+        // A simulation stays in the platform's own inbox: nothing about it is sent anywhere.
+        await DeliverAsync(shown.Where(n => !DemoData.IsDemo(n.DeviceId)).ToList(), ct);
         db.ChangeTracker.Clear();
         return new Evaluation(shown.Count, follows.Count > 0 || heardLately);
     }
@@ -251,7 +252,9 @@ public sealed class NotificationEvaluator(
                 _ => "Cause not known"
             };
             var ended = p.IsActive ? null : p.EndedByReportAt ?? p.OffAt ?? p.OffReceivedAt;
-            return new Part(p.DeviceId, p.IsActive, drill, LiveViews.Title((TowerAlarmKind)p.AlarmKind, drill), cause,
+            return new Part(p.DeviceId, p.IsActive, drill,
+                (DemoData.IsDemo(p.DeviceId) ? DemoData.SimulationPrefix : "")
+                    + LiveViews.Title((TowerAlarmKind)p.AlarmKind, drill), cause,
                 p.OnAt ?? p.OnReceivedAt ?? p.OffReceivedAt ?? now, ended, p.Verified);
         }).ToList());
 

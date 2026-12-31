@@ -59,6 +59,11 @@ builder.Services.AddScoped<RiverSentry.Api.Remote.RemoteDelivery>();
 builder.Services.AddScoped<RiverSentry.Api.FollowLists.FollowListService>();
 builder.Services.AddScoped<RiverSentry.Api.FollowLists.FollowDelivery>();
 
+// Demo data for showing the platform: only on the development system, and only when switched on
+builder.Services.AddSingleton<RiverSentry.Api.Demo.DemoGate>();
+builder.Services.AddSingleton<RiverSentry.Api.Demo.DemoFlood>();
+builder.Services.AddScoped<RiverSentry.Api.Demo.DemoService>();
+
 // Phone certificates (docs/phone-certificates.md)
 builder.Services.AddSingleton<RiverSentry.Api.Credentials.PhoneIssuer>();
 builder.Services.AddScoped<RiverSentry.Api.Credentials.PhoneCredentialService>();
@@ -136,6 +141,13 @@ app.UseMiddleware<SignedInUserMiddleware>();
 app.UseMiddleware<ApiKeyMiddleware>();
 app.UseRateLimiter();
 app.UseAuthorization();
+// Demo towers stay current while signed-in people are looking; a no-op where demo data is not allowed.
+app.Use(async (context, next) =>
+{
+    await next(context);
+    if (HttpMethods.IsGet(context.Request.Method) && context.User.Identity?.IsAuthenticated == true)
+        await context.RequestServices.GetRequiredService<RiverSentry.Api.Demo.DemoFlood>().KeepCurrentAsync();
+});
 
 app.MapControllers();
 app.MapHub<AlertHub>("/hubs/alerts");

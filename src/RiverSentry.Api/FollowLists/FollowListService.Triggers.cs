@@ -67,6 +67,8 @@ public sealed partial class FollowListService
             var entries = master.Where(e => e.FamilyId == family).ToList();
             var digest = FollowRules.Digest(entries);
             var members = Members(candidates, family);
+            // The demo counts a saved list as held at once.
+            if (DemoData.IsDemo(family)) return list is not null;
             return list is not null && members.Count > 0 && members.All(m =>
                 StateOf(list, entries, digest, m, states.FirstOrDefault(s => s.DeviceId == m.Device.Id)).Word
                     == "applied");
@@ -76,6 +78,7 @@ public sealed partial class FollowListService
             var entry = master.FirstOrDefault(e => e.SourceDeviceId == tower && e.FamilyId == family);
             if (entry is null) return "onSite";
             return FollowRules.Problem(entry, byId[tower], family) is not null ? "attention"
+                : DemoData.IsDemo(family) ? "confirmed"
                 : entry.NoAnswerAt is { } n && (entry.PathConfirmedAt is not { } c || n > c) ? "noAnswer"
                 : entry.PathConfirmedAt is not null ? "confirmed" : "notConfirmed";
         }

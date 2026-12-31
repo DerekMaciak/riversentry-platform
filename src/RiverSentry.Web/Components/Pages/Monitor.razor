@@ -1,5 +1,6 @@
 ﻿@page "/monitor"
 @inherits RsPage
+@using RiverSentry.Domain
 @inject PublicData Public
 
 <PageTitle>Central monitor - River Sentry</PageTitle>
@@ -181,7 +182,7 @@
                                     }
                                     @if (tower.Simulated)
                                     {
-                                        <span class="badge plain">SIMULATED</span>
+                                        <span class="badge plain">@(DemoData.IsDemo(tower.Id) ? "DEMO" : "SIMULATED")</span>
                                     }
                                     @if (tower.Verified == false)
                                     {
@@ -192,10 +193,7 @@
                         </li>
                     }
                 </ul>
-                @if (Shown.Count > Limit)
-                {
-                    <button type="button" class="btn" @onclick="() => _more += 100">Show more (@(Shown.Count - Limit) more)</button>
-                }
+                <ShowMore Shown="Limit" Total="Shown.Count" OnMore="() => _more += 100" />
             </section>
         </div>
 
@@ -322,10 +320,11 @@
     }
 
     private List<MonitorTowerDto> Shown => Filtered.Where(t => _show.Length == 0 || Category(t) == _show)
-        .OrderBy(Urgency).ThenBy(t => t.Name, TowerView.ByName).ToList();
+        .OrderBy(Urgency).ThenBy(t => DemoData.IsDemo(t.Id)).ThenBy(t => t.Name, TowerView.ByName).ToList();
 
-    private IReadOnlyList<MapTower> MapTowers => Shown
-        .Select(t => new MapTower(t.Id, t.Name, t.FamilyName, t.Latitude, t.Longitude, t.State, t.LastHeardAt, t.Reports))
+    private IReadOnlyList<MapTower> MapTowers => Shown.Where(t => t.TypeCode != TowerView.RiverGuard)
+        .Select(t => new MapTower(t.Id, t.Name, t.FamilyName, t.Latitude, t.Longitude, t.State, t.LastHeardAt, t.Reports,
+            Demo: DemoData.IsDemo(t.Id)))
         .ToList();
 
     private string HeardText

@@ -28,7 +28,8 @@ public sealed class LicensedViews(RiverSentryDbContext db)
                 where link.Family.IsActive
                 select link.FamilyId)
             .ToListAsync(ct);
-        return [.. direct, .. viaArea];
+        // Demo families are not there for licensed clients, not even by name.
+        return [.. direct.Concat(viaArea).Where(id => !DemoData.IsDemo(id))];
     }
 
     /// <summary>Never a private tower (a residence) or a simulated one.</summary>

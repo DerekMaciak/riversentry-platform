@@ -33,7 +33,7 @@
 
     <section class="card">
         <h2>Towers</h2>
-        @if (_towers.Count == 0)
+        @if (Outdoor.Count == 0)
         {
             <p class="muted">This family has no towers yet.</p>
         }
@@ -42,12 +42,27 @@
             <p class="small"><b>▲ means:</b> when this tower gets wet, another family sounds. Every tower here still sets off its own family.</p>
         }
         <ul class="rows">
-            @foreach (var tower in _towers.OrderBy(t => t.Urgency).ThenBy(t => t.Name, TowerView.ByName))
+            @foreach (var tower in Outdoor.Take(_limit))
             {
                 <li @key="tower.Id"><TowerRow Tower="tower" Trigger="_triggers?.GetValueOrDefault(tower.Id)" SayNoTrigger="@(_triggers is not null)" /></li>
             }
         </ul>
+        <ShowMore Shown="_limit" Total="Outdoor.Count" OnMore="() => _limit += 100" />
     </section>
+
+    @if (Guards.Count > 0)
+    {
+        <section class="card">
+            <h2>River Guards</h2>
+            <p class="small muted">Planned: their software does not exist yet. An indoor unit sounds with its family, is never on a map, is private and never sets off another family.</p>
+            <ul class="rows">
+                @foreach (var guard in Guards)
+                {
+                    <li @key="guard.Id"><TowerRow Tower="guard" /></li>
+                }
+            </ul>
+        </section>
+    }
 
     <section class="card">
         <h2>Contact</h2>
@@ -98,6 +113,14 @@
     private IReadOnlyDictionary<Guid, TriggerTowerDto>? _triggers;
     private string _name = "", _description = "", _email = "", _phone = "", _address = "", _website = "";
     private bool _active;
+
+    private int _limit = 40;
+
+    private List<TowerView> Outdoor => _towers.Where(t => t.OnMap)
+        .OrderBy(t => t.Urgency).ThenBy(t => t.Name, TowerView.ByName).ToList();
+
+    private List<TowerView> Guards => _towers.Where(t => !t.OnMap)
+        .OrderBy(t => t.Urgency).ThenBy(t => t.Name, TowerView.ByName).ToList();
 
     protected override string Title => _family?.Name ?? "Family";
     protected override bool RequiresSignIn => true;

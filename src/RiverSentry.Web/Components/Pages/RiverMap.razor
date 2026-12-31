@@ -137,7 +137,7 @@
 
     protected override async Task LoadAsync()
     {
-        _directory = (await Api.GetAsync<FollowDirectoryDto>("api/v1/follow-lists/directory")).Towers;
+        _directory = (await Api.GetAsync<FollowDirectoryDto>("api/v1/follow-lists/directory?demo=true")).Towers;
         _triggers = (await Api.GetAsync<TriggersDto>("api/v1/follow-lists/triggers")).Towers;
         _families = _directory.Where(t => t.FamilyId is not null).DistinctBy(t => t.FamilyId)
             .Select(t => (t.FamilyId!.Value, t.FamilyName ?? "A family"))

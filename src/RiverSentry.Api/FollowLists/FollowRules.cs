@@ -5,6 +5,7 @@ using RiverSentry.Contracts.DTOs.V1;
 using RiverSentry.Contracts.Follow;
 using RiverSentry.Contracts.Identity;
 using RiverSentry.Contracts.Ingest;
+using RiverSentry.Domain;
 using RiverSentry.Domain.Entities;
 using RiverSentry.Infrastructure.Data;
 
@@ -43,6 +44,8 @@ public static class FollowRules
     public static string? Unfollowable(FollowCandidate tower, Guid follower)
     {
         if (tower.Device.FamilyId == follower) return "It is in this family; a family cannot follow its own tower.";
+        if (follower != Guid.Empty && DemoData.IsDemo(tower.Device.Id) != DemoData.IsDemo(follower))
+            return "Demo families and demo towers only follow one another.";
         if (tower.Device.ProductType?.HasWaterSensor == false)
             return "This type has no water sensor, so it can never set another family off.";
         if (tower.Key is null || tower.Node is null) return "It has no identity key, so its warnings cannot be checked.";

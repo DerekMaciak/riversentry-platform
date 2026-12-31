@@ -21,7 +21,7 @@ public sealed class PublicListing(DateTime? grandfatherCutoffUtc = null)
         d.ProductType?.ReportsState == false || d.RegisteredAt != null || d.GrandfatheredAt != null && Honoured;
 
     /// <summary>Needs ProductType loaded.</summary>
-    public bool Lists(Device d) => d.IsPubliclyVisible && Registered(d);
+    public bool Lists(Device d) => !d.IsSimulated && d.IsPubliclyVisible && Registered(d);
 
     /// <summary>Towers still to be registered; simulated ones never are and are left out. For signed-in views.</summary>
     public Expression<Func<Device, bool>> Unregistered
@@ -40,7 +40,7 @@ public sealed class PublicListing(DateTime? grandfatherCutoffUtc = null)
         get
         {
             var honoured = Honoured;
-            return d => (d.PublicVisibility ?? d.ProductType.IsPublicByDefault)
+            return d => !d.IsSimulated && (d.PublicVisibility ?? d.ProductType.IsPublicByDefault)
                 && (d.ProductType.ReportsState == false || d.RegisteredAt != null
                     || d.GrandfatheredAt != null && honoured);
         }

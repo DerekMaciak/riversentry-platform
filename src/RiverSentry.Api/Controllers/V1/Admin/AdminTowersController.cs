@@ -68,6 +68,9 @@ public sealed class AdminTowersController(
             if (tower.IsSimulated && (moving || isPublic && !tower.IsPubliclyVisible))
                 return Invalid("A simulated tower stays private and in its own family.");
 
+            if (moving && request.FamilyId is { } into && DemoData.IsDemo(into) != DemoData.IsDemo(id))
+                return Invalid("Demo towers and demo families only go with each other.");
+
             Family? family = null;
             if (moving && request.FamilyId is { } familyId
                 && (family = await Db.Families.SingleOrDefaultAsync(f => f.Id == familyId, ct)) is null)

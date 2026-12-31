@@ -53,6 +53,7 @@ Sign-in and sign-up pages are Microsoft's (Entra): **not testable here**.
 | `AlarmBanners` | `role="alert"`. Open item 1. |
 | `MainLayout` menu sheet | Failing (read): item 2. Being changed elsewhere. |
 | `NotificationBell` | Has a spoken count. Item 5. Being changed elsewhere. |
+| `SimulationBanner`, `DemoControls`, `ShowMore` (development demo) | New. `DemoScreenTests` checks sideways scroll and control size only; not axe-scanned and not read with a screen reader. |
 | Reconnect and error banners (`App.razor`, `MainLayout`) | Not shown during the tests: not checked by axe. |
 | `AccessSection`, `RemotePanel`, `TowerKeyPanel`, `IncidentList`, `TowerHealthList`, `SignInPrompt`, `AdminNoticeBar`, `ChannelNote`, `FollowButton` | axe only where a page showed them. |
 
