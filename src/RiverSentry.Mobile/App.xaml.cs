@@ -24,6 +24,15 @@ public partial class App : Application
 
         // Stop alarm when user taps the notification
         LocalNotificationCenter.Current.NotificationActionTapped += OnNotificationActionTapped;
+#if RS_PLATFORM_UI
+        var dressed = new System.Runtime.CompilerServices.ConditionalWeakTable<Page, object>();
+        PageAppearing += (_, page) =>
+        {
+            if (!dressed.TryAdd(page, page)) return;
+            PlatformUi.Look.Theme(page);
+            PlatformUi.Accessible.Apply(page);
+        };
+#endif
     }
 
     private void OnNotificationActionTapped(Plugin.LocalNotification.EventArgs.NotificationActionEventArgs e)

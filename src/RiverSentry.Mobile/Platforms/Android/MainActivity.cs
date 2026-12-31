@@ -29,8 +29,17 @@ public class MainActivity : MauiAppCompatActivity
         CreateNotificationChannels();
 #if RS_PLATFORM_UI
         OnBackPressedDispatcher.AddCallback(this, new WebBackCallback(this));
+        SystemBars.Theme(this, Resources?.Configuration);
 #endif
     }
+
+#if RS_PLATFORM_UI
+    public override void OnConfigurationChanged(global::Android.Content.Res.Configuration newConfig)
+    {
+        base.OnConfigurationChanged(newConfig);
+        SystemBars.Theme(this, newConfig);
+    }
+#endif
 
     private void CreateNotificationChannels()
     {

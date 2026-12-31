@@ -146,6 +146,8 @@ a.row:hover, button.row:hover { background: var(--surface2); }
 .marker-unknown .shape { background: #fff; color: #24292f; border: 3px dashed #24292f; }
 .map-popup { display: flex; flex-direction: column; gap: 4px; min-width: 180px; }
 .leaflet-popup-content .map-popup .btn { background: #fff; color: #1f2328; border-color: #6e7781; }
+/* The map's credit line stays white in both themes, so its links keep a dark blue. */
+.leaflet-container .leaflet-control-attribution a { color: #0a53be; text-decoration: underline; }
 .leaflet-bar a { width: 44px !important; height: 44px !important; line-height: 44px !important; }
 
 .alarm-buttons { display: grid; grid-template-columns: repeat(auto-fit, minmax(min(100%, 220px), 1fr)); gap: 12px; margin: 12px 0; }

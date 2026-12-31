@@ -49,16 +49,35 @@ public partial class AppWebView
             {
                 AppSession.Current.Changed += OnSessionChanged;
                 AppSession.Current.Resumed += OnResumed;
+                if (Application.Current is { } app) app.RequestedThemeChanged += OnThemeChanged;
                 if (_sessionVersion != AppSession.Current.Version) _ = StartAsync(_sourceUrl);
             };
             Unloaded += (_, _) =>
             {
                 AppSession.Current.Changed -= OnSessionChanged;
                 AppSession.Current.Resumed -= OnResumed;
+                if (Application.Current is { } app) app.RequestedThemeChanged -= OnThemeChanged;
             };
         }
 
         _ = StartAsync(_sourceUrl);
+    }
+
+    private void OnThemeChanged(object? sender, AppThemeChangedEventArgs e) => _ = ThemePageAsync();
+
+    // The website is always dark inside an app (the released app relies on that), so this app tells
+    // its own pages to follow the device.
+    private async Task ThemePageAsync()
+    {
+        var theme = Application.Current?.RequestedTheme == AppTheme.Light ? "light" : "dark";
+        try
+        {
+            await webView.EvaluateJavaScriptAsync($"document.documentElement.dataset.theme='{theme}'");
+        }
+        catch (Exception)
+        {
+            // The page stays in the dark theme, which is readable.
+        }
     }
 
     private void OnSessionChanged() => _ = StartAsync(_sourceUrl!);
@@ -177,8 +196,11 @@ public partial class AppWebView
         }
     }
 
-    private void PlatformNavigated(WebNavigatedEventArgs e)
+    private async void PlatformNavigated(WebNavigatedEventArgs e)
     {
+        // Before the page is uncovered, so it is not seen changing colour.
+        if (e.Result == WebNavigationResult.Success) await ThemePageAsync();
+
         IsRefreshing = false;
         // A navigation the app took over is not a failure of the page that is showing.
         if (_cancelled && e.Result != WebNavigationResult.Success)

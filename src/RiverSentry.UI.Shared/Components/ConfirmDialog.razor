@@ -1,7 +1,9 @@
 @* Asks before something that cannot simply be undone. *@
 @if (Open)
 {
-    <div class="overlay">
+    <div class="overlay" @onkeydown="OnKey">
+        @* Tabbing past either end comes back to Cancel, so the keyboard stays in the dialog. *@
+        <span class="sr-only" tabindex="0" @onfocus="FocusCancel"></span>
         <div class="dialog card" role="alertdialog" aria-modal="true" aria-labelledby="@_titleId">
             <h2 id="@_titleId">@Title</h2>
             <div class="stack">
@@ -18,7 +20,7 @@
                     <p class="form-error" role="alert">@Error</p>
                 }
                 <div class="actions">
-                    <button type="button" class="btn" @onclick="Cancel" disabled="@_busy">Cancel</button>
+                    <button type="button" class="btn" @ref="_cancel" @onclick="Cancel" disabled="@_busy">Cancel</button>
                     <button type="button" class="btn danger" @onclick="Confirm"
                             disabled="@(_busy || (TypeToConfirm is not null && _typed?.Trim() != TypeToConfirm))">
                         @(_busy ? "Saving…" : ConfirmLabel)
@@ -26,6 +28,7 @@
                 </div>
             </div>
         </div>
+        <span class="sr-only" tabindex="0" @onfocus="FocusCancel"></span>
     </div>
 }
 
@@ -42,6 +45,23 @@
     private readonly string _titleId = "dlg-" + Guid.NewGuid().ToString("N");
     private string? _typed;
     private bool _busy;
+    private bool _shown;
+    private ElementReference _cancel;
+
+    // The keyboard and screen reader start on the safe answer.
+    protected override async Task OnAfterRenderAsync(bool firstRender)
+    {
+        if (Open == _shown) return;
+        _shown = Open;
+        if (Open) await FocusCancel();
+    }
+
+    private async Task FocusCancel() => await _cancel.FocusAsync();
+
+    private async Task OnKey(Microsoft.AspNetCore.Components.Web.KeyboardEventArgs e)
+    {
+        if (e.Key == "Escape" && !_busy) await Cancel();
+    }
 
     private async Task Confirm()
     {

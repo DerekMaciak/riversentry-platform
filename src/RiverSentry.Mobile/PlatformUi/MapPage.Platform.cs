@@ -20,14 +20,14 @@ public partial class MapPage
     private IDispatcherTimer? _timer;
     private DateTime _waitingSince;
     private string? _drawnPins;
+    private int _announcedAlarms;
 
     private void StartPlatform()
     {
-        BackgroundColor = Color.FromArgb("#0d1117"); // the strip behind the status bar, as on the other tabs
+        Look.Set(this, BackgroundColorProperty, Palette.Bg); // the strip behind the status bar, as on the other tabs
         _status = new Label
         {
-            FontSize = 13, Padding = new Thickness(12, 8), TextColor = Colors.White,
-            BackgroundColor = Color.FromArgb("#161b22"),
+            FontSize = 13, Padding = new Thickness(12, 8),
             LineBreakMode = LineBreakMode.WordWrap
         };
         // Below the map, not over it: the map's own buttons and the Google mark stay visible.
@@ -132,6 +132,20 @@ public partial class MapPage
         text = "DEV · test data. " + text;
 #endif
         _status!.Text = text;
-        _status.BackgroundColor = Color.FromArgb(line.Failing ? "#744a00" : "#161b22");
+        // White on brown when failing; the theme's surface otherwise. The words say which it is.
+        if (line.Failing)
+        {
+            _status.TextColor = Colors.White;
+            _status.BackgroundColor = Color.FromArgb("#744a00");
+        }
+        else
+        {
+            Look.Set(_status, Label.TextColorProperty, Palette.Text);
+            Look.Set(_status, VisualElement.BackgroundColorProperty, Palette.Surface);
+        }
+
+        // A screen reader says a new alarm without being asked to look.
+        if (alarms > _announcedAlarms) SemanticScreenReader.Default.Announce(text);
+        _announcedAlarms = alarms;
     }
 }
