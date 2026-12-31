@@ -311,6 +311,149 @@ public sealed class MonitorTests : IAsyncLifetime
         Assert.Contains("Fault recorded by the tower", events);
     }
 
+    private Task<JsonElement> FeedAsync(AppUser user, string query = "") =>
+        GetAsync(user, $"api/v1/notifications/feed{query}");
+
+    private static List<JsonElement> Entries(JsonElement feed, string list = "items") =>
+        feed.GetProperty(list).EnumerateArray().ToList();
+
+    private static string Text(JsonElement element, string name) => element.GetProperty(name).GetString()!;
+
+    private async Task<JsonElement> UnreadAsync(AppUser user) => await GetAsync(user, "api/v1/notifications/unread");
+
+    private async Task ReadEntryAsync(AppUser user, JsonElement entry, HttpStatusCode expected = HttpStatusCode.NoContent)
+    {
+        using var response = await _host.As(user)
+            .PostAsync($"api/v1/notifications/entries/{entry.GetProperty("id").GetGuid()}/read", null);
+        Assert.Equal(expected, response.StatusCode);
+    }
+
+    [Fact]
+    public async Task An_alarm_is_one_entry_pinned_while_on_whether_read_or_not()
+    {
+        await FollowAsync(_viewer, family: _family.Id);
+        await FollowAsync(_admin, family: _family.Id);
+        _chain.Water(3);
+        Assert.True(await _chain.UploadAsync());
+        await EvaluateAsync();
+
+        var alarm = Assert.Single(Entries(await FeedAsync(_viewer), "active"));
+        Assert.Equal("on", Text(alarm, "state"));
+        Assert.StartsWith("Flood alarm: ", Text(alarm, "title"));
+        Assert.Equal(JsonValueKind.Null, alarm.GetProperty("verified").ValueKind); // viewers are not told
+        Assert.False(Assert.Single(Entries(await FeedAsync(_admin), "active")).GetProperty("verified").GetBoolean());
+        Assert.Equal(1, (await UnreadAsync(_viewer)).GetProperty("alarms").GetInt32());
+
+        // Reading changes nothing about where it is, nor does a tab or a filter that does not match it.
+        await ReadEntryAsync(_outsider, alarm, HttpStatusCode.NotFound);
+        await ReadEntryAsync(_viewer, alarm);
+        foreach (var query in new[] { "", "?tab=unread", "?tab=faults", "?tab=admin&page=5", $"?familyId={_other.Id}" })
+            Assert.Equal(0, Assert.Single(Entries(await FeedAsync(_viewer, query), "active")).GetProperty("unread").GetInt32());
+        var count = await UnreadAsync(_viewer);
+        Assert.Equal(0, count.GetProperty("entries").GetInt32());
+        Assert.Equal(1, count.GetProperty("alarms").GetInt32());
+
+        // Nothing current from the tower: still on, and said to be so.
+        await AgeReportsAsync(TimeSpan.FromHours(2));
+        Assert.Equal("onNotCurrent", Text(Assert.Single(Entries(await FeedAsync(_viewer), "active")), "state"));
+
+        _chain.Clear();
+        Assert.True(await _chain.UploadAsync());
+        await EvaluateAsync();
+        var feed = await FeedAsync(_viewer);
+        Assert.Empty(Entries(feed, "active"));
+        var entry = Assert.Single(Entries(feed), e => Text(e, "category") == "alarm");
+        Assert.Equal("ended", Text(entry, "state"));
+        Assert.Contains(" ended: ", Text(entry, "title"));
+        Assert.Contains("not an all clear", Text(entry, "body"));
+        Assert.Equal(["alarmEnded", "alarm"], entry.GetProperty("updates").EnumerateArray().Select(u => Text(u, "kind")));
+        Assert.Equal(1, entry.GetProperty("unread").GetInt32());
+        Assert.Equal(0, (await UnreadAsync(_viewer)).GetProperty("alarms").GetInt32());
+    }
+
+    [Fact]
+    public async Task A_drill_is_pinned_as_a_drill_and_is_not_counted_as_an_alarm()
+    {
+        await FollowAsync(_viewer, family: _family.Id, events: ["alarm", "drill"]);
+        _chain.Phone(0, TowerAlarmKind.Drill, true, Cli.DemoPhone(1));
+        Assert.True(await _chain.UploadAsync());
+        await EvaluateAsync();
+        var drill = Assert.Single(Entries(await FeedAsync(_viewer), "active"));
+        Assert.True(drill.GetProperty("drill").GetBoolean());
+        Assert.Contains("not a real alarm", Text(drill, "title"));
+        Assert.Equal(0, (await UnreadAsync(_viewer)).GetProperty("alarms").GetInt32());
+    }
+
+    [Fact]
+    public async Task The_feed_groups_filters_and_pages_and_never_calls_unknown_cleared()
+    {
+        await FollowAsync(_viewer, family: _family.Id);
+        Assert.True(await _chain.UploadAsync());
+        await EvaluateAsync();
+        _chain.Fault(1, 12);
+        _chain.Disarm(2);
+        Assert.True(await _chain.UploadAsync());
+        await EvaluateAsync();
+
+        var feed = await FeedAsync(_viewer, "?tab=faults");
+        Assert.Equal(2, Entries(feed).Count);
+        Assert.All(Entries(feed), e => Assert.Equal("open", Text(e, "state")));
+        Assert.Empty(Entries(await FeedAsync(_viewer, "?tab=alarms")));
+        Assert.Empty(Entries(await FeedAsync(_viewer, "?tab=admin")));
+
+        Assert.Equal(_family.Name, Text(Assert.Single(feed.GetProperty("families").EnumerateArray().ToList()), "name"));
+        Assert.Equal(2, Entries(await FeedAsync(_viewer, $"?familyId={_family.Id}")).Count);
+        Assert.Equal(2, Entries(await FeedAsync(_viewer, $"?areaId={_area.Id}")).Count);
+        Assert.Empty(Entries(await FeedAsync(_viewer, $"?familyId={_other.Id}")));
+        Assert.Empty(Entries(await FeedAsync(_viewer, $"?areaId={Guid.NewGuid()}")));
+
+        var first = await FeedAsync(_viewer, "?pageSize=1");
+        var second = await FeedAsync(_viewer, "?pageSize=1&page=2");
+        Assert.True(first.GetProperty("more").GetBoolean());
+        Assert.False(second.GetProperty("more").GetBoolean());
+        Assert.NotEqual(Text(Entries(first)[0], "title"), Text(Entries(second)[0], "title"));
+
+        // Silence: what was open is not known now, and not over.
+        await AgeReportsAsync(TimeSpan.FromHours(2));
+        await EvaluateAsync();
+        var silent = Entries(await FeedAsync(_viewer, "?tab=faults"));
+        Assert.All(silent, e => Assert.Equal("notKnown", Text(e, "state")));
+
+        // Read by entry; the rest stay unread.
+        await ReadEntryAsync(_viewer, silent[0]);
+        Assert.Equal(silent.Count - 1, Entries(await FeedAsync(_viewer, "?tab=unread")).Count);
+
+        Assert.Equal(HttpStatusCode.BadRequest,
+            (await _host.As(_viewer).GetAsync("api/v1/notifications/feed?tab=nonsense")).StatusCode);
+        Assert.Equal(HttpStatusCode.Unauthorized,
+            (await _host.Anonymous().GetAsync("api/v1/notifications/feed")).StatusCode);
+        Assert.Empty(Entries(await FeedAsync(_outsider)));
+    }
+
+    [Fact]
+    public async Task The_feed_drops_towers_no_longer_visible_and_keeps_old_lines_of_an_alarm_still_on()
+    {
+        await FollowAsync(_outsider, area: _area.Id);
+        _chain.Water(3);
+        Assert.True(await _chain.UploadAsync());
+        await EvaluateAsync();
+        Assert.Single(Entries(await FeedAsync(_outsider), "active"));
+
+        var old = DateTime.UtcNow - NotificationEvaluator.KeptFor - TimeSpan.FromDays(1);
+        await _host.DbAsync(db => db.UserNotifications.ExecuteUpdateAsync(s => s.SetProperty(n => n.CreatedAt, old)));
+        using (var scope = _host.Factory.Services.CreateScope())
+            await scope.ServiceProvider.GetRequiredService<NotificationEvaluator>().ForgetOldAsync(default);
+        Assert.Single(Entries(await FeedAsync(_outsider), "active"));
+
+        await _host.DbAsync(db => db.Devices.Where(d => d.FamilyId == _family.Id)
+            .ExecuteUpdateAsync(s => s.SetProperty(d => d.PublicVisibility, (bool?)false)));
+        var feed = await FeedAsync(_outsider);
+        Assert.Empty(Entries(feed, "active"));
+        Assert.Empty(Entries(feed));
+        Assert.Empty(feed.GetProperty("families").EnumerateArray());
+        Assert.Equal(0, (await UnreadAsync(_outsider)).GetProperty("alarms").GetInt32());
+    }
+
     private static List<JsonElement> Events(JsonElement page) => page.GetProperty("events").EnumerateArray().ToList();
 
     [Fact]

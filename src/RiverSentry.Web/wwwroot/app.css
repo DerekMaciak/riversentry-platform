@@ -246,3 +246,35 @@ body:has(.app) #rs-starting { display: none; }
 
 /* The map's credit sits on a white box in both themes; the website's dark link colour cannot be read on it. */
 .app:not(.shell) .leaflet-control-attribution a { color: #0a53be; }
+
+/* Notification panel and list. */
+.notify-backdrop { position: fixed; inset: 0; background: rgb(0 0 0 / .45); z-index: 940; }
+.notify-panel { position: fixed; top: calc(60px + env(safe-area-inset-top)); right: 8px; bottom: 8px; width: min(440px, calc(100vw - 16px)); background: var(--bg); color: var(--text); border: 1px solid var(--line); border-radius: 12px; z-index: 950; overflow: auto; overscroll-behavior: contain; padding: 12px; display: flex; flex-direction: column; gap: 10px; text-align: left; font-weight: 400; }
+.notify-panel > * { flex: none; }
+body.notify-open { overflow: hidden; }
+/* The panel is inside the header, which must then be above the bottom bar. */
+body.notify-open .top { z-index: 960; }
+@media (max-width: 699px) {
+    .notify-panel { inset: 0; width: auto; border: 0; border-radius: 0; padding: calc(8px + env(safe-area-inset-top)) 12px calc(24px + env(safe-area-inset-bottom)); }
+}
+.feed { display: flex; flex-direction: column; gap: 10px; min-width: 0; }
+.feed-warning { margin: 0; font-weight: 700; }
+.feed h2 { margin: 0 0 4px; }
+.feed-pinned { border: 2px solid var(--alarm); border-radius: 10px; padding: 8px; }
+.feed-tabs { display: flex; flex-wrap: wrap; gap: 6px; }
+.feed-tabs .btn { min-height: 44px; padding: 0 12px; }
+.feed-tabs .btn[aria-pressed="true"] { border-color: var(--accent); border-width: 3px; font-weight: 800; text-decoration: underline; }
+.feed-filters { display: grid; grid-template-columns: repeat(auto-fit, minmax(160px, 1fr)); gap: 8px; }
+.feed .rows li { overflow-wrap: anywhere; }
+.entry { display: flex; flex-direction: column; min-width: 0; }
+.entry.on { border-left: 4px solid var(--alarm); padding-left: 8px; }
+.entry.drill-on { border-left-style: dashed; }
+.entry-badges { display: flex; flex-wrap: wrap; gap: 6px; margin-top: 4px; }
+.entry-more { display: flex; flex-wrap: wrap; gap: 8px; align-items: flex-start; justify-content: space-between; }
+.entry-more details { flex: 1 1 200px; min-width: 0; }
+.entry-more summary { min-height: 44px; display: flex; align-items: center; gap: 6px; cursor: pointer; }
+.entry-more summary::before { content: "▸"; }
+.entry-more details[open] summary::before { content: "▾"; }
+.entry-more ul { margin: 0; padding-left: 18px; }
+.entry-more .mark-read { margin-left: auto; }
+.how-told, .alarms-off { margin: 0; }

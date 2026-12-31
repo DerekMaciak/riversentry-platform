@@ -135,8 +135,8 @@ public class MonitorScreenTests(SiteFixture site)
             var page = browser.Page;
             await page.GotoAsync("/towers");
             await Expect(page.Locator(".bell:visible .bell-count")).ToHaveTextAsync("1");
+            // The panel opens over the page, which may still be loading.
             await page.Locator(".bell:visible").ClickAsync();
-            await RoleScreenTests.Settled(page);
             await Expect(page.Locator(".notification.unread", new() { HasText = title })).ToBeVisibleAsync();
             await ShotAsync(page, $"notifications-{viewport}");
 

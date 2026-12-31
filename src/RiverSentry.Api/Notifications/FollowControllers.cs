@@ -137,7 +137,7 @@ public sealed class FollowsController(
 [Route("api/v1/notifications")]
 public sealed class NotificationsController(
     RiverSentryDbContext db, PermissionService permissions, PublicListing listing,
-    IEnumerable<INotificationChannel> channels)
+    IEnumerable<INotificationChannel> channels, NotificationFeed feed)
     : V1Controller(db, permissions)
 {
     [HttpGet]
@@ -153,16 +153,29 @@ public sealed class NotificationsController(
 
         static DateTime Utc(DateTime at) => ReportedState.AsUtc(at);
         var items = rows.Take(size).Select(n => new NotificationDto(
-            n.Id, Name(n.Kind), n.DeviceId, n.Title, n.Body, Utc(n.OccurredAt), Utc(n.CreatedAt),
+            n.Id, NotificationFeed.KindName(n.Kind), n.DeviceId, n.Title, n.Body, Utc(n.OccurredAt), Utc(n.CreatedAt),
             n.ReadAt is { } read ? Utc(read) : null,
             n.Kind is <= NotificationKind.DrillEnded ? n.SubjectId : null, n.Verified)).ToList();
-        return new NotificationPageDto(unread, items, rows.Count > size, new NotificationChannelsDto(
-            true, channels.Any(c => c.Key == "push"), channels.Any(c => c.Key == "email")));
+        return new NotificationPageDto(unread, items, rows.Count > size, Channels());
     }
+
+    /// <summary>One entry per incident, alarms that are on first. Filtered and paged here.</summary>
+    [HttpGet("feed")]
+    public async Task<ActionResult<NotificationFeedDto>> Feed(
+        string tab = "all", Guid? familyId = null, Guid? areaId = null, int page = 1, int pageSize = 20,
+        CancellationToken ct = default) =>
+        tab is "all" or "unread" or "alarms" or "faults" or "admin"
+            ? await feed.ReadAsync(UserId, await SeeAsync(ct), tab, familyId, areaId, page, pageSize, Channels(), ct)
+            : Invalid("Unknown tab.");
+
+    /// <summary>Reads the entry this line belongs to, up to this line.</summary>
+    [HttpPost("entries/{id:guid}/read")]
+    public async Task<IActionResult> ReadEntry(Guid id, CancellationToken ct) =>
+        await feed.ReadEntryAsync(UserId, await SeeAsync(ct), id, ct) ? NoContent() : NotFound();
 
     [HttpGet("unread")]
     public async Task<UnreadDto> Unread(CancellationToken ct) =>
-        new(await (await MineAsync(ct)).CountAsync(n => n.ReadAt == null, ct));
+        await feed.UnreadAsync(UserId, await SeeAsync(ct), ct);
 
     [HttpPost("{id:guid}/read")]
     public async Task<IActionResult> Read(Guid id, CancellationToken ct)
@@ -188,15 +201,15 @@ public sealed class NotificationsController(
     /// <summary>Lines about towers the caller can still see: access that was taken away hides them too.</summary>
     private async Task<IQueryable<UserNotification>> MineAsync(CancellationToken ct)
     {
-        var see = await TowerVisibility.ReadAsync(Db, listing, await AccessAsync(), ct);
+        var see = await SeeAsync(ct);
         var ids = see.All.ToList();
         var user = UserId;
         return Db.UserNotifications.AsNoTracking().Where(n => n.UserId == user && !n.Muted && ids.Contains(n.DeviceId));
     }
 
-    private static string Name(NotificationKind kind)
-    {
-        var text = kind.ToString();
-        return char.ToLowerInvariant(text[0]) + text[1..];
-    }
+    private async Task<TowerVisibility> SeeAsync(CancellationToken ct) =>
+        await TowerVisibility.ReadAsync(Db, listing, await AccessAsync(), ct);
+
+    private NotificationChannelsDto Channels() =>
+        new(true, channels.Any(c => c.Key == "push"), channels.Any(c => c.Key == "email"));
 }
