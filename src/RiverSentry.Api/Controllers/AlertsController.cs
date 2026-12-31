@@ -7,6 +7,8 @@ namespace RiverSentry.Api.Controllers;
 [Route("api/[controller]")]
 public class AlertsController : ControllerBase
 {
+    public const int MaxRecent = 500;
+
     private readonly AlertService _alertService;
 
     public AlertsController(AlertService alertService)
@@ -20,7 +22,7 @@ public class AlertsController : ControllerBase
     [HttpGet]
     public async Task<IActionResult> GetRecent([FromQuery] int count = 50, CancellationToken ct = default)
     {
-        var alerts = await _alertService.GetRecentAlertsAsync(count, ct);
+        var alerts = await _alertService.GetRecentAlertsAsync(Math.Clamp(count, 0, MaxRecent), ct);
         return Ok(alerts);
     }
 

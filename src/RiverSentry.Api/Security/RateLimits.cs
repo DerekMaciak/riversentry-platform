@@ -5,8 +5,9 @@ using Microsoft.AspNetCore.RateLimiting;
 namespace RiverSentry.Api.Security;
 
 /// <summary>
-/// Limits /api/v1 and every write. The older public reads are not limited: the store app uses them, and the
-/// website calls them for all its visitors from one address, so a limit could hide flood information.
+/// Limits /api/v1, every write and the maintenance records. The older public reads are not limited: the store app
+/// uses them, and the website calls them for all its visitors from one address, so a limit could hide flood
+/// information.
 /// </summary>
 public static class RateLimits
 {
@@ -35,7 +36,12 @@ public static class RateLimits
         var write = !(HttpMethods.IsGet(request.Method) || HttpMethods.IsHead(request.Method)
             || HttpMethods.IsOptions(request.Method));
         // Public alarms are flood information, like the older reads; the answer is cached instead.
-        if (request.Path.StartsWithSegments("/api/v1/public/live") || request.Path.StartsWithSegments("/hubs") || (!write && !licensed && !request.Path.StartsWithSegments("/api/v1")))
+        // /api/maintenance is not public: every attempt without its key is counted and recorded.
+        var limitedRead = licensed || request.Path.StartsWithSegments("/api/v1")
+            || request.Path.StartsWithSegments("/api/maintenance");
+        if (request.Path.StartsWithSegments("/api/v1/public/live")
+            || request.Path.StartsWithSegments("/api/v1/public/monitor")
+            || request.Path.StartsWithSegments("/hubs") || (!write && !limitedRead))
             return RateLimitPartition.GetNoLimiter("unlimited");
 
         var configuration = context.RequestServices.GetRequiredService<IConfiguration>();

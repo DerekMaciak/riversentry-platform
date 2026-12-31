@@ -116,6 +116,17 @@ if (app.Configuration["WEBSITE_SITE_NAME"] is not null)
     app.UseForwardedHeaders(forwarded);
 }
 
+// Answers are data, never pages: nothing may frame them or guess another type.
+app.Use((context, next) =>
+{
+    var headers = context.Response.Headers;
+    headers.XContentTypeOptions = "nosniff";
+    headers.XFrameOptions = "DENY";
+    headers["Referrer-Policy"] = "no-referrer";
+    return next(context);
+});
+if (!app.Environment.IsDevelopment()) app.UseHsts();
+
 app.UseHttpsRedirection();
 app.UseRouting();
 app.UseCors("AllowClients");
