@@ -97,6 +97,8 @@ public class RefreshScreenTests(SiteFixture site)
 
         await Expect(page).ToHaveURLAsync(new System.Text.RegularExpressions.Regex(table + "$"));
         await Expect(page.Locator("main h1")).ToHaveTextAsync(heading);
+        // The redirect keeps the website's look and the chosen theme.
+        await Expect(page.Locator("html[data-look=new][data-theme]")).ToHaveCountAsync(1);
         await browser.AssertHealthyAsync();
     }
 

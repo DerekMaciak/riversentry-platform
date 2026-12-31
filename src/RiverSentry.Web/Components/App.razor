@@ -27,6 +27,9 @@
                 if (bar) bar.content = released ? '#0d1117' : '#0a1f3d';
             }
             apply();
+            // Blazor redraws <html> from the server when a page redirects as it opens, dropping both: put them back.
+            new MutationObserver(function () { if (!document.documentElement.dataset.theme) apply(); })
+                .observe(document.documentElement, { attributes: true, attributeFilter: ['data-theme'] });
             device.addEventListener('change', apply);
             window.rsToggleTheme = function () {
                 var next = document.documentElement.dataset.theme === 'light' ? 'dark' : 'light';
