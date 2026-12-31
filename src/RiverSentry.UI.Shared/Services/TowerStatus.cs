@@ -55,6 +55,18 @@ public static class TowerStatus
         _ => "unknown"
     };
 
+    public const string DisabledWord = "Disabled: not protecting";
+
+    /// <summary>
+    /// The word, style and icon for a tower, the same on every screen. An alarm is shown whatever else is true;
+    /// otherwise disabled comes before disarmed, and both before the reported state.
+    /// </summary>
+    public static (string Word, string CssClass, string IconName) Look(DeviceState state, bool disabled, bool disarmed) =>
+        IsAlarm(state) ? (Word(state), CssClass(state), IconName(state))
+        : disabled ? (DisabledWord, "disabled-tower", "offline")
+        : disarmed ? ("Disarmed", "disarmed", "offline")
+        : (Word(state), CssClass(state), IconName(state));
+
     /// <summary>"Never reported", or how long ago the last report was received.</summary>
     public static string Age(DateTime? reportedAt, DateTime? nowUtc = null)
     {

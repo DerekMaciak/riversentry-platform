@@ -1,4 +1,4 @@
-using RiverSentry.Domain.Enums;
+﻿using RiverSentry.Domain.Enums;
 using RiverSentry.UI.Shared.Services;
 
 namespace RiverSentry.Application.Tests;
@@ -37,5 +37,20 @@ public class TowerStatusTests
         Assert.True(TowerStatus.IsFresh(stored, Now));
         Assert.Equal("5 min ago", TowerStatus.Age(stored, Now));
         Assert.Equal("Never reported", TowerStatus.Age(null, Now));
+    }
+
+    [Theory]
+    [InlineData(DeviceState.AlarmWater, true, true, "Flood alarm", "alarm")]
+    [InlineData(DeviceState.AlarmDrill, true, true, "Drill", "drill")]
+    [InlineData(DeviceState.Armed, true, true, "Disabled: not protecting", "disabled-tower")]
+    [InlineData(DeviceState.Armed, false, true, "Disarmed", "disarmed")]
+    [InlineData(DeviceState.Armed, false, false, "Armed", "armed")]
+    [InlineData(DeviceState.Unknown, false, false, "Unknown", "unknown")]
+    public void An_alarm_comes_before_disabled_and_disarmed(DeviceState state, bool disabled, bool disarmed, string word, string style)
+    {
+        var look = TowerStatus.Look(state, disabled, disarmed);
+
+        Assert.Equal(word, look.Word);
+        Assert.Equal(style, look.CssClass);
     }
 }

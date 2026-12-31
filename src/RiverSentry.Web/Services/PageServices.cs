@@ -33,6 +33,13 @@ public sealed class ShellState(NavigationManager nav)
     }
 
     public void Go(string path) => nav.NavigateTo(Href(path));
+
+    /// <summary>Inside an app the app opens its own tower window; on the website this is the tower page.</summary>
+    public async Task OpenTowerAsync(IJSRuntime js, Guid id)
+    {
+        if (IsShell) await js.InvokeVoidAsync("rsBridge", $"app://device/{id}");
+        else Go($"device/{id}");
+    }
 }
 
 /// <summary>Times as the visitor's own clock shows them; UTC, and said so, until the zone is known.</summary>

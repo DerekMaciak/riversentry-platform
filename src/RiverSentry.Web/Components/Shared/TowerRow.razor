@@ -19,7 +19,7 @@ else
     /// <summary>Also say of a tower that it sets off nobody else; only when that has been read.</summary>
     [Parameter] public bool SayNoTrigger { get; set; }
 
-    private async Task Open() => await JS.InvokeVoidAsync("rsBridge", $"app://device/{Tower.Id}");
+    private Task Open() => Shell.OpenTowerAsync(JS, Tower.Id);
 
     private RenderFragment Body => __builder =>
     {
@@ -54,7 +54,7 @@ else
             }
         </span>
         <span class="row-end">
-            <span class="badge state-badge @Tower.Css"><Icon Name="@Tower.IconName" /><span>@Tower.Word</span></span>
+            <StateBadge State="Tower.State" Disabled="Tower.Disabled" Disarmed="Tower.Disarmed" />
             @if (Tower.Disabled && Tower.IsAlarm)
             {
                 <span class="badge disabled-tower">DISABLED</span>

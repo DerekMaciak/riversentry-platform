@@ -75,9 +75,5 @@
 @code {
     [Parameter, EditorRequired] public IReadOnlyList<IncidentDto> Incidents { get; set; } = [];
 
-    private async Task OpenAsync(Guid id)
-    {
-        if (Shell.IsShell) await JS.InvokeVoidAsync("rsBridge", $"app://device/{id}");
-        else Shell.Go($"device/{id}");
-    }
+    private Task OpenAsync(Guid id) => Shell.OpenTowerAsync(JS, id);
 }

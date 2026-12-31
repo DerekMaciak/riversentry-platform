@@ -332,8 +332,7 @@
     {
         // It stays unread if this fails; the tower still opens.
         if (entry.Unread > 0) await SendAsync($"api/v1/notifications/entries/{entry.Id}/read");
-        if (Shell.IsShell) await JS.InvokeVoidAsync("rsBridge", $"app://device/{entry.TowerId}");
-        else Shell.Go($"device/{entry.TowerId}");
+        await Shell.OpenTowerAsync(JS, entry.TowerId);
     }
 
     private static (string Text, string Style) StateWords(NotificationEntryDto entry) => entry.State switch

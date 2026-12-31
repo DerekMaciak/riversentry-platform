@@ -1,11 +1,17 @@
 @inject ShellState Shell
 @inject IJSRuntime JS
 
-@* Real alarms first, then drills. An alarm stays here however old the last report is. *@
-@if (Alarms.Count > 0)
+@* The one alarm banner: real alarms first, then drills, worded the same on every screen. An alarm stays here
+   however old the last report is. *@
+@{ var alarms = Alarms; }
+@if (alarms.Count == 0)
+{
+    @None
+}
+else
 {
     <div class="alerts">
-        @foreach (var alarm in Alarms)
+        @foreach (var alarm in alarms)
         {
             <section class="alert alarm-banner @(alarm.Drill ? "test" : "real")" role="alert">
                 <Icon Name="@(alarm.Drill ? "drill" : "alarm")" />
@@ -29,6 +35,12 @@
 
     [Parameter] public IReadOnlyList<IncidentDto> Incidents { get; set; } = [];
 
+    /// <summary>Name the towers of an incident instead of only counting them.</summary>
+    [Parameter] public bool NameTowers { get; set; }
+
+    /// <summary>Shown when no alarm has been reported.</summary>
+    [Parameter] public RenderFragment? None { get; set; }
+
     private sealed record Alarm(bool Drill, string Head, string Text, string Detail, Guid? TowerId);
 
     private List<Alarm> Alarms
@@ -46,7 +58,9 @@
                 var detail = string.Join(" · ", new[]
                 {
                     incident.FamilyName,
-                    parts.Count == 1 ? "1 tower" : $"{parts.Count} towers",
+                    NameTowers
+                        ? string.Join(", ", parts.Take(4).Select(p => p.Name)) + (parts.Count > 4 ? $" and {parts.Count - 4} more" : "")
+                        : Words.Count(parts.Count, "tower"),
                     $"started {TowerStatus.Age(incident.StartedAt).ToLowerInvariant()}",
                     TowerStatus.IsFresh(heard) || involved.Count > 0 && involved.All(t => !t.Reports) ? null
                         : "Current state not known",
@@ -54,7 +68,7 @@
                     incident.NotHeardFrom.Count == 0 ? null : $"Nothing heard about it from {string.Join(", ", incident.NotHeardFrom)}"
                 }.Where(x => x is not null));
                 list.Add(new Alarm(incident.Drill,
-                    incident.Drill ? "DRILL: not a real alarm" : incident.Title.ToUpperInvariant(),
+                    incident.Drill ? Words.DrillAlarm : incident.Title.ToUpperInvariant(),
                     incident.Cause, detail, incident.OriginTowerId ?? parts.FirstOrDefault()?.TowerId));
             }
 
@@ -66,8 +80,8 @@
                 var towers = group.OrderBy(t => t.State == DeviceState.AlarmWater ? 0 : 1).ThenBy(t => t.Name, TowerView.ByName).ToList();
                 var first = towers[0];
                 var others = towers.Count == 1 ? "" : $" and {towers.Count - 1} more";
-                var head = group.Key.Drill ? "DRILL: not a real alarm"
-                    : towers.All(t => t.State == DeviceState.AlarmSilent) ? "SILENT ALARM" : "FLOOD ALARM";
+                var head = group.Key.Drill ? Words.DrillAlarm
+                    : towers.All(t => t.State == DeviceState.AlarmSilent) ? Words.SilentAlarm : Words.FloodAlarm;
                 var cause = first.State == DeviceState.AlarmWater ? $"Water detected at {first.Name}{others}"
                     : first.Name + others;
                 var heard = !first.Reports ? "This model does not report."
@@ -82,8 +96,8 @@
             foreach (var alert in Active.Where(a => !Towers.Any(t => t.Id == a.DeviceId && t.IsAlarm) && !covered.Contains(a.DeviceId)))
             {
                 list.Add(new Alarm(false,
-                    alert.AlarmType == AlarmType.HighWaterAlarm ? "HIGH WATER ALARM" : "FLOOD WARNING",
-                    $"{(alert.AlarmType == AlarmType.HighWaterAlarm ? "High water alarm" : "Flood warning")} at {alert.DeviceName}",
+                    Words.AlarmHead(alert.AlarmType),
+                    $"{Words.AlarmKind(alert.AlarmType)} at {alert.DeviceName}",
                     $"{alert.FamilyName} · started {TowerStatus.Age(alert.TriggeredAt)}".TrimStart(' ', '·'),
                     alert.DeviceId));
             }
@@ -92,9 +106,5 @@
         }
     }
 
-    private async Task OpenAsync(Guid id)
-    {
-        if (Shell.IsShell) await JS.InvokeVoidAsync("rsBridge", $"app://device/{id}");
-        else Shell.Go($"device/{id}");
-    }
+    private Task OpenAsync(Guid id) => Shell.OpenTowerAsync(JS, id);
 }

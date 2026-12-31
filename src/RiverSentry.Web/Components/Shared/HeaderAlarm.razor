@@ -19,7 +19,7 @@
         <a href="@Shell.Href("alarms")">
             <Icon Name="@(drill ? "drill" : "alarm")" />
             <span class="grow">
-                @(drill ? "DRILL, not a real alarm" : "FLOOD ALARM") · @(towers.Count == 1 ? towers.Values.First() : $"{towers.Count} towers")@(_failed ? " · last known" : "")
+                @(drill ? Words.DrillAlarm : RealHead) · @(towers.Count == 1 ? towers.Values.First().Name : Words.Count(towers.Count, "tower"))@(_failed ? " · last known" : "")
             </span>
             <span class="see">See alarms</span>
         </a>
@@ -40,8 +40,13 @@ else if (_failed)
 
     private sealed record PublicAlarms(IReadOnlyList<TowerView> Towers, IReadOnlyList<IncidentDto> Incidents, IReadOnlyList<AlertEventDto> Alerts);
 
-    private Dictionary<Guid, string> _real = [];
-    private Dictionary<Guid, string> _drill = [];
+    private sealed record Sounding(string Name, string Head);
+
+    private Dictionary<Guid, Sounding> _real = [];
+    private Dictionary<Guid, Sounding> _drill = [];
+
+    // One line for all of them: what they all are, or else the general word.
+    private string RealHead => _real.Values.Select(s => s.Head).Distinct().ToList() is [var one] ? one : Words.FloodAlarm;
     private bool _failed;
     private readonly CancellationTokenSource _closed = new();
     private readonly SemaphoreSlim _reading = new(1, 1);
@@ -96,8 +101,8 @@ else if (_failed)
         if (_closed.IsCancellationRequested || !await _reading.WaitAsync(0)) return;
         try
         {
-            var real = new Dictionary<Guid, string>();
-            var drill = new Dictionary<Guid, string>();
+            var real = new Dictionary<Guid, Sounding>();
+            var drill = new Dictionary<Guid, Sounding>();
             var names = new Dictionary<Guid, string>();
             var failed = false;
 
@@ -106,7 +111,9 @@ else if (_failed)
                 foreach (var t in towers)
                 {
                     names[t.Id] = t.Name;
-                    if (t.IsAlarm) (t.State == DeviceState.AlarmDrill ? drill : real)[t.Id] = t.Name;
+                    if (t.IsAlarm)
+                        (t.State == DeviceState.AlarmDrill ? drill : real)[t.Id] =
+                            new(t.Name, t.State == DeviceState.AlarmSilent ? Words.SilentAlarm : Words.FloodAlarm);
                 }
             }
 
@@ -114,7 +121,8 @@ else if (_failed)
             {
                 foreach (var incident in incidents.Where(i => i.Active))
                     foreach (var t in incident.Towers.Where(t => t.Active))
-                        (incident.Drill ? drill : real)[t.TowerId] = names.GetValueOrDefault(t.TowerId) ?? incident.FamilyName ?? "1 tower";
+                        (incident.Drill ? drill : real)[t.TowerId] = new(
+                            names.GetValueOrDefault(t.TowerId) ?? incident.FamilyName ?? "1 tower", incident.Title.ToUpperInvariant());
             }
 
             try
@@ -122,7 +130,8 @@ else if (_failed)
                 var open = await ReadOpenAsync();
                 Towers(open.Towers);
                 Incidents(open.Incidents);
-                foreach (var alert in open.Alerts.Where(a => !drill.ContainsKey(a.DeviceId))) real[alert.DeviceId] = alert.DeviceName;
+                foreach (var alert in open.Alerts.Where(a => !drill.ContainsKey(a.DeviceId)))
+                    real.TryAdd(alert.DeviceId, new(alert.DeviceName, Words.AlarmHead(alert.AlarmType)));
             }
             catch (Exception ex) when (ex is ApiProblem or HttpRequestException or TaskCanceledException or System.Text.Json.JsonException)
             {
@@ -145,8 +154,8 @@ else if (_failed)
             // A check that did not finish must not take an alarm off the screen.
             if (failed)
             {
-                foreach (var (id, name) in _real) real.TryAdd(id, name);
-                foreach (var (id, name) in _drill) drill.TryAdd(id, name);
+                foreach (var (id, was) in _real) real.TryAdd(id, was);
+                foreach (var (id, was) in _drill) drill.TryAdd(id, was);
             }
             (_real, _drill, _failed) = (real, drill, failed);
             StateHasChanged();

@@ -47,13 +47,9 @@ public sealed record TowerView(
     public string? Cause => IsAlarm ? CauseText ?? TowerStatus.Cause(State) : null;
 
     public bool Fault => SensorFault || Health is "fault" or "warning";
-    public const string DisabledWord = "Disabled: not protecting";
-
-    public string Word => Disabled && !IsAlarm ? DisabledWord
-        : Disarmed && !IsAlarm ? "Disarmed" : TowerStatus.Word(State);
-    public string Css => Disabled && !IsAlarm ? "disabled-tower"
-        : Disarmed && !IsAlarm ? "disarmed" : TowerStatus.CssClass(State);
-    public string IconName => (Disabled || Disarmed) && !IsAlarm ? "offline" : TowerStatus.IconName(State);
+    public string Word => TowerStatus.Look(State, Disabled, Disarmed).Word;
+    public string Css => TowerStatus.Look(State, Disabled, Disarmed).CssClass;
+    public string IconName => TowerStatus.Look(State, Disabled, Disarmed).IconName;
 
     public TowerView With(TowerFlagsDto? flags) => flags is null ? this : this with
     {
