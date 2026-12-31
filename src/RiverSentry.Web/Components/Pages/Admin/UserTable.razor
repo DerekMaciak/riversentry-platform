@@ -1,0 +1,100 @@
+@page "/admin/users"
+@inherits AdminPage
+
+<PageTitle>User records - River Sentry</PageTitle>
+
+<AdminFrame Heading="User records" Phase="Phase" Stale="Stale" LoadedAt="LoadedAt" OnRetry="ReloadAsync">
+    <p class="small muted">Accounts are made by signing in. Name and email come from the sign-in. Access to families and areas is on each account's page.</p>
+    <ActionNote Error="@ActionError" Done="@ActionDone" />
+    <RsDataGrid T="AdminUserDto" @ref="_grid" Load="LoadPageAsync" SortOptions="Sorts">
+        <Filters>
+            <RsChoice Label="River Sentry role" Dense="true" Value="@_role" ValueChanged="FilterAsync" Options="Roles" />
+        </Filters>
+        <Columns>
+            <RsColumn T="AdminUserDto" Title="Name" SortKey="name" Context="u">@(u.DisplayName ?? "No name")</RsColumn>
+            <RsColumn T="AdminUserDto" Title="Email" SortKey="email" Context="u">@(u.Email ?? "No verified email")</RsColumn>
+            <RsColumn T="AdminUserDto" Title="Administrator" SortKey="admin" Context="u">@(u.IsPlatformAdmin ? "Yes" : "No")</RsColumn>
+            <RsColumn T="AdminUserDto" Title="Technician" SortKey="technician" Context="u">@(u.IsPlatformTechnician ? "Yes" : "No")</RsColumn>
+            <RsColumn T="AdminUserDto" Title="Last signed in" SortKey="signedin" Context="u">@(u.LastLoginAt is { } at ? Clock.When(at) : "Not recorded")</RsColumn>
+        </Columns>
+        <RowActions Context="u">
+            <MudButton Variant="Variant.Outlined" aria-label="@($"Edit {Called(u)}")" OnClick="() => EditAsync(u.Id)">Roles</MudButton>
+            <MudButton aria-label="@($"History of {Called(u)}")" OnClick='() => ShowHistory("AppUser", u.Id, Called(u))'>History</MudButton>
+            <MudButton aria-label="@($"Open {Called(u)}")" Href="@Shell.Href($"users/{u.Id}")">Access</MudButton>
+        </RowActions>
+    </RsDataGrid>
+
+    <RsEditDialog @ref="Editor" Visible="_record is not null" VisibleChanged="v => { if (!v) _record = null; }"
+                  Title="@($"Roles of {(_record is null ? "" : Called(_record))}")" Save="SaveAsync" OnReload="() => EditAsync(_record!.Id)">
+        <RsCheck Label="River Sentry administrator (may see and change everything)" @bind-Value="_admin" />
+        <RsCheck Label="River Sentry technician (registers tower keys)" @bind-Value="_technician" />
+    </RsEditDialog>
+
+    <RsConfirmDialog Visible="Consequences is not null" Title="Change this person's role?" ConfirmText="Change" OnConfirm="ConfirmedAsync" OnCancel="NotConfirmed">
+        <ul>@foreach (var line in Consequences ?? []) { <li>@line</li> }</ul>
+    </RsConfirmDialog>
+
+    <RsHistoryDialog Visible="HistoryOf is not null" Title="@(HistoryOf?.Title ?? "")" Load="HistoryAsync" OnClose="CloseHistory" />
+</AdminFrame>
+
+@code {
+    private static readonly RsSortOption[] Sorts =
+        [new("name", "Name"), new("email", "Email"), new("admin", "Administrator"), new("signedin", "Last signed in")];
+    private static readonly RsOption[] Roles =
+        [new("", "Everyone"), new("admin", "Administrators"), new("technician", "Technicians")];
+
+    private RsDataGrid<AdminUserDto>? _grid;
+    private string _role = "";
+    private AdminUserDto? _record;
+    private bool _admin, _technician;
+
+    protected override string Title => "User records";
+    protected override Task LookupsAsync() => NameFamiliesAndAreasAsync();
+
+    private static string Called(AdminUserDto u) => u.DisplayName ?? u.Email ?? "account without a name";
+
+    private Task<RsPageResult<AdminUserDto>> LoadPageAsync(RsQuery query, CancellationToken _) =>
+        QueryAsync<AdminUserDto>("api/v1/admin/users", query, ("role", _role));
+
+    private Task FilterAsync(string role)
+    {
+        _role = role;
+        return _grid!.RestartAsync();
+    }
+
+    private async Task EditAsync(Guid id)
+    {
+        ActionError = ActionDone = null;
+        try
+        {
+            _record = await Api.GetAsync<AdminUserDto>($"api/v1/admin/users/{id}");
+            (_admin, _technician) = (_record.IsPlatformAdmin, _record.IsPlatformTechnician);
+        }
+        catch (ApiProblem problem)
+        {
+            ActionError = problem.Message;
+        }
+    }
+
+    private Task<RsSaveResult> SaveAsync()
+    {
+        var record = _record!;
+        var request = new AdminUserRequest { Version = record.Version, IsPlatformAdmin = _admin, IsPlatformTechnician = _technician };
+        var says = new List<string>();
+        if (_admin != record.IsPlatformAdmin)
+            says.Add(_admin ? "They will be able to see and change everything on the platform."
+                : "They will no longer be a River Sentry administrator.");
+        if (_technician != record.IsPlatformTechnician)
+            says.Add(_technician ? "They will be able to register tower keys." : "They will no longer be a technician.");
+        if (!_admin && !_technician && (record.IsPlatformAdmin || record.IsPlatformTechnician))
+            says.Add("Their technician certificates are revoked.");
+
+        return SaveOrAskAsync(says, () => SendAsync(
+            () => Api.SendAsync(HttpMethod.Put, $"api/v1/admin/users/{record.Id}", request),
+            async () =>
+            {
+                _record = null;
+                await _grid!.ReloadAsync();
+            }));
+    }
+}

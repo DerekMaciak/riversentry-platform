@@ -494,6 +494,7 @@ public class RiverSentryDbContext : DbContext
         // Licensed API
         modelBuilder.Entity<ApiClient>(e =>
         {
+            e.ToTable(t => t.IsTemporal());
             e.HasKey(c => c.Id);
             e.Property(c => c.Name).HasMaxLength(200).IsRequired();
         });
@@ -507,8 +508,13 @@ public class RiverSentryDbContext : DbContext
         });
         modelBuilder.Entity<ApiClientGrant>(e =>
         {
-            e.ToTable(t => t.HasCheckConstraint("CK_ApiClientGrants_OneScope",
-                "([AreaId] IS NULL AND [FamilyId] IS NOT NULL) OR ([AreaId] IS NOT NULL AND [FamilyId] IS NULL)"));
+            // A grant taken away is deleted; the temporal history keeps it.
+            e.ToTable(t =>
+            {
+                t.IsTemporal();
+                t.HasCheckConstraint("CK_ApiClientGrants_OneScope",
+                    "([AreaId] IS NULL AND [FamilyId] IS NOT NULL) OR ([AreaId] IS NOT NULL AND [FamilyId] IS NULL)");
+            });
             e.HasKey(g => g.Id);
             e.HasIndex(g => g.ClientId);
             e.HasOne(g => g.Client).WithMany(c => c.Grants).HasForeignKey(g => g.ClientId)

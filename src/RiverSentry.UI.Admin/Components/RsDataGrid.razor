@@ -1,0 +1,117 @@
+@* A list the server sorts, searches and pages. Columns are RsColumn. *@
+@typeparam T
+
+<div class="rs-grid">
+    <div class="rs-tools">
+        <MudTextField T="string" Label="Search" Value="_search" ValueChanged="SearchChanged" Immediate="true"
+                      DebounceInterval="300" Variant="Variant.Outlined" Margin="Margin.Dense" Clearable="true" />
+        @Filters
+        @if (SortOptions.Count > 0)
+        {
+            <div class="rs-phone-sort">
+                <MudSelect T="string" Label="Sort by" Value="_sort" ValueChanged="v => SortAsync(v, _descending)"
+                           Variant="Variant.Outlined" Margin="Margin.Dense">
+                    @foreach (var option in SortOptions)
+                    {
+                        <MudSelectItem T="string" Value="@option.Key">@option.Label</MudSelectItem>
+                    }
+                </MudSelect>
+                <MudButton Variant="Variant.Outlined" OnClick="() => SortAsync(_sort, !_descending)">
+                    @(_descending ? "Z to A" : "A to Z")
+                </MudButton>
+            </div>
+        }
+        @if (Actions is not null)
+        {
+            <div class="rs-fixed">@Actions</div>
+        }
+    </div>
+
+    @if (_error is not null)
+    {
+        <MudAlert Severity="Severity.Error" Class="mb-2">@_error <MudButton OnClick="ReloadAsync">Try again</MudButton></MudAlert>
+    }
+
+    <MudDataGrid T="T" @ref="_grid" ServerData="LoadAsync" Breakpoint="Breakpoint.Sm" SortMode="SortMode.Single"
+                 Filterable="false" Hideable="false" Hover="true" Elevation="0" Outlined="true">
+        <Columns>
+            @Columns
+            @if (RowActions is not null)
+            {
+                <RsActionsColumn T="T" ChildContent="RowActions" />
+            }
+        </Columns>
+        <NoRecordsContent><MudText>@(_error is null ? "No records match." : "Nothing could be read.")</MudText></NoRecordsContent>
+        <LoadingContent><MudText>Loading…</MudText></LoadingContent>
+        <PagerContent><MudDataGridPager T="T" PageSizeOptions="Sizes" /></PagerContent>
+    </MudDataGrid>
+    <p class="small muted" role="status" data-testid="total">@(_total is null ? "Loading…" : _total == 1 ? "1 record" : $"{_total} records")</p>
+</div>
+
+@code {
+    private static readonly int[] Sizes = [10, 25, 50, 100];
+
+    /// <summary>Reads one page. Throws <see cref="RsProblem"/> with words to show when it cannot.</summary>
+    [Parameter, EditorRequired] public Func<RsQuery, CancellationToken, Task<RsPageResult<T>>> Load { get; set; } = default!;
+    [Parameter, EditorRequired] public RenderFragment Columns { get; set; } = default!;
+    [Parameter] public RenderFragment? Filters { get; set; }
+    [Parameter] public RenderFragment? Actions { get; set; }
+    [Parameter] public RenderFragment<T>? RowActions { get; set; }
+
+    /// <summary>The same keys as the columns: phones have no column headings to press.</summary>
+    [Parameter] public IReadOnlyList<RsSortOption> SortOptions { get; set; } = [];
+
+    private MudDataGrid<T>? _grid;
+    private string _search = "";
+    private string? _sort;
+    private bool _descending;
+    private string? _error;
+    private int? _total; // unknown until a page has been read
+
+    /// <summary>Reads the page shown again, for after a change.</summary>
+    public Task ReloadAsync() => _grid?.ReloadServerData() ?? Task.CompletedTask;
+
+    /// <summary>Back to the first page, for after a change of search or filter.</summary>
+    public async Task RestartAsync()
+    {
+        if (_grid is null) return;
+        if (_grid.CurrentPage != 0) _grid.NavigateTo(Page.First);
+        else await _grid.ReloadServerData();
+    }
+
+    private Task SearchChanged(string? value)
+    {
+        _search = value ?? "";
+        return RestartAsync();
+    }
+
+    private async Task SortAsync(string? key, bool descending)
+    {
+        if (key is null || _grid is null) return;
+        (_sort, _descending) = (key, descending);
+        await _grid.SetSortAsync(key, descending ? SortDirection.Descending : SortDirection.Ascending, _ => key);
+    }
+
+    private async Task<GridData<T>> LoadAsync(GridState<T> state, CancellationToken cancel)
+    {
+        // Each column's sort function only returns its key.
+        var sort = state.SortDefinitions.FirstOrDefault();
+        _sort = sort?.SortFunc(default!) as string;
+        _descending = sort?.Descending ?? false;
+        try
+        {
+            var page = await Load(new RsQuery(state.Page, state.PageSize, _sort, _descending, _search), cancel);
+            (_total, _error) = (page.Total, null);
+            return new GridData<T> { Items = page.Items, TotalItems = page.Total };
+        }
+        catch (RsProblem problem)
+        {
+            (_total, _error) = (0, problem.Message);
+            return new GridData<T> { Items = [], TotalItems = 0 };
+        }
+        finally
+        {
+            StateHasChanged();
+        }
+    }
+}

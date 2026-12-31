@@ -53,20 +53,9 @@ public sealed class ApiClientsController(
         if (await GuardAsync(nameof(ApiClient), null) is { } refused) return refused;
         if (Blank(request.Name) is not { } name) return Invalid("A name is required.");
 
-        var scopes = LicenceScope.None;
-        foreach (var word in request.Scopes ?? [])
-        {
-            if (word is not ("status" or "health" or "alarms")) return Invalid("No such permission.");
-            scopes |= Enum.Parse<LicenceScope>(word, ignoreCase: true);
-        }
-        if (scopes == LicenceScope.None) return Invalid("Choose at least one permission.");
-
-        var areas = (request.AreaIds ?? []).Distinct().ToList();
-        var families = (request.FamilyIds ?? []).Distinct().ToList();
-        if (areas.Count + families.Count == 0) return Invalid("Choose at least one area or family.");
-        if (await Db.Areas.CountAsync(a => areas.Contains(a.Id), ct) != areas.Count) return Invalid("No such area.");
-        if (await Db.Families.CountAsync(f => families.Contains(f.Id), ct) != families.Count)
-            return Invalid("No such family.");
+        var (scopes, areas, families, error) =
+            await CoverageAsync(Db, request.Scopes, request.AreaIds, request.FamilyIds, ct);
+        if (error is not null) return Invalid(error);
 
         var now = DateTime.UtcNow;
         var client = new ApiClient
@@ -83,6 +72,29 @@ public sealed class ApiClientsController(
         await Db.SaveChangesAsync(ct);
         Response.Headers.CacheControl = "no-store";
         return StatusCode(StatusCodes.Status201Created, issued);
+    }
+
+    /// <summary>What a client may read, checked the same way when it is made and when it is changed.</summary>
+    internal static async Task<(LicenceScope Scopes, List<Guid> Areas, List<Guid> Families, string? Error)>
+        CoverageAsync(RiverSentryDbContext db, IEnumerable<string>? words, IEnumerable<Guid>? areaIds,
+            IEnumerable<Guid>? familyIds, CancellationToken ct)
+    {
+        var scopes = LicenceScope.None;
+        var areas = (areaIds ?? []).Distinct().ToList();
+        var families = (familyIds ?? []).Distinct().ToList();
+        (LicenceScope, List<Guid>, List<Guid>, string?) Refuse(string why) => (scopes, areas, families, why);
+
+        foreach (var word in words ?? [])
+        {
+            if (word is not ("status" or "health" or "alarms")) return Refuse("No such permission.");
+            scopes |= Enum.Parse<LicenceScope>(word, ignoreCase: true);
+        }
+        if (scopes == LicenceScope.None) return Refuse("Choose at least one permission.");
+        if (areas.Count + families.Count == 0) return Refuse("Choose at least one area or family.");
+        if (await db.Areas.CountAsync(a => areas.Contains(a.Id), ct) != areas.Count) return Refuse("No such area.");
+        if (await db.Families.CountAsync(f => families.Contains(f.Id), ct) != families.Count)
+            return Refuse("No such family.");
+        return (scopes, areas, families, null);
     }
 
     [HttpPost("{id:guid}/revoke")]

@@ -222,6 +222,16 @@ namespace RiverSentry.Infrastructure.Migrations
                         .HasMaxLength(200)
                         .HasColumnType("nvarchar(200)");
 
+                    b.Property<DateTime>("PeriodEnd")
+                        .ValueGeneratedOnAddOrUpdate()
+                        .HasColumnType("datetime2")
+                        .HasColumnName("PeriodEnd");
+
+                    b.Property<DateTime>("PeriodStart")
+                        .ValueGeneratedOnAddOrUpdate()
+                        .HasColumnType("datetime2")
+                        .HasColumnName("PeriodStart");
+
                     b.Property<int>("RequestsPerMinute")
                         .HasColumnType("int");
 
@@ -237,6 +247,17 @@ namespace RiverSentry.Infrastructure.Migrations
                     b.HasKey("Id");
 
                     b.ToTable("ApiClients");
+
+                    b.ToTable(tb => tb.IsTemporal(ttb =>
+                            {
+                                ttb.UseHistoryTable("ApiClientsHistory");
+                                ttb
+                                    .HasPeriodStart("PeriodStart")
+                                    .HasColumnName("PeriodStart");
+                                ttb
+                                    .HasPeriodEnd("PeriodEnd")
+                                    .HasColumnName("PeriodEnd");
+                            }));
                 });
 
             modelBuilder.Entity("RiverSentry.Domain.Entities.ApiClientGrant", b =>
@@ -254,6 +275,16 @@ namespace RiverSentry.Infrastructure.Migrations
                     b.Property<Guid?>("FamilyId")
                         .HasColumnType("uniqueidentifier");
 
+                    b.Property<DateTime>("PeriodEnd")
+                        .ValueGeneratedOnAddOrUpdate()
+                        .HasColumnType("datetime2")
+                        .HasColumnName("PeriodEnd");
+
+                    b.Property<DateTime>("PeriodStart")
+                        .ValueGeneratedOnAddOrUpdate()
+                        .HasColumnType("datetime2")
+                        .HasColumnName("PeriodStart");
+
                     b.HasKey("Id");
 
                     b.HasIndex("AreaId");
@@ -266,6 +297,17 @@ namespace RiverSentry.Infrastructure.Migrations
                         {
                             t.HasCheckConstraint("CK_ApiClientGrants_OneScope", "([AreaId] IS NULL AND [FamilyId] IS NOT NULL) OR ([AreaId] IS NOT NULL AND [FamilyId] IS NULL)");
                         });
+
+                    b.ToTable(tb => tb.IsTemporal(ttb =>
+                            {
+                                ttb.UseHistoryTable("ApiClientGrantsHistory");
+                                ttb
+                                    .HasPeriodStart("PeriodStart")
+                                    .HasColumnName("PeriodStart");
+                                ttb
+                                    .HasPeriodEnd("PeriodEnd")
+                                    .HasColumnName("PeriodEnd");
+                            }));
                 });
 
             modelBuilder.Entity("RiverSentry.Domain.Entities.ApiClientKey", b =>

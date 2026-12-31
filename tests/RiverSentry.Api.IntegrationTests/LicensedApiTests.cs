@@ -19,7 +19,7 @@ namespace RiverSentry.Api.IntegrationTests;
 /// <summary>
 /// Outside customers: what their key shows them, polling without gaps or repeats, and signed webhooks.
 /// </summary>
-public sealed class LicensedApiTests : IAsyncLifetime
+public sealed partial class LicensedApiTests : IAsyncLifetime
 {
     private const string Hook = "https://hooks.customer.test/river";
 

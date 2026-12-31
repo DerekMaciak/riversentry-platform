@@ -1,0 +1,16 @@
+@typeparam T
+
+<TemplateColumn T="T" Title="@Title" Sortable="SortKey is not null" SortBy="Key">
+    <CellTemplate>@ChildContent!(context.Item)</CellTemplate>
+</TemplateColumn>
+
+@code {
+    [Parameter, EditorRequired] public string Title { get; set; } = "";
+
+    /// <summary>What the server sorts by; a column without one cannot be sorted.</summary>
+    [Parameter] public string? SortKey { get; set; }
+
+    [Parameter, EditorRequired] public RenderFragment<T>? ChildContent { get; set; }
+
+    private object Key(T item) => SortKey ?? "";
+}

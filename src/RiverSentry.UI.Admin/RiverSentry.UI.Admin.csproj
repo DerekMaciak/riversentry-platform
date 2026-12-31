@@ -1,0 +1,23 @@
+<Project Sdk="Microsoft.NET.Sdk.Razor">
+
+  <!-- Data maintenance controls for the website. Only RiverSentry.Web references this: the store app uses
+       RiverSentry.UI.Shared and must not take on MudBlazor. -->
+
+  <PropertyGroup>
+    <TargetFramework>net10.0</TargetFramework>
+    <ImplicitUsings>enable</ImplicitUsings>
+    <Nullable>enable</Nullable>
+  </PropertyGroup>
+
+  <ItemGroup>
+    <PackageReference Include="MudBlazor" Version="9.17.0" GeneratePathProperty="true" />
+    <!-- MudBlazor brings 10.0.1, which has a known vulnerability. -->
+    <PackageReference Include="Microsoft.Extensions.Validation" Version="10.0.16" />
+  </ItemGroup>
+
+  <!-- MudBlazor's style sheet, to be served with every rule limited to our own wrapper (ScopedStyles). -->
+  <ItemGroup>
+    <EmbeddedResource Include="$(PkgMudBlazor)\staticwebassets\MudBlazor.min.css" LogicalName="MudBlazor.min.css" />
+  </ItemGroup>
+
+</Project>

@@ -27,6 +27,7 @@
             @if (client.RevokedAt is null)
             {
                 <div class="actions">
+                    <a class="btn" href="@Shell.Href($"admin/api-clients?client={client.Id}")">Edit or see history</a>
                     <button type="button" class="btn danger" @onclick="() => _revoking = true">Revoke client</button>
                 </div>
             }

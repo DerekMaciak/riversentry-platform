@@ -34,6 +34,7 @@ public static class NavItems
             items.Add(new("tower-keys", "Tower keys", "key", true));
         if (me?.IsPlatformAdmin == true)
         {
+            items.Add(new("admin", "Data tables", "types", true));
             items.Add(new("remote", "Remote controls", "tower", true));
             items.Add(new("device-types", "Device types", "types", true));
             items.Add(new("phone-credentials", "Phone certificates", "key", true));

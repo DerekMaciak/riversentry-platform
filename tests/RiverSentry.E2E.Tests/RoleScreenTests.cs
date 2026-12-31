@@ -18,18 +18,20 @@ public class RoleScreenTests(SiteFixture site)
             "/monitor", "/monitor?view=wall", "/events", "/notifications", "/following",
             $"/device/{site.DeviceId}", $"/device/{site.AlarmDeviceId}", "/nowhere"];
         var family = $"/families/{site.FamilyId}";
+        string[] data = ["/admin", "/admin/towers", "/admin/users", "/admin/families", "/admin/areas",
+            "/admin/device-types", "/admin/api-clients", "/admin/audit"];
         return role switch
         {
-            Role.SignedOut => [.. everyone, "/families", "/users", "/audit", "/api-clients"],
-            Role.NoAccess => [.. everyone, "/families", "/users", "/api-clients", "/phone-credentials"],
+            Role.SignedOut => [.. everyone, "/families", "/users", "/audit", "/api-clients", "/admin/towers"],
+            Role.NoAccess => [.. everyone, "/families", "/users", "/api-clients", "/phone-credentials", "/admin/users"],
             Role.Viewer => [.. everyone, "/families", family, $"/device/{site.PrivateDeviceId}", "/audit"],
             Role.Administrator or Role.Owner =>
-                [.. everyone, "/families", family, "/users", $"/towers/{site.PrivateDeviceId}/edit"],
+                [.. everyone, "/families", family, "/users", $"/towers/{site.PrivateDeviceId}/edit", "/admin/api-clients"],
             Role.AreaViewer => [.. everyone, "/areas", $"/areas/{site.AreaId}", "/families", family],
             _ =>
             [
                 .. everyone, "/areas", $"/areas/{site.AreaId}", "/families", family, "/users", "/users/{me}",
-                "/device-types", "/remote", "/audit", "/api-clients", "/phone-credentials", "/tower-keys", $"/towers/{site.PrivateDeviceId}/edit", $"/device/{site.PrivateDeviceId}"
+                "/device-types", "/remote", "/audit", "/api-clients", "/phone-credentials", "/tower-keys", $"/towers/{site.PrivateDeviceId}/edit", $"/device/{site.PrivateDeviceId}", .. data
             ]
         };
     }

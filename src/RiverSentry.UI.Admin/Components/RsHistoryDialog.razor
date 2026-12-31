@@ -1,0 +1,104 @@
+@* The history of one record: who, when, before and after, newest first. *@
+
+<MudDialog Visible="Visible" VisibleChanged="v => { if (!v) _ = OnClose.InvokeAsync(); }" Options="Options">
+    <TitleContent><MudText Typo="Typo.h6">History: @Title</MudText></TitleContent>
+    <DialogContent>
+        @if (OffersPeopleOnly)
+        {
+            <label class="rs-check">
+                <input type="checkbox" checked="@_peopleOnly" @onchange="PeopleOnlyAsync" />
+                <span>Leave out changes made by towers' own reports</span>
+            </label>
+        }
+        @if (_error is not null)
+        {
+            <MudAlert Severity="Severity.Error">@_error</MudAlert>
+        }
+        else if (_entries.Count == 0)
+        {
+            <MudText>@(_busy ? "Loading…" : "Nothing is recorded for this record.")</MudText>
+        }
+        <ul class="rs-history">
+            @foreach (var entry in _entries)
+            {
+                <li @key="entry.Id">
+                    <b>@entry.Action @entry.Thing</b>@(entry.Refused ? " — refused" : "")
+                    <div class="small muted">@entry.When · @entry.Who</div>
+                    @if (entry.Reason is not null)
+                    {
+                        <div class="small">@entry.Reason</div>
+                    }
+                    <RsChangeTable Changes="entry.Changes" />
+                </li>
+            }
+        </ul>
+        @if (_entries.Count < _total)
+        {
+            <MudButton Variant="Variant.Outlined" OnClick="MoreAsync" Disabled="_busy">Show older</MudButton>
+        }
+    </DialogContent>
+    <DialogActions><MudButton OnClick="() => OnClose.InvokeAsync()">Close</MudButton></DialogActions>
+</MudDialog>
+
+@code {
+    private static readonly DialogOptions Options = new() { MaxWidth = MaxWidth.Medium, FullWidth = true };
+
+    [Parameter] public bool Visible { get; set; }
+    [Parameter] public string Title { get; set; } = "";
+
+    /// <summary>Reads one page (from 0); the second value leaves out what towers did by themselves.</summary>
+    [Parameter, EditorRequired] public Func<int, bool, Task<RsPageResult<RsHistoryEntry>>> Load { get; set; } = default!;
+    [Parameter] public EventCallback OnClose { get; set; }
+
+    /// <summary>Only towers change records by themselves.</summary>
+    [Parameter] public bool OffersPeopleOnly { get; set; }
+
+    private readonly List<RsHistoryEntry> _entries = [];
+    private int _page;
+    private int _total;
+    private bool _peopleOnly;
+    private bool _busy;
+    private bool _shown;
+    private string? _error;
+
+    protected override async Task OnParametersSetAsync()
+    {
+        if (Visible == _shown) return;
+        _shown = Visible;
+        if (Visible) await RestartAsync();
+    }
+
+    private async Task RestartAsync()
+    {
+        _entries.Clear();
+        (_page, _total) = (0, 0);
+        await MoreAsync();
+    }
+
+    private async Task MoreAsync()
+    {
+        if (_busy) return;
+        (_busy, _error) = (true, null);
+        try
+        {
+            var page = await Load(_page, _peopleOnly);
+            _entries.AddRange(page.Items.Where(e => _entries.All(x => x.Id != e.Id)));
+            _total = page.Total;
+            _page++;
+        }
+        catch (RsProblem problem)
+        {
+            _error = problem.Message;
+        }
+        finally
+        {
+            _busy = false;
+        }
+    }
+
+    private Task PeopleOnlyAsync(ChangeEventArgs e)
+    {
+        _peopleOnly = e.Value is true;
+        return RestartAsync();
+    }
+}

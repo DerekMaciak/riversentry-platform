@@ -1,0 +1,22 @@
+<fieldset class="rs-checks rs-wide">
+    <legend>@Label</legend>
+    @foreach (var option in Options)
+    {
+        <label class="rs-check" @key="option.Value">
+            <input type="checkbox" checked="@Selected.Contains(option.Value)" @onchange="e => Set(option.Value, e.Value is true)" />
+            <span>@option.Label</span>
+        </label>
+    }
+</fieldset>
+
+@code {
+    [Parameter, EditorRequired] public string Label { get; set; } = "";
+    [Parameter, EditorRequired] public IReadOnlyList<RsOption> Options { get; set; } = [];
+    [Parameter, EditorRequired] public HashSet<string> Selected { get; set; } = [];
+
+    private void Set(string value, bool chosen)
+    {
+        if (chosen) Selected.Add(value);
+        else Selected.Remove(value);
+    }
+}

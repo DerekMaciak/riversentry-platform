@@ -62,7 +62,7 @@ public sealed class DeviceTypesController(RiverSentryDbContext db, PermissionSer
     /// Sensing, warning and the power behind them. Once a type is said to have one, an edit cannot say
     /// otherwise, or screens would stop checking it. Given capabilities replace the set as a whole.
     /// </summary>
-    private static string? LostSafetyFunction(ProductType type, CapabilitiesDto? next)
+    internal static string? LostSafetyFunction(ProductType type, CapabilitiesDto? next)
     {
         if (next is null) return null;
         if (type.HasWaterSensor == true && next.WaterSensor != true) return "water sensor";
@@ -73,7 +73,7 @@ public sealed class DeviceTypesController(RiverSentryDbContext db, PermissionSer
         return null;
     }
 
-    private static string? Apply(ProductType type, DeviceTypeRequest request)
+    internal static string? Apply(ProductType type, DeviceTypeRequest request)
     {
         if (Blank(request.ImageRef) is { } image && !IsWebAddress(image)
             && (!image.StartsWith('/') || image.StartsWith("//")))

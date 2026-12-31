@@ -1,0 +1,11 @@
+<label class="rs-check @(Wide ? "rs-wide" : null)">
+    <input type="checkbox" checked="@Value" @onchange="e => ValueChanged.InvokeAsync(e.Value is true)" />
+    <span>@Label</span>
+</label>
+
+@code {
+    [Parameter, EditorRequired] public string Label { get; set; } = "";
+    [Parameter] public bool Value { get; set; }
+    [Parameter] public EventCallback<bool> ValueChanged { get; set; }
+    [Parameter] public bool Wide { get; set; } = true;
+}

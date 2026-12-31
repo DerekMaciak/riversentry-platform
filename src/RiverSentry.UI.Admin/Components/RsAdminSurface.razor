@@ -1,0 +1,50 @@
+@* Everything MudBlazor draws sits inside this: its styles reach nothing outside. *@
+@inject IJSRuntime JS
+
+@if (_ready)
+{
+    <div class="rs-mud">
+        <MudThemeProvider />
+        <MudPopoverProvider />
+        <MudDialogProvider />
+        @ChildContent
+    </div>
+}
+else if (_failed)
+{
+    <p class="form-error" role="alert">The controls for this page could not be loaded. Reload the page.</p>
+}
+else
+{
+    <p role="status">Loading…</p>
+}
+
+@code {
+    [Parameter] public RenderFragment? ChildContent { get; set; }
+
+    private bool _ready;
+    private bool _failed;
+
+    protected override async Task OnAfterRenderAsync(bool firstRender)
+    {
+        if (!firstRender) return;
+        try
+        {
+            await using var module = await JS.InvokeAsync<IJSObjectReference>(
+                "import", "./_content/RiverSentry.UI.Admin/rs-admin.js");
+            await module.InvokeVoidAsync("load",
+                new[] { AdminUi.ScopedMudPath, "_content/RiverSentry.UI.Admin/rs-admin.css" },
+                new[] { "_content/MudBlazor/MudBlazor.min.js" });
+            _ready = true;
+        }
+        catch (JSDisconnectedException)
+        {
+            return;
+        }
+        catch (JSException)
+        {
+            _failed = true;
+        }
+        StateHasChanged();
+    }
+}
