@@ -21,6 +21,8 @@
                 var saved = released ? null : localStorage.getItem('rs-theme');
                 var theme = released ? 'dark' : saved === 'light' || saved === 'dark' ? saved : deviceTheme();
                 document.documentElement.dataset.theme = theme;
+                // Everything but the released store app has the website's look (look.css).
+                if (!released) document.documentElement.dataset.look = 'new';
                 var bar = document.querySelector('meta[name="theme-color"]');
                 if (bar) bar.content = released ? '#0d1117' : '#0a1f3d';
             }
@@ -39,6 +41,7 @@
     <link rel="stylesheet" href="lib/leaflet/leaflet.css" />
     <link rel="stylesheet" href="@Assets["_content/RiverSentry.UI.Shared/css/riversentry-shared.css"]" />
     <link rel="stylesheet" href="@Assets["app.css"]" />
+    <link rel="stylesheet" href="@Assets["look.css"]" />
     <ImportMap />
     <link rel="icon" type="image/png" href="images/shield.png" />
     <HeadOutlet />

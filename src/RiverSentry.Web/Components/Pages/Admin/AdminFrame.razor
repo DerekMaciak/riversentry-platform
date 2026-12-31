@@ -7,7 +7,7 @@
         <nav class="rs-tabs" aria-label="Data tables">
             @foreach (var (path, word) in Sections)
             {
-                <a class="chip" href="@Shell.Href(path)" aria-current="@(Current == path ? "page" : null)">@word</a>
+                <a href="@Shell.Href(path)" aria-current="@(Current == path ? "page" : null)">@word</a>
             }
         </nav>
         @ChildContent

@@ -17,7 +17,7 @@
     --mud-palette-table-lines: var(--line);
     --mud-palette-table-hover: var(--surface2);
     --mud-palette-divider: var(--line);
-    --mud-palette-error: var(--alarm);
+    --mud-palette-error: var(--fault); /* red means alarm only */
     --mud-typography-default-family: system-ui, -apple-system, "Segoe UI", Roboto, sans-serif;
     color: var(--text);
     font: 1rem/1.45 var(--mud-typography-default-family);
@@ -49,7 +49,9 @@
 .rs-mud .rs-tools > .rs-fixed { flex: 0 0 auto; }
 .rs-mud .rs-phone-sort { display: none; }
 .rs-mud .rs-row-actions { display: flex; flex-wrap: wrap; gap: 4px; justify-content: flex-end; }
-.rs-mud .mud-table-cell { overflow-wrap: anywhere; vertical-align: middle; }
+.rs-mud .mud-table-cell { overflow-wrap: anywhere; vertical-align: middle; font-variant-numeric: tabular-nums; }
+.rs-mud .mud-table-head .mud-table-cell { background: var(--surface2); font-size: .875rem; font-weight: 600; overflow-wrap: normal; }
+.rs-mud .mud-table { border-radius: 12px; }
 
 .rs-mud .mud-dialog { max-height: calc(100dvh - 24px); margin: 12px; }
 .rs-mud .mud-dialog-content { overflow-y: auto; min-height: 0; }
@@ -67,10 +69,11 @@
 .rs-mud .rs-changes th, .rs-mud .rs-changes td { border: 1px solid var(--line); padding: 4px 6px; text-align: left; vertical-align: top; overflow-wrap: anywhere; white-space: pre-wrap; }
 .rs-mud .rs-changes th:first-child { width: 30%; }
 
-.rs-tabs { display: flex; flex-wrap: wrap; gap: 8px; margin-bottom: 16px; }
+.rs-tabs { display: flex; overflow-x: auto; gap: 4px; margin-bottom: 16px; border-bottom: 1px solid var(--line); }
 .rs-mud .rs-grid > p { margin-top: 8px; }
-.rs-tabs a { min-width: 56px; justify-content: center; text-align: center; }
-.rs-tabs a[aria-current] { background: var(--surface2); border: 2px solid var(--accent); font-weight: 700; }
+.rs-tabs a { display: inline-flex; flex: none; align-items: center; justify-content: center; min-width: 56px; min-height: 48px; padding: 0 12px; border-bottom: 3px solid transparent; color: var(--text2); text-decoration: none; white-space: nowrap; }
+.rs-tabs a:hover { color: var(--text); background: var(--surface2); }
+.rs-tabs a[aria-current] { border-bottom-color: var(--accent); color: var(--accent); font-weight: 700; }
 
 @media (max-width: 599px) {
     .rs-mud .rs-phone-sort { display: flex; gap: 8px; align-items: center; flex: 1 1 100%; }

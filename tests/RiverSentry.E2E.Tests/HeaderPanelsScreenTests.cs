@@ -61,7 +61,7 @@ public class HeaderPanelsScreenTests(SiteFixture site)
         var line = (await alarm.BoundingBoxAsync())!;
         if (viewport.Width >= 700) Assert.True(panelBox.Y >= line.Y + line.Height - 0.5, "The panel covers the alarm line.");
         // What opens from the bar keeps the page's theme.
-        await Expect(panel).ToHaveCSSAsync("color", scheme == ColorScheme.Light ? "rgb(31, 35, 40)" : "rgb(240, 246, 252)");
+        await Expect(panel).ToHaveCSSAsync("color", scheme == ColorScheme.Light ? "rgb(20, 32, 51)" : "rgb(242, 246, 252)");
         await Expect(panel.Locator(".feed .btn").First).ToBeVisibleAsync();
         await ShotAsync(page, $"{size}-{scheme}-notifications");
         await page.Keyboard.PressAsync("Escape");

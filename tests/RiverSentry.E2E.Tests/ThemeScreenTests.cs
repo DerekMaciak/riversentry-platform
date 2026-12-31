@@ -8,7 +8,7 @@ namespace RiverSentry.E2E.Tests;
 public class ThemeScreenTests(SiteFixture site)
 {
     private const string Theme = "() => document.documentElement.dataset.theme";
-    private const string Dark = "rgb(22, 27, 34)";
+    private const string Dark = "rgb(18, 27, 44)";
     private const string Light = "rgb(255, 255, 255)";
 
     private static async Task OpenAsync(IPage page, string path)

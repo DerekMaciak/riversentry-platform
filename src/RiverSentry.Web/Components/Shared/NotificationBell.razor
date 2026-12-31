@@ -21,11 +21,11 @@
         }
         else if (_count.Entries > 0)
         {
-            <span class="bell-count">@(_count.Entries > 99 ? "99+" : _count.Entries.ToString())</span>
+            <span class="bell-count @(_count.Alarms > 0 ? "alarm" : "")">@(_count.Entries > 99 ? "99+" : _count.Entries.ToString())</span>
         }
         else if (_count.Alarms > 0)
         {
-            <span class="bell-count">!</span>
+            <span class="bell-count alarm">!</span>
         }
     </a>
     @* Not role="alert": an empty one on every page would pass for an alert that is showing.

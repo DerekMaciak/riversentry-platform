@@ -129,7 +129,14 @@ public class NotificationCenterTests(SiteFixture site)
             await Expect(panel.Locator(".feed-items .entry")).ToContainTextAsync("State now not known");
 
             var box = (await panel.BoundingBoxAsync())!;
-            if (viewport == "phone") Assert.Equal((0f, 390f, 844f), (box.X, box.Width, box.Height));
+            if (viewport == "phone")
+            {
+                // The whole screen under the alarm line, which stays in sight.
+                var line = (await page.Locator(".header-alarm").BoundingBoxAsync())!;
+                Assert.Equal((0f, 390f), (box.X, box.Width));
+                Assert.Equal(line.Y + line.Height, box.Y, 1f);
+                Assert.Equal(844, box.Y + box.Height, 1f);
+            }
             else Assert.True(box.Width < 460);
 
             foreach (var theme in new[] { "dark", "light" })

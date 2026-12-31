@@ -1,0 +1,120 @@
+/*
+ * The website's look (.claude/skills/ui-standard/references/visual-standard.md). Everything here is under
+ * :root[data-look], which App.razor sets everywhere except inside the released store app (?shell=mobile
+ * without appv=2): that app keeps riversentry-shared.css and app.css exactly as they are.
+ * ReleasedShellTests fails if a rule here, or anywhere, reaches it.
+ */
+
+/* Tokens */
+:root[data-look] {
+    --brand-bar: #0a1f3d; --brand-blue: #0067a5;
+    --bg: #0b1220; --surface: #121b2c; --surface2: #1a263b; --line: #2a3a55; --control: #7f8ea8;
+    --text: #f2f6fc; --text2: #b3c0d4; --accent: #6fd0f2; --on-accent: #04121f;
+    --space-1: 4px; --space-2: 8px; --space-3: 12px; --space-4: 16px; --space-5: 24px; --space-6: 32px;
+    --radius-control: 8px; --radius-card: 12px; --radius-pill: 999px;
+    --shadow-1: none; --shadow-2: 0 8px 24px rgba(0, 0, 0, .28);
+    --scrim: rgba(4, 10, 22, .65);
+}
+
+:root[data-look][data-theme="light"] {
+    --bg: #f3f6fa; --surface: #ffffff; --surface2: #e8eef6; --line: #d3dce8; --control: #67768c;
+    --text: #142033; --text2: #46546a; --accent: #0a5aa8; --on-accent: #ffffff;
+    --shadow-1: 0 1px 2px rgba(10, 31, 61, .10), 0 1px 3px rgba(10, 31, 61, .08);
+}
+
+/* Type: four levels. */
+:root[data-look] h1 { font-size: 1.5rem; line-height: 1.25; font-weight: 700; letter-spacing: -.01em; }
+:root[data-look] h2 { font-size: 1.0625rem; line-height: 1.3; font-weight: 650; }
+:root[data-look] h2.small { font-size: .875rem; }
+:root[data-look] .count b { font-variant-numeric: tabular-nums; font-weight: 700; line-height: 1.1; }
+
+/* Room between sections; cards inside a grid stay 12px apart. */
+:root[data-look] .content { gap: var(--space-4); padding-top: var(--space-5); }
+:root[data-look] .monitor { gap: var(--space-4); }
+
+/* Cards */
+:root[data-look] .card { border-radius: var(--radius-card); box-shadow: var(--shadow-1); }
+:root[data-look] .cardhead { margin-bottom: var(--space-3); }
+:root[data-look] .cardhead h2 { margin: 0; }
+:root[data-look] .card > h2:first-child { margin-bottom: var(--space-2); }
+:root[data-look] .card.stack > h2:first-child { margin-bottom: 0; }
+:root[data-look] .card .card { box-shadow: none; }
+
+/* Page head: title left, actions right. */
+:root[data-look] .pagehead { min-height: 48px; }
+:root[data-look] .pagehead h1 { margin-right: auto; }
+
+/* Buttons */
+:root[data-look] :is(.btn, .chip) { border-radius: var(--radius-control); }
+/* Only on the way to a pointer: a change of theme must not fade, or words are unreadable while it does. */
+:root[data-look] :is(.btn, .chip, a.row, button.row):hover { transition: background-color .12s ease-out; }
+:root[data-look] .chip { border-radius: var(--radius-pill); }
+:root[data-look] .btn:not(.primary):not(:disabled):hover, :root[data-look] .chip:hover { background: var(--surface2); }
+:root[data-look] .btn.primary:not(:disabled):hover { filter: brightness(1.08); }
+:root[data-look] .btn[disabled] { opacity: .55; }
+/* Red means alarm only: a destructive button is marked by a heavier edge and its words. */
+:root[data-look] .btn.danger { color: var(--text); border-color: var(--text); border-width: 2px; }
+:root[data-look] .btn[aria-pressed="true"]:not(.primary) { background: var(--surface2); border: 2px solid var(--accent); font-weight: 700; }
+:root[data-look] .linklike { min-height: 44px; }
+
+/* Fields */
+:root[data-look] .field > span { font-size: .875rem; font-weight: 600; }
+:root[data-look] :is(input, select, textarea) { border-radius: var(--radius-control); }
+:root[data-look] :is(input, select, textarea)::placeholder { color: var(--text2); }
+:root[data-look] .form-error { color: var(--fault); }
+:root[data-look] fieldset { border: 1px solid var(--line); border-radius: var(--radius-control); min-width: 0; }
+
+/* Lists */
+:root[data-look] .rows > li:not(.row) > :is(a.row, button.row) { border-radius: var(--radius-control); padding-left: var(--space-2); padding-right: var(--space-2); }
+:root[data-look] .row > .ic:first-child { color: var(--text2); }
+:root[data-look] .kv dt { font-weight: 400; font-size: .875rem; }
+
+/* Badges: a pill with an icon and a word. */
+:root[data-look] .badge { border-radius: var(--radius-pill); line-height: 1.35; }
+
+/* Metric tiles */
+:root[data-look] .count { border-radius: var(--radius-card); box-shadow: var(--shadow-1); padding: var(--space-3) var(--space-4); }
+:root[data-look] a.count:hover, :root[data-look] button.count:hover:not(.alarm.some) { background: var(--surface2); }
+
+/* Red means alarm only: disabled, failures and notices are amber with their own pattern and words. */
+:root[data-look] .badge.disabled-tower { color: var(--fault); border-color: var(--fault); background: var(--fault-tint); border-width: 2px; }
+:root[data-look] .count.disabled-tower { border: 3px double var(--fault); }
+:root[data-look] .count.disabled-tower span { color: var(--fault); }
+:root[data-look] .not-protected { color: var(--fault); }
+:root[data-look] .admin-notice { border-color: var(--fault); }
+:root[data-look] .bell-count:not(.alarm):not(.unknown) { background: var(--accent); color: var(--on-accent); }
+
+/* Empty states */
+:root[data-look] .empty { display: flex; flex-direction: column; align-items: center; gap: var(--space-2); padding: var(--space-5) var(--space-4); text-align: center; }
+:root[data-look] .empty > .ic { width: 32px; height: 32px; color: var(--text2); }
+:root[data-look] .empty p { max-width: 60ch; }
+
+/* Panels and overlays: one scrim, one shadow. */
+:root[data-look] :is(.overlay, .notify-backdrop) { background: var(--scrim); }
+:root[data-look] :is(.drawer, .search-dialog)::backdrop { background: var(--scrim); }
+:root[data-look] :is(.account-menu, .dialog, .search-dialog, .notify-panel) { box-shadow: var(--shadow-2); }
+
+/* The current item looks the same everywhere: tile, accent, bold, and a bar at the edge. */
+:root[data-look] .search-results li[aria-selected="true"] { border-radius: 10px; color: var(--accent); }
+:root[data-look] .sheet nav a[aria-current] { border-radius: 10px; }
+
+/* The alarm line stays in sight, above the dimmed page, while the notification panel is open. */
+:root[data-look] .app-header .header-alarm { position: relative; z-index: 955; }
+@media (max-width: 699px) {
+    :root[data-look] .app:has(.header-alarm) .notify-panel { top: var(--head); }
+}
+
+@media (max-width: 699px) {
+    :root[data-look] h1 { font-size: 1.25rem; }
+    :root[data-look] .content { gap: var(--space-3); padding-top: var(--space-3); }
+    :root[data-look] .count { padding: var(--space-2) var(--space-3); }
+}
+
+@media (prefers-reduced-motion: reduce) {
+    :root[data-look] * { transition: none !important; }
+}
+
+/* A type without a picture, in a table: the icon alone (its name is on the image's label). */
+:root[data-look] .rs-mud .device-face .type-image.placeholder { background: var(--surface2); color: var(--text2); justify-content: center; }
+:root[data-look] .rs-mud .device-face .placeholder span { display: none; }
+:root[data-look] .rs-mud .device-face .placeholder .icon { display: block; }
