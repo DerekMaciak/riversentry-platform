@@ -1,0 +1,60 @@
+@page "/admin/audit"
+@inherits AdminPage
+
+<PageTitle>Audit log records - River Sentry</PageTitle>
+
+<AdminFrame Heading="Audit log records" Phase="Phase" Stale="Stale" LoadedAt="LoadedAt" OnRetry="ReloadAsync">
+    <p class="small muted">Every change and refused attempt. It can only be read. Names are looked up now; the log itself keeps none.</p>
+    <RsDataGrid T="AdminAuditDto" @ref="_grid" Load="LoadPageAsync" SortOptions="Sorts">
+        <Filters>
+            <RsChoice Label="About" Dense="true" Value="@_type" ValueChanged="v => FilterAsync(() => _type = v)" Options="Types" />
+            <RsChoice Label="Result" Dense="true" Value="@_outcome" ValueChanged="v => FilterAsync(() => _outcome = v)" Options="Outcomes" />
+            <RsDate Label="From day" Value="_from" ValueChanged="v => FilterAsync(() => _from = v)" />
+            <RsDate Label="To day" Value="_to" ValueChanged="v => FilterAsync(() => _to = v)" />
+        </Filters>
+        <Columns>
+            <RsColumn T="AdminAuditDto" Title="When" SortKey="when" Context="a">@Clock.When(a.OccurredAtUtc)</RsColumn>
+            <RsColumn T="AdminAuditDto" Title="Who" Context="a">@a.Who</RsColumn>
+            <RsColumn T="AdminAuditDto" Title="Action" SortKey="action" Context="a">@a.Action</RsColumn>
+            <RsColumn T="AdminAuditDto" Title="About" SortKey="thing" Context="a">@Word(a.EntityType)</RsColumn>
+            <RsColumn T="AdminAuditDto" Title="Result" SortKey="result" Context="a">@a.Outcome</RsColumn>
+        </Columns>
+        <RowActions Context="a">
+            <MudButton Variant="Variant.Outlined" aria-label="@($"Details of {a.Action} {Word(a.EntityType)}")" OnClick="() => _entry = Entry(a)">Details</MudButton>
+        </RowActions>
+    </RsDataGrid>
+    <RsEntryDialog Entry="_entry" OnClose="() => _entry = null" />
+</AdminFrame>
+
+@code {
+    private static readonly RsSortOption[] Sorts = [new("when", "When"), new("thing", "About"), new("action", "Action"), new("result", "Result")];
+    private static readonly RsOption[] Types = [new("", "Everything"), .. Things.Select(t => new RsOption(t.Type, t.Word))];
+    private static readonly RsOption[] Outcomes = [new("", "All"), new("Succeeded", "Done"), new("Refused", "Refused")];
+
+    private RsDataGrid<AdminAuditDto>? _grid;
+    private string _type = "", _outcome = "";
+    private DateOnly? _from, _to;
+    private RsHistoryEntry? _entry;
+
+    protected override string Title => "Audit log records";
+    protected override Task LookupsAsync() => NameFamiliesAndAreasAsync();
+
+    private Task<RsPageResult<AdminAuditDto>> LoadPageAsync(RsQuery query, CancellationToken _) =>
+        QueryAsync<AdminAuditDto>("api/v1/admin/audit", query, ("entityType", _type), ("outcome", _outcome),
+            ("from", StartOf(_from)), ("to", StartOf(_to?.AddDays(1))));
+
+    // Midnight where the reader is, sent as the time it was in UTC.
+    private string? StartOf(DateOnly? day)
+    {
+        if (day is not { } value) return null;
+        var local = value.ToDateTime(TimeOnly.MinValue);
+        var offset = Clock.Local(DateTime.SpecifyKind(local, DateTimeKind.Utc)) - local;
+        return DateTime.SpecifyKind(local - offset, DateTimeKind.Utc).ToString("O");
+    }
+
+    private Task FilterAsync(Action change)
+    {
+        change();
+        return _grid!.RestartAsync();
+    }
+}

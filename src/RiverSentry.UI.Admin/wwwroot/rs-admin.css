@@ -1,0 +1,80 @@
+/* The website's colours and type inside the MudBlazor controls, dark and light alike (.rs-mud only). */
+.rs-mud {
+    --mud-palette-primary: var(--accent);
+    --mud-palette-primary-text: var(--on-accent);
+    --mud-palette-primary-darken: var(--accent);
+    --mud-palette-primary-lighten: var(--accent);
+    --mud-palette-surface: var(--surface);
+    --mud-palette-background: var(--bg);
+    --mud-palette-background-gray: var(--surface2);
+    --mud-palette-text-primary: var(--text);
+    --mud-palette-text-secondary: var(--text2);
+    --mud-palette-text-disabled: var(--text2);
+    --mud-palette-action-default: var(--text2);
+    --mud-palette-action-disabled: var(--text2);
+    --mud-palette-lines-default: var(--line);
+    --mud-palette-lines-inputs: var(--control);
+    --mud-palette-table-lines: var(--line);
+    --mud-palette-table-hover: var(--surface2);
+    --mud-palette-divider: var(--line);
+    --mud-palette-error: var(--alarm);
+    --mud-typography-default-family: system-ui, -apple-system, "Segoe UI", Roboto, sans-serif;
+    color: var(--text);
+    font: 1rem/1.45 var(--mud-typography-default-family);
+    min-width: 0;
+}
+
+.rs-mud .mud-typography, .rs-mud .mud-button-root, .rs-mud .mud-table-cell, .rs-mud .mud-input, .rs-mud .mud-input-label {
+    font-family: var(--mud-typography-default-family);
+    letter-spacing: normal;
+}
+.rs-mud .mud-button-root { text-transform: none; }
+
+/* The site's rules for bare inputs must not redraw the fields MudBlazor draws itself. */
+.rs-mud input.mud-input-slot, .rs-mud div.mud-input-slot { min-height: 0; border-radius: 0; }
+.rs-mud .mud-table-pagination-select input { padding: 0; }
+
+/* Touch targets, as on the rest of the site. */
+.rs-mud .mud-icon-button, .rs-mud .mud-button-root { min-width: 48px; min-height: 48px; }
+.rs-mud .mud-input-control { min-width: 0; }
+.rs-mud .mud-input { min-height: 48px; }
+.rs-mud input.mud-input-slot:not([type=hidden]) { min-height: 46px; }
+.rs-mud .mud-list-item { min-height: 48px; }
+.rs-mud .sortable-column-header, .rs-mud .column-header { min-height: 40px; }
+.rs-mud .mud-table-pagination-select { min-width: 72px; min-height: 48px; margin-left: 8px; margin-right: 16px; }
+.rs-mud .mud-table-pagination-toolbar { flex-wrap: wrap; justify-content: flex-end; height: auto; }
+
+.rs-mud .rs-tools { display: flex; flex-wrap: wrap; gap: 8px; align-items: center; margin-bottom: 8px; }
+.rs-mud .rs-tools > * { flex: 1 1 180px; min-width: 0; }
+.rs-mud .rs-tools > .rs-fixed { flex: 0 0 auto; }
+.rs-mud .rs-phone-sort { display: none; }
+.rs-mud .rs-row-actions { display: flex; flex-wrap: wrap; gap: 4px; justify-content: flex-end; }
+.rs-mud .mud-table-cell { overflow-wrap: anywhere; vertical-align: middle; }
+
+.rs-mud .mud-dialog { max-height: calc(100dvh - 24px); margin: 12px; }
+.rs-mud .mud-dialog-content { overflow-y: auto; min-height: 0; }
+.rs-mud .mud-dialog-actions { flex-wrap: wrap; gap: 8px; }
+.rs-mud .rs-form { display: grid; grid-template-columns: repeat(auto-fit, minmax(min(100%, 220px), 1fr)); gap: 12px; padding-top: 4px; }
+.rs-mud .rs-wide { grid-column: 1 / -1; }
+.rs-mud .rs-checks { border: 1px solid var(--line); border-radius: 8px; padding: 4px 12px; margin: 0; max-height: 240px; overflow: auto; min-width: 0; }
+.rs-mud .rs-check { display: flex; align-items: center; gap: 10px; min-height: 48px; overflow-wrap: anywhere; }
+.rs-mud .rs-date input { width: 100%; }
+
+.rs-mud .rs-history { list-style: none; margin: 0; padding: 0; }
+.rs-mud .rs-history > li { border-top: 1px solid var(--line); padding: 10px 0; overflow-wrap: anywhere; }
+.rs-mud .rs-history > li:first-child { border-top: 0; }
+.rs-mud .rs-changes { width: 100%; border-collapse: collapse; margin-top: 6px; table-layout: fixed; font-size: .875rem; }
+.rs-mud .rs-changes th, .rs-mud .rs-changes td { border: 1px solid var(--line); padding: 4px 6px; text-align: left; vertical-align: top; overflow-wrap: anywhere; white-space: pre-wrap; }
+.rs-mud .rs-changes th:first-child { width: 30%; }
+
+.rs-tabs { display: flex; flex-wrap: wrap; gap: 8px; margin-bottom: 16px; }
+.rs-mud .rs-grid > p { margin-top: 8px; }
+.rs-tabs a { min-width: 56px; justify-content: center; text-align: center; }
+.rs-tabs a[aria-current] { background: var(--surface2); border: 2px solid var(--accent); font-weight: 700; }
+
+@media (max-width: 599px) {
+    .rs-mud .rs-phone-sort { display: flex; gap: 8px; align-items: center; flex: 1 1 100%; }
+    .rs-mud .rs-phone-sort > :first-child { flex: 1; min-width: 0; }
+    .rs-mud .mud-table-cell:before { padding-right: 12px; }
+    .rs-mud .rs-row-actions { justify-content: flex-start; }
+}

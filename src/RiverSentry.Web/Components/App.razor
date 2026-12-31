@@ -9,11 +9,30 @@
     <base href="/" />
     <title>River Sentry Platform</title>
     <script>
-        // Before anything is drawn. Inside the apps it is always dark, to match their own screens.
+        // Before anything is drawn. The light or dark setting of the device is followed, and changes to it, unless the
+        // person has chosen with the sun button. The released store app (shell=mobile without appv=2) is left dark,
+        // to match its own screens.
         (function () {
-            var shell = new URLSearchParams(location.search).get('shell') === 'mobile';
-            var theme = !shell && localStorage.getItem('rs-theme') === 'light' ? 'light' : 'dark';
-            document.documentElement.dataset.theme = theme;
+            var query = new URLSearchParams(location.search);
+            var released = query.get('shell') === 'mobile' && query.get('appv') !== '2';
+            var device = window.matchMedia('(prefers-color-scheme: light)');
+            function deviceTheme() { return device.matches ? 'light' : 'dark'; }
+            function apply() {
+                var saved = released ? null : localStorage.getItem('rs-theme');
+                var theme = released ? 'dark' : saved === 'light' || saved === 'dark' ? saved : deviceTheme();
+                document.documentElement.dataset.theme = theme;
+                var bar = document.querySelector('meta[name="theme-color"]');
+                if (bar) bar.content = theme === 'light' ? '#ffffff' : '#0d1117';
+            }
+            apply();
+            device.addEventListener('change', apply);
+            window.rsToggleTheme = function () {
+                var next = document.documentElement.dataset.theme === 'light' ? 'dark' : 'light';
+                // Choosing what the device already says goes back to following it.
+                if (next === deviceTheme()) localStorage.removeItem('rs-theme');
+                else localStorage.setItem('rs-theme', next);
+                apply();
+            };
         })();
     </script>
 
@@ -98,12 +117,45 @@
 
     <script>
         window.rsTimeZone = function () { return Intl.DateTimeFormat().resolvedOptions().timeZone; };
-        window.rsToggleTheme = function () {
-            var next = document.documentElement.dataset.theme === 'light' ? 'dark' : 'light';
-            document.documentElement.dataset.theme = next;
-            localStorage.setItem('rs-theme', next);
-        };
         window.rsSignOut = function () { document.getElementById('rs-sign-out').requestSubmit(); };
+        // Website menus: the module fly-outs, the phone drawer, the account menu and the module search.
+        window.rsCloseNav = function () {
+            document.querySelectorAll('.app-pane[popover]:popover-open, #rs-drawer:popover-open, #rs-account-menu:popover-open')
+                .forEach(function (p) { p.hidePopover(); });
+            var search = document.getElementById('rs-search');
+            if (search && search.open) search.close();
+        };
+        // Following a link in a menu, or Back and Forward, closes it here and now: waiting for the server to say the
+        // page changed could close a menu opened since.
+        document.addEventListener('click', function (e) {
+            if (e.target.closest('.app-pane[popover] a, #rs-drawer a, #rs-account-menu a')) window.rsCloseNav();
+        });
+        window.addEventListener('popstate', window.rsCloseNav);
+        window.rsNavDocked = function () {
+            var saved = localStorage.getItem('rs-nav');
+            return saved ? saved === 'docked' : window.matchMedia('(min-width: 1100px)').matches;
+        };
+        window.rsSaveNavDocked = function (docked) { localStorage.setItem('rs-nav', docked ? 'docked' : 'flyout'); };
+        window.rsFocusId = function (id) { document.getElementById(id)?.focus(); };
+        window.rsOpenSearch = function () {
+            var search = document.getElementById('rs-search');
+            if (!search) return;
+            if (!search.open) search.showModal();
+            search.querySelector('input').focus();
+        };
+        // A menu closes when the focus moves out of it, so it never covers what has the focus.
+        document.addEventListener('focusin', function (e) {
+            document.querySelectorAll('.app-pane[popover]:popover-open, #rs-drawer:popover-open, #rs-account-menu:popover-open').forEach(function (p) {
+                var opener = document.querySelector('[popovertarget="' + p.id + '"]');
+                if (!p.contains(e.target) && e.target !== opener) p.hidePopover();
+            });
+        });
+        document.addEventListener('keydown', function (e) {
+            if (!(e.ctrlKey || e.metaKey) || e.altKey || e.shiftKey || e.key.toLowerCase() !== 'k') return;
+            var button = document.getElementById('rs-search-button');
+            if (button) { e.preventDefault(); button.click(); }
+        });
+        document.addEventListener('click', function (e) { if (e.target.id === 'rs-search') e.target.close(); });
         window.rsFocusMain = function () { document.getElementById('main').focus(); };
         window.rsDownload = function (name, text) {
             var url = URL.createObjectURL(new Blob(['\ufeff' + text], { type: 'text/csv' }));

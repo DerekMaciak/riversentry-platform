@@ -45,7 +45,7 @@ public class LicensedApiScreenTests(SiteFixture site)
         // An address inside the server's network is refused; a public one is accepted.
         await page.GetByLabel("New webhook address (https)").FillAsync("https://169.254.169.254/metadata");
         await page.GetByRole(AriaRole.Button, new() { Name = "Add webhook" }).ClickAsync();
-        await Expect(page.GetByRole(AriaRole.Alert)).ToContainTextAsync("public internet");
+        await Expect(page.GetByRole(AriaRole.Main).GetByRole(AriaRole.Alert)).ToContainTextAsync("public internet");
         var url = "https://93.184.215.14/a/rather/long/webhook/address/that/must/wrap/on/a/phone/screen";
         await page.GetByLabel("New webhook address (https)").FillAsync(url);
         await page.GetByRole(AriaRole.Button, new() { Name = "Add webhook" }).ClickAsync();

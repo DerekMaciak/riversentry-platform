@@ -1,0 +1,32 @@
+@inject ShellState Shell
+@inject NavigationManager Nav
+
+<PageFrame Phase="Phase" Stale="Stale" LoadedAt="LoadedAt" OnRetry="OnRetry">
+    <h1>@Heading</h1>
+    <RsAdminSurface>
+        <nav class="rs-tabs" aria-label="Data tables">
+            @foreach (var (path, word) in Sections)
+            {
+                <a class="chip" href="@Shell.Href(path)" aria-current="@(Current == path ? "page" : null)">@word</a>
+            }
+        </nav>
+        @ChildContent
+    </RsAdminSurface>
+</PageFrame>
+
+@code {
+    public static readonly (string Path, string Word)[] Sections =
+    [
+        ("admin/towers", "Towers"), ("admin/users", "Users"), ("admin/families", "Families"), ("admin/areas", "Areas"),
+        ("admin/device-types", "Device types"), ("admin/api-clients", "Licensed clients"), ("admin/audit", "Audit log")
+    ];
+
+    [Parameter, EditorRequired] public string Heading { get; set; } = "";
+    [Parameter, EditorRequired] public LoadPhase Phase { get; set; }
+    [Parameter] public bool Stale { get; set; }
+    [Parameter] public DateTime? LoadedAt { get; set; }
+    [Parameter] public EventCallback OnRetry { get; set; }
+    [Parameter] public RenderFragment? ChildContent { get; set; }
+
+    private string Current => Nav.ToBaseRelativePath(Nav.Uri).Split('?', '#')[0].TrimEnd('/');
+}

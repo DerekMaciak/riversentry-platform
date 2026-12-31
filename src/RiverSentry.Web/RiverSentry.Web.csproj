@@ -3,6 +3,7 @@
   <ItemGroup>
     <ProjectReference Include="..\RiverSentry.UI.Shared\RiverSentry.UI.Shared.csproj" />
     <ProjectReference Include="..\RiverSentry.Contracts\RiverSentry.Contracts.csproj" />
+    <ProjectReference Include="..\RiverSentry.UI.Admin\RiverSentry.UI.Admin.csproj" />
   </ItemGroup>
 
   <ItemGroup>
@@ -10,6 +11,10 @@
     <PackageReference Include="Microsoft.AspNetCore.SignalR.Client" Version="10.0.16" />
     <!-- Pinned: the version the sign-in packages bring in has a known vulnerability. -->
     <PackageReference Include="Microsoft.Bcl.Cryptography" Version="10.0.16" />
+  </ItemGroup>
+
+  <ItemGroup>
+    <EmbeddedResource Include="Icons\tabler\*.svg" />
   </ItemGroup>
 
   <PropertyGroup>

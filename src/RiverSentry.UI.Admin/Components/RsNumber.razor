@@ -1,0 +1,19 @@
+<div>
+    <MudNumericField T="double?" Label="@Label" Value="Value" ValueChanged="ValueChanged" Required="Required"
+                     RequiredError="@($"{Label} is required.")" Validation="new Func<double?, string?>(Check)"
+                     Variant="Variant.Outlined" Immediate="true" HideSpinButtons="true"
+                     Culture="System.Globalization.CultureInfo.InvariantCulture" />
+</div>
+
+@code {
+    [Parameter, EditorRequired] public string Label { get; set; } = "";
+    [Parameter] public double? Value { get; set; }
+    [Parameter] public EventCallback<double?> ValueChanged { get; set; }
+    [Parameter] public bool Required { get; set; }
+    [Parameter] public double? Lowest { get; set; }
+    [Parameter] public double? Highest { get; set; }
+
+    // Said, not silently corrected: a clamped number would be saved without anyone having typed it.
+    private string? Check(double? value) =>
+        value < Lowest || value > Highest ? $"{Label} must be from {Lowest} to {Highest}." : null;
+}

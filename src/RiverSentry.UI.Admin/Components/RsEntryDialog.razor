@@ -1,0 +1,25 @@
+@* One line of the audit log in full. *@
+
+<MudDialog Visible="Entry is not null" VisibleChanged="v => { if (!v) _ = OnClose.InvokeAsync(); }" Options="Options">
+    <TitleContent><MudText Typo="Typo.h6">@Entry?.Action @Entry?.Thing@(Entry?.Refused == true ? " — refused" : "")</MudText></TitleContent>
+    <DialogContent>
+        @if (Entry is not null)
+        {
+            <p class="small muted">@Entry.When · @Entry.Who</p>
+            <p class="small">Came from: @Entry.Source</p>
+            @if (Entry.Reason is not null)
+            {
+                <p class="small">Reason: @Entry.Reason</p>
+            }
+            <RsChangeTable Changes="Entry.Changes" />
+        }
+    </DialogContent>
+    <DialogActions><MudButton OnClick="() => OnClose.InvokeAsync()">Close</MudButton></DialogActions>
+</MudDialog>
+
+@code {
+    private static readonly DialogOptions Options = new() { MaxWidth = MaxWidth.Medium, FullWidth = true };
+
+    [Parameter] public RsHistoryEntry? Entry { get; set; }
+    [Parameter] public EventCallback OnClose { get; set; }
+}

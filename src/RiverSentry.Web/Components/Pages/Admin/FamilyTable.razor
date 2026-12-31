@@ -1,0 +1,117 @@
+@page "/admin/families"
+@inherits AdminPage
+
+<PageTitle>Family records - River Sentry</PageTitle>
+
+<AdminFrame Heading="Family records" Phase="Phase" Stale="Stale" LoadedAt="LoadedAt" OnRetry="ReloadAsync">
+    <p class="small muted">Families are not deleted: mark one as not in use. Its towers and people stay as they are.</p>
+    <ActionNote Error="@ActionError" Done="@ActionDone" />
+    <RsDataGrid T="AdminFamilyDto" @ref="_grid" Load="LoadPageAsync" SortOptions="Sorts">
+        <Filters><RsChoice Label="In use" Dense="true" Value="@_active" ValueChanged="FilterAsync" Options="InUse" /></Filters>
+        <Actions><MudButton Variant="Variant.Filled" Color="Color.Primary" OnClick="New">Add family</MudButton></Actions>
+        <Columns>
+            <RsColumn T="AdminFamilyDto" Title="Name" SortKey="name" Context="f">@f.Name</RsColumn>
+            <RsColumn T="AdminFamilyDto" Title="Towers" SortKey="towers" Context="f">@f.TowerCount</RsColumn>
+            <RsColumn T="AdminFamilyDto" Title="Contact" SortKey="contact" Context="f">@(f.ContactEmail ?? f.ContactPhone ?? "None")</RsColumn>
+            <RsColumn T="AdminFamilyDto" Title="In use" SortKey="active" Context="f">@(f.IsActive ? "Yes" : "No")</RsColumn>
+        </Columns>
+        <RowActions Context="f">
+            <MudButton Variant="Variant.Outlined" aria-label="@($"Edit {f.Name}")" OnClick="() => EditAsync(f.Id)">Edit</MudButton>
+            <MudButton aria-label="@($"History of {f.Name}")" OnClick='() => ShowHistory("Family", f.Id, f.Name)'>History</MudButton>
+            <MudButton aria-label="@($"Open {f.Name}")" Href="@Shell.Href($"families/{f.Id}")">Open</MudButton>
+        </RowActions>
+    </RsDataGrid>
+
+    <RsEditDialog @ref="Editor" Visible="_form is not null" VisibleChanged="v => { if (!v) _form = null; }"
+                  Title="@(_record is null ? "Add family" : $"Edit {_record.Name}")" Save="SaveAsync" OnReload="() => EditAsync(_record!.Id)">
+        @if (_form is { } f)
+        {
+            <RsText Label="Name" @bind-Value="f.Name" Required="true" MaxLength="200" />
+            <RsText Label="Description" @bind-Value="f.Description" MaxLength="1000" Wide="true" />
+            <RsText Label="Contact email" @bind-Value="f.ContactEmail" MaxLength="256" />
+            <RsText Label="Contact phone" @bind-Value="f.ContactPhone" MaxLength="50" />
+            <RsText Label="Address" @bind-Value="f.Address" MaxLength="500" Wide="true" />
+            <RsText Label="Website" @bind-Value="f.WebsiteUrl" MaxLength="500" />
+            <RsText Label="Logo address" @bind-Value="f.LogoUrl" MaxLength="500" />
+            <RsCheck Label="In use" @bind-Value="f.IsActive" />
+        }
+    </RsEditDialog>
+
+    <RsConfirmDialog Visible="Consequences is not null" Title="Save this change?" ConfirmText="Save" OnConfirm="ConfirmedAsync" OnCancel="NotConfirmed">
+        <ul>@foreach (var line in Consequences ?? []) { <li>@line</li> }</ul>
+    </RsConfirmDialog>
+
+    <RsHistoryDialog Visible="HistoryOf is not null" Title="@(HistoryOf?.Title ?? "")" Load="HistoryAsync" OnClose="CloseHistory" />
+</AdminFrame>
+
+@code {
+    private sealed class Form
+    {
+        public string? Name, Description, ContactEmail, ContactPhone, Address, WebsiteUrl, LogoUrl;
+        public bool IsActive = true;
+    }
+
+    private static readonly RsSortOption[] Sorts = [new("name", "Name"), new("towers", "Towers"), new("contact", "Contact"), new("active", "In use")];
+    private static readonly RsOption[] InUse = [new("", "All"), new("true", "In use"), new("false", "Not in use")];
+
+    private RsDataGrid<AdminFamilyDto>? _grid;
+    private string _active = "";
+    private AdminFamilyDto? _record;
+    private Form? _form;
+
+    protected override string Title => "Family records";
+    protected override Task LookupsAsync() => NameFamiliesAndAreasAsync();
+
+    private Task<RsPageResult<AdminFamilyDto>> LoadPageAsync(RsQuery query, CancellationToken _) =>
+        QueryAsync<AdminFamilyDto>("api/v1/admin/families", query, ("active", _active));
+
+    private Task FilterAsync(string active)
+    {
+        _active = active;
+        return _grid!.RestartAsync();
+    }
+
+    private void New() => (_record, _form, ActionError, ActionDone) = (null, new Form(), null, null);
+
+    private async Task EditAsync(Guid id)
+    {
+        ActionError = ActionDone = null;
+        try
+        {
+            var d = await Api.GetAsync<AdminFamilyDto>($"api/v1/admin/families/{id}");
+            _record = d;
+            _form = new Form
+            {
+                Name = d.Name, Description = d.Description, ContactEmail = d.ContactEmail, ContactPhone = d.ContactPhone,
+                Address = d.Address, WebsiteUrl = d.WebsiteUrl, LogoUrl = d.LogoUrl, IsActive = d.IsActive
+            };
+        }
+        catch (ApiProblem problem)
+        {
+            ActionError = problem.Message;
+        }
+    }
+
+    private Task<RsSaveResult> SaveAsync()
+    {
+        var (f, record) = (_form!, _record);
+        var request = new AdminFamilyRequest
+        {
+            Version = record?.Version, Name = f.Name, Description = f.Description, ContactEmail = f.ContactEmail,
+            ContactPhone = f.ContactPhone, Address = f.Address, WebsiteUrl = f.WebsiteUrl, LogoUrl = f.LogoUrl,
+            IsActive = f.IsActive
+        };
+        var says = new List<string>();
+        if (record is not null && record.IsActive != f.IsActive)
+            says.Add(f.IsActive ? "The family is marked as in use again." : "The family is marked as not in use.");
+
+        return SaveOrAskAsync(says, () => SendAsync(
+            () => Api.SendAsync(record is null ? HttpMethod.Post : HttpMethod.Put,
+                record is null ? "api/v1/admin/families" : $"api/v1/admin/families/{record.Id}", request),
+            async () =>
+            {
+                _form = null;
+                await _grid!.ReloadAsync();
+            }));
+    }
+}

@@ -1,0 +1,167 @@
+@page "/admin/api-clients"
+@using RiverSentry.Contracts.DTOs.Licensed
+@inherits AdminPage
+
+<PageTitle>Licensed client records - River Sentry</PageTitle>
+
+<AdminFrame Heading="Licensed client records" Phase="Phase" Stale="Stale" LoadedAt="LoadedAt" OnRetry="ReloadAsync">
+    <p class="small muted">A change here keeps the client's keys and takes effect at once. Keys, webhooks and revoking are on the client's page. Clients are not deleted.</p>
+    <ActionNote Error="@ActionError" Done="@ActionDone" />
+    @if (Only is not null)
+    {
+        <p><a class="chip" href="@Shell.Href("admin/api-clients")">Show all clients</a></p>
+    }
+    <RsDataGrid T="AdminApiClientDto" @ref="_grid" Load="LoadPageAsync" SortOptions="Sorts">
+        <Filters><RsChoice Label="State" Dense="true" Value="@_state" ValueChanged="FilterAsync" Options="States" /></Filters>
+        <Actions><a class="btn" href="@Shell.Href("api-clients")">New client</a></Actions>
+        <Columns>
+            <RsColumn T="AdminApiClientDto" Title="Name" SortKey="name" Context="c">@c.Name</RsColumn>
+            <RsColumn T="AdminApiClientDto" Title="May read" Context="c">@string.Join(", ", c.Scopes)</RsColumn>
+            <RsColumn T="AdminApiClientDto" Title="Covers" Context="c">@Covers(c)</RsColumn>
+            <RsColumn T="AdminApiClientDto" Title="Expires" SortKey="expires" Context="c">@Clock.Date(c.ExpiresAt)</RsColumn>
+            <RsColumn T="AdminApiClientDto" Title="Per minute" SortKey="rate" Context="c">@c.RequestsPerMinute</RsColumn>
+            <RsColumn T="AdminApiClientDto" Title="State" Context="c">@c.State</RsColumn>
+        </Columns>
+        <RowActions Context="c">
+            @if (c.RevokedAt is null)
+            {
+                <MudButton Variant="Variant.Outlined" aria-label="@($"Edit {c.Name}")" OnClick="() => EditAsync(c.Id)">Edit</MudButton>
+            }
+            <MudButton aria-label="@($"History of {c.Name}")" OnClick='() => ShowHistory("ApiClient", c.Id, c.Name)'>History</MudButton>
+            <MudButton aria-label="@($"Keys of {c.Name}")" Href="@Shell.Href($"api-clients/{c.Id}")">Keys</MudButton>
+        </RowActions>
+    </RsDataGrid>
+
+    <RsEditDialog @ref="Editor" Visible="_form is not null" VisibleChanged="v => { if (!v) _form = null; }"
+                  Title="@($"Edit {_record?.Name}")" Save="SaveAsync" OnReload="() => EditAsync(_record!.Id)">
+        @if (_form is { } f)
+        {
+            <RsText Label="Customer name" @bind-Value="f.Name" Required="true" MaxLength="200" Wide="true" />
+            <RsCheckList Label="May read" Options="Scopes" Selected="f.Scopes" />
+            @if (_areas.Count > 0)
+            {
+                <RsCheckList Label="Areas" Options="_areas" Selected="f.Areas" />
+            }
+            <RsCheckList Label="Families" Options="_families" Selected="f.Families" />
+            <RsDate Label="Expires on" @bind-Value="f.Expires" />
+            <RsNumber Label="Requests per minute" @bind-Value="f.PerMinute" Required="true" Lowest="1" Highest="600" />
+        }
+    </RsEditDialog>
+
+    <RsConfirmDialog Visible="Consequences is not null" Title="Change what this client may do?" ConfirmText="Change" OnConfirm="ConfirmedAsync" OnCancel="NotConfirmed">
+        <ul data-testid="consequences">@foreach (var line in Consequences ?? []) { <li>@line</li> }</ul>
+    </RsConfirmDialog>
+
+    <RsHistoryDialog Visible="HistoryOf is not null" Title="@(HistoryOf?.Title ?? "")" Load="HistoryAsync" OnClose="CloseHistory" />
+</AdminFrame>
+
+@code {
+    private sealed class Form
+    {
+        public string? Name;
+        public HashSet<string> Scopes = [], Areas = [], Families = [];
+        public DateOnly? Expires, ExpiresWas;
+        public double? PerMinute;
+    }
+
+    private static readonly RsSortOption[] Sorts = [new("name", "Name"), new("expires", "Expires"), new("rate", "Per minute"), new("used", "Last used")];
+    private static readonly RsOption[] States = [new("", "All"), new("active", "Active"), new("expired", "Expired"), new("revoked", "Revoked")];
+    private static readonly RsOption[] Scopes = [new("status", "Tower status and location"), new("health", "Tower health"), new("alarms", "Alarm events and webhooks")];
+
+    [SupplyParameterFromQuery(Name = "client")] public Guid? Only { get; set; }
+
+    private RsDataGrid<AdminApiClientDto>? _grid;
+    private List<RsOption> _areas = [], _families = [];
+    private string _state = "";
+    private AdminApiClientDto? _record;
+    private Form? _form;
+
+    protected override string Title => "Licensed client records";
+    protected override string Key => Only?.ToString() ?? "";
+
+    protected override async Task LookupsAsync()
+    {
+        _areas = (await Api.GetAsync<List<AreaDto>>("api/v1/areas")).Select(a => new RsOption(a.Id.ToString(), a.Name)).ToList();
+        _families = (await Api.GetAsync<List<FamilyDetailDto>>("api/v1/families")).Select(f => new RsOption(f.Id.ToString(), f.Name)).ToList();
+        foreach (var option in _areas.Concat(_families)) Names[option.Value] = option.Label;
+    }
+
+    private static string Covers(AdminApiClientDto c) => string.Join(", ",
+        c.Areas.Select(a => $"area {a.Name}").Concat(c.Families.Select(f => f.Name)));
+
+    private Task<RsPageResult<AdminApiClientDto>> LoadPageAsync(RsQuery query, CancellationToken _) =>
+        QueryAsync<AdminApiClientDto>("api/v1/admin/api-clients", query, ("state", _state), ("id", Only?.ToString()));
+
+    private Task FilterAsync(string state)
+    {
+        _state = state;
+        return _grid!.RestartAsync();
+    }
+
+    private async Task EditAsync(Guid id)
+    {
+        ActionError = ActionDone = null;
+        try
+        {
+            var d = await Api.GetAsync<AdminApiClientDto>($"api/v1/admin/api-clients/{id}");
+            var expires = DateOnly.FromDateTime(Clock.Local(d.ExpiresAt));
+            _record = d;
+            _form = new Form
+            {
+                Name = d.Name, Scopes = [.. d.Scopes], Areas = [.. d.Areas.Select(a => a.Id.ToString())],
+                Families = [.. d.Families.Select(f => f.Id.ToString())], Expires = expires, ExpiresWas = expires,
+                PerMinute = d.RequestsPerMinute
+            };
+        }
+        catch (ApiProblem problem)
+        {
+            ActionError = problem.Message;
+        }
+    }
+
+    private Task<RsSaveResult> SaveAsync()
+    {
+        var (f, record) = (_form!, _record!);
+        if (f.Expires is not { } date) return Task.FromResult(new RsSaveResult("Choose the expiry date."));
+
+        // The end of the chosen day where the administrator is; an unchanged day keeps the exact stored time.
+        var expires = record.ExpiresAt;
+        if (f.Expires != f.ExpiresWas)
+        {
+            var end = date.ToDateTime(new TimeOnly(23, 59, 59));
+            expires = end.Add(record.ExpiresAt - Clock.Local(record.ExpiresAt));
+        }
+
+        var request = new AdminApiClientRequest
+        {
+            Version = record.Version, Name = f.Name, Scopes = [.. f.Scopes], AreaIds = [.. f.Areas.Select(Guid.Parse)],
+            FamilyIds = [.. f.Families.Select(Guid.Parse)], ExpiresAt = expires,
+            RequestsPerMinute = (int)(f.PerMinute ?? 0)
+        };
+
+        var says = new List<string>();
+        Compare(Scopes, record.Scopes, f.Scopes, "May now read", "May no longer read");
+        Compare(_areas, record.Areas.Select(a => a.Id.ToString()), f.Areas, "Adds the area", "Removes the area");
+        Compare(_families, record.Families.Select(x => x.Id.ToString()), f.Families, "Adds the family", "Removes the family");
+        if (f.Expires != f.ExpiresWas)
+            says.Add($"Access {(f.Expires > f.ExpiresWas ? "lasts longer" : "ends sooner")}: until {f.Expires:d}.");
+        if (request.RequestsPerMinute != record.RequestsPerMinute)
+            says.Add($"{(request.RequestsPerMinute > record.RequestsPerMinute ? "Raises" : "Lowers")} the limit from {record.RequestsPerMinute} to {request.RequestsPerMinute} requests a minute.");
+
+        return SaveOrAskAsync(says, () => SendAsync(
+            () => Api.SendAsync(HttpMethod.Put, $"api/v1/admin/api-clients/{record.Id}", request),
+            async () =>
+            {
+                _form = null;
+                await _grid!.ReloadAsync();
+            }, "Saved. It applies from the client's next request."));
+
+        void Compare(IEnumerable<RsOption> options, IEnumerable<string> before, HashSet<string> after, string added, string removed)
+        {
+            var was = before.ToHashSet();
+            var names = options.ToDictionary(o => o.Value, o => o.Label);
+            says.AddRange(after.Except(was).Select(v => $"{added}: {names.GetValueOrDefault(v, v)}."));
+            says.AddRange(was.Except(after).Select(v => $"{removed}: {names.GetValueOrDefault(v, v)}."));
+        }
+    }
+}

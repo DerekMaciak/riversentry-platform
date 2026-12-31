@@ -1,0 +1,10 @@
+@* A component like RsColumn, so the grid lists it after the columns declared before it. *@
+@typeparam T
+
+<TemplateColumn T="T" Title="Actions" Sortable="false">
+    <CellTemplate><div class="rs-row-actions">@ChildContent!(context.Item)</div></CellTemplate>
+</TemplateColumn>
+
+@code {
+    [Parameter, EditorRequired] public RenderFragment<T>? ChildContent { get; set; }
+}

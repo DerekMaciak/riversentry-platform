@@ -1,5 +1,6 @@
 using Microsoft.AspNetCore.HttpOverrides;
 using Microsoft.AspNetCore.ResponseCompression;
+using RiverSentry.UI.Admin;
 using RiverSentry.UI.Shared.Services;
 using RiverSentry.Web.Components;
 using RiverSentry.Web.Services;
@@ -52,6 +53,9 @@ builder.Services.AddScoped<TowerData>();
 builder.Services.AddScoped<ShellState>();
 builder.Services.AddScoped<ClientClock>();
 builder.Services.AddScoped<PageInfo>();
+
+// Data maintenance controls (MudBlazor), used by the /admin pages only
+builder.Services.AddRsAdminUi();
 
 // Audio service (web uses JS interop)
 builder.Services.AddScoped<IAlarmAudioService, WebAlarmAudioService>();
@@ -110,6 +114,11 @@ app.UseRateLimiter();
 app.UseAntiforgery();
 
 app.MapStaticAssets();
+app.MapGet("/" + AdminUi.ScopedMudPath, (HttpContext context) =>
+{
+    context.Response.Headers.CacheControl = "public, max-age=3600";
+    return Results.Text(ScopedStyles.MudCss, "text/css");
+});
 app.MapHealthChecks("/health");
 app.MapRiverSentrySignIn();
 app.MapRiverSentryAppHandOff();

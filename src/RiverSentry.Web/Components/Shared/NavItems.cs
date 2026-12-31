@@ -5,9 +5,98 @@ namespace RiverSentry.Web.Components.Shared;
 
 public sealed record NavItem(string Path, string Label, string Icon, bool Manage = false);
 
+/// <param name="Words">Other words people look for it by.</param>
+public sealed record NavModule(string Path, string Label, string Icon, string Words, Func<MeDto?, bool> Shows);
+
+public sealed record NavApp(string Key, string Label, string Icon, IReadOnlyList<NavModule> Modules);
+
 /// <summary>Only destinations the person may use are listed.</summary>
 public static class NavItems
 {
+    private static bool Anyone(MeDto? me) => true;
+    private static bool SignedIn(MeDto? me) => me is not null;
+    private static bool PlatformAdmin(MeDto? me) => me?.IsPlatformAdmin == true;
+    private static bool Staff(MeDto? me) => me is { IsPlatformAdmin: true } or { IsPlatformTechnician: true };
+
+    /// <summary>
+    /// The website's applications and their modules, in the order shown. Moving a module, renaming it or adding a
+    /// search word is done here. Icons are file names in Icons/tabler.
+    /// </summary>
+    private static readonly NavApp[] All =
+    [
+        new("monitoring", "Monitoring", "activity-heartbeat",
+        [
+            new("", "Overview", "layout-dashboard", "home dashboard summary start", Anyone),
+            new("monitor", "Monitor", "device-desktop-analytics", "live status central wall screen command centre", Anyone),
+            new("map", "Map", "map-2", "where geography towers on a map", Anyone),
+            new("river-map", "River map", "ripple", "who sets off whom downstream upstream connections", SignedIn),
+            new("alerts", "Alarms", "alert-triangle", "alerts flood warning high water siren drill sounds", Anyone),
+            new("events", "Event history", "history", "log past events timeline incidents", SignedIn)
+        ]),
+        new("towers", "Towers", "broadcast",
+        [
+            new("towers", "Towers", "antenna", "devices units sirens list", Anyone),
+            new("families", "Families", "users-group", "groups mesh households", Session.SeesFamilies),
+            new("locations", "Locations", "map-pin", "places rivers sites addresses", Anyone),
+            new("areas", "Areas", "polygon", "regions zones county", Session.SeesAreas),
+            new("triggers", "Trigger towers", "arrows-split", "set off other families cross-family warning", SignedIn),
+            new("maintenance", "Maintenance", "tool", "service repair battery visits work", Anyone),
+            new("towers/register", "Register tower", "circle-plus", "add new tower commission install", PlatformAdmin),
+            new("device-types", "Device types", "devices", "models product types hardware", PlatformAdmin)
+        ]),
+        new("control", "Control", "adjustments-horizontal",
+        [
+            new("remote", "Remote controls", "device-remote", "disable enable silence alarm off command", PlatformAdmin),
+            new("tower-keys", "Tower keys", "key", "security identity secrets encryption upload", Staff),
+            new("phone-credentials", "Phone certificates", "certificate", "mobile credentials app access bluetooth", PlatformAdmin)
+        ]),
+        new("notifications", "Notifications", "bell",
+        [
+            new("notifications", "Notifications", "inbox", "inbox messages email text sms settings", SignedIn),
+            new("following", "Following", "star", "watch subscribe follow list favourites", SignedIn)
+        ]),
+        new("administration", "Administration", "shield-lock",
+        [
+            new("users", "Users & access", "user-cog", "people accounts roles permissions grants invite", Session.ManagesUsers),
+            new("api-clients", "Licensed clients", "building", "licensed api third party integrations webhooks keys", PlatformAdmin),
+            new("audit", "Audit log", "list-check", "history changes who did what", PlatformAdmin),
+            new("admin", "Data tables", "table", "grid edit records maintain database", PlatformAdmin)
+        ])
+    ];
+
+    /// <summary>The applications the person has something in, each with only the modules they may open.</summary>
+    public static IReadOnlyList<NavApp> Apps(MeDto? me) => All
+        .Select(a => a with { Modules = a.Modules.Where(m => m.Shows(me)).ToList() })
+        .Where(a => a.Modules.Count > 0).ToList();
+
+    /// <summary>The module the address belongs to, or null (the account page and the like).</summary>
+    public static NavModule? Current(string relative)
+    {
+        var path = relative.Split('?', '#')[0].TrimEnd('/');
+        var first = path.Split('/')[0] switch
+        {
+            "devices" or "device" => "towers",
+            "alarms" => "alerts",
+            var other => other
+        };
+        var modules = All.SelectMany(a => a.Modules).ToList();
+        return modules.FirstOrDefault(m => m.Path == path) ?? modules.FirstOrDefault(m => m.Path == first);
+    }
+
+    /// <summary>
+    /// Modules whose name, application or search words contain every word typed; names that start with it first.
+    /// </summary>
+    public static IReadOnlyList<(NavApp App, NavModule Module)> Search(IReadOnlyList<NavApp> apps, string query)
+    {
+        var words = query.Split(' ', StringSplitOptions.RemoveEmptyEntries);
+        var all = apps.SelectMany(a => a.Modules.Select(m => (App: a, Module: m)));
+        return all
+            .Where(x => words.All(w => $"{x.Module.Label} {x.App.Label} {x.Module.Words}".Contains(w, StringComparison.OrdinalIgnoreCase)))
+            .OrderBy(x => words.Length == 0 || x.Module.Label.StartsWith(query.Trim(), StringComparison.OrdinalIgnoreCase) ? 0
+                : words.All(w => x.Module.Label.Contains(w, StringComparison.OrdinalIgnoreCase)) ? 1 : 2)
+            .ToList();
+    }
+
     public static IReadOnlyList<NavItem> For(MeDto? me)
     {
         var items = new List<NavItem>
@@ -34,6 +123,7 @@ public static class NavItems
             items.Add(new("tower-keys", "Tower keys", "key", true));
         if (me?.IsPlatformAdmin == true)
         {
+            items.Add(new("admin", "Data tables", "types", true));
             items.Add(new("remote", "Remote controls", "tower", true));
             items.Add(new("device-types", "Device types", "types", true));
             items.Add(new("phone-credentials", "Phone certificates", "key", true));

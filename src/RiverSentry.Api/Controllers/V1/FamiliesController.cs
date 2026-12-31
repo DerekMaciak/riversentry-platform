@@ -71,7 +71,7 @@ public sealed class FamilyAdminController(RiverSentryDbContext db, PermissionSer
     private Task<Family?> FindAsync(Guid id, CancellationToken ct) =>
         Db.Families.Include(f => f.Devices).SingleOrDefaultAsync(f => f.Id == id, ct);
 
-    private static string? Apply(Family family, FamilyRequest request)
+    internal static string? Apply(Family family, FamilyRequest request)
     {
         foreach (var link in new[] { Blank(request.WebsiteUrl), Blank(request.LogoUrl) })
             if (link is not null && !IsWebAddress(link)) return "Links must be http or https addresses.";

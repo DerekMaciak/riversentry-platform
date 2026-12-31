@@ -61,6 +61,9 @@ public sealed class SiteFixture : IAsyncLifetime
 
             _web = await StartWebAsync(_api.BaseUrl);
 
+            // A busy build machine draws a page slowly; five seconds then fails a page that is only late.
+            Microsoft.Playwright.Assertions.SetDefaultExpectTimeout(30_000);
+
             _playwright = await Playwright.CreateAsync();
             var channel = Environment.GetEnvironmentVariable(ChannelVariable);
             if (string.IsNullOrWhiteSpace(channel)) channel = "msedge";
@@ -190,14 +193,16 @@ public sealed class SiteFixture : IAsyncLifetime
         return await db.SaveChangesAsync();
     });
 
-    public async Task<SitePage> OpenPageAsync(Viewport viewport, Role role = Role.SignedOut, string? baseUrl = null)
+    public async Task<SitePage> OpenPageAsync(Viewport viewport, Role role = Role.SignedOut, string? baseUrl = null,
+        ColorScheme scheme = ColorScheme.Dark)
     {
         var context = await _browser!.NewContextAsync(new BrowserNewContextOptions
         {
             BaseURL = baseUrl ?? WebUrl,
             ViewportSize = new ViewportSize { Width = viewport.Width, Height = viewport.Height },
             HasTouch = viewport.Touch,
-            IsMobile = viewport.Touch
+            IsMobile = viewport.Touch,
+            ColorScheme = scheme
         });
         context.SetDefaultTimeout(30_000);
 

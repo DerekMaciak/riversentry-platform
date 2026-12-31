@@ -1,0 +1,17 @@
+<div class="@(Wide ? "rs-wide" : null)">
+    <MudTextField T="string" Label="@Label" Value="Value" ValueChanged="ValueChanged" Required="Required"
+                  RequiredError="@($"{Label} is required.")" MaxLength="MaxLength" Lines="Lines" ReadOnly="ReadOnly"
+                  HelperText="@Help" Variant="Variant.Outlined" Immediate="true" />
+</div>
+
+@code {
+    [Parameter, EditorRequired] public string Label { get; set; } = "";
+    [Parameter] public string? Value { get; set; }
+    [Parameter] public EventCallback<string?> ValueChanged { get; set; }
+    [Parameter] public bool Required { get; set; }
+    [Parameter] public bool ReadOnly { get; set; }
+    [Parameter] public int MaxLength { get; set; } = 524288;
+    [Parameter] public int Lines { get; set; } = 1;
+    [Parameter] public bool Wide { get; set; }
+    [Parameter] public string? Help { get; set; }
+}

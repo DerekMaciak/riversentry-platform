@@ -57,7 +57,8 @@ public static class RateLimits
                 });
         // A licensed client's own allowance, however many keys or addresses it uses.
         if (context.Items[Licensing.ApiKeyMiddleware.CallerItem] is Licensing.LicensedCaller caller)
-            return RateLimitPartition.GetFixedWindowLimiter($"client:{caller.ClientId}",
+            // The limit is part of the key: a limiter keeps the number it was made with, so a changed one needs its own.
+            return RateLimitPartition.GetFixedWindowLimiter($"client:{caller.ClientId}:{caller.RequestsPerMinute}",
                 _ => new FixedWindowRateLimiterOptions
                 {
                     PermitLimit = caller.RequestsPerMinute,

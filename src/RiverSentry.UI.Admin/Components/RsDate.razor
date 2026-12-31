@@ -1,0 +1,13 @@
+<label class="field rs-date">
+    <span>@Label</span>
+    <input type="date" value="@Value?.ToString("yyyy-MM-dd")" @onchange="Changed" />
+</label>
+
+@code {
+    [Parameter, EditorRequired] public string Label { get; set; } = "";
+    [Parameter] public DateOnly? Value { get; set; }
+    [Parameter] public EventCallback<DateOnly?> ValueChanged { get; set; }
+
+    private Task Changed(ChangeEventArgs e) => ValueChanged.InvokeAsync(
+        DateOnly.TryParseExact(e.Value?.ToString(), "yyyy-MM-dd", out var date) ? date : null);
+}

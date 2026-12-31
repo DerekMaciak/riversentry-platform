@@ -1,0 +1,171 @@
+@page "/admin/towers"
+@inherits AdminPage
+
+<PageTitle>Tower records - River Sentry</PageTitle>
+
+<AdminFrame Heading="Tower records" Phase="Phase" Stale="Stale" LoadedAt="LoadedAt" OnRetry="ReloadAsync">
+    <ActionNote Error="@ActionError" Done="@ActionDone" />
+    <RsDataGrid T="AdminTowerDto" @ref="_grid" Load="LoadPageAsync" SortOptions="Sorts">
+        <Filters>
+            <RsChoice Label="Family" Dense="true" Value="@_familyFilter" ValueChanged="v => FilterAsync(() => _familyFilter = v)" Options="FamilyFilterChoices" />
+            <RsChoice Label="Type" Dense="true" Value="@_typeFilter" ValueChanged="v => FilterAsync(() => _typeFilter = v)" Options="TypeChoices(true)" />
+        </Filters>
+        <Actions><a class="btn" href="@Shell.Href("towers/register")">Register a tower</a></Actions>
+        <Columns>
+            <RsColumn T="AdminTowerDto" Title="Name" SortKey="name" Context="t">@t.Name@(t.IsSimulated ? " (simulated)" : "")</RsColumn>
+            <RsColumn T="AdminTowerDto" Title="Family" SortKey="family" Context="t">@(t.FamilyName ?? "No family")</RsColumn>
+            <RsColumn T="AdminTowerDto" Title="Type" SortKey="type" Context="t">@t.TypeCode</RsColumn>
+            <RsColumn T="AdminTowerDto" Title="Location" SortKey="location" Context="t">@t.LocationDescription</RsColumn>
+            <RsColumn T="AdminTowerDto" Title="Public" Context="t">@(t.IsPublic ? "Public" : "Private")</RsColumn>
+        </Columns>
+        <RowActions Context="t">
+            <MudButton Variant="Variant.Outlined" aria-label="@($"Edit {t.Name}")" OnClick="() => EditAsync(t.Id)">Edit</MudButton>
+            <MudButton aria-label="@($"History of {t.Name}")" OnClick='() => ShowHistory("Device", t.Id, t.Name)'>History</MudButton>
+            @if (!Shell.IsShell)
+            {
+                @* Inside the app a tower link is taken over by the app. *@
+                <MudButton aria-label="@($"Open {t.Name}")" Href="@Shell.Href($"device/{t.Id}")">Open</MudButton>
+            }
+        </RowActions>
+    </RsDataGrid>
+
+    <RsEditDialog @ref="Editor" Visible="_form is not null" VisibleChanged="v => { if (!v) _form = null; }"
+                  Title="@($"Edit {_record?.Name}")" Save="SaveAsync" OnReload="() => EditAsync(_record!.Id)">
+        @if (_form is { } f)
+        {
+            <RsText Label="Name" @bind-Value="f.Name" Required="true" MaxLength="200" />
+            <RsText Label="Tower ID" Value="@_record!.MacAddress" ReadOnly="true" Help="Set by the tower; cannot be changed." />
+            <RsChoice Label="Family" @bind-Value="f.Family" Options="FamilyFormChoices" Disabled="_record.IsSimulated" />
+            <RsChoice Label="Device type" @bind-Value="f.Type" Options="TypeChoices(false)" />
+            <RsNumber Label="Latitude" @bind-Value="f.Latitude" Required="true" Lowest="-90" Highest="90" />
+            <RsNumber Label="Longitude" @bind-Value="f.Longitude" Required="true" Lowest="-180" Highest="180" />
+            <RsText Label="Location description" @bind-Value="f.Location" MaxLength="500" Wide="true" />
+            <RsCheck Label="Show this tower and its location to the public" @bind-Value="f.IsPublic" />
+            <RsText Label="Notes" @bind-Value="f.Notes" MaxLength="2000" Lines="3" Wide="true" />
+            <RsNumber Label="Altitude (m)" @bind-Value="f.Altitude" />
+            <RsNumber Label="Elevation (ft)" @bind-Value="f.Elevation" />
+            <RsNumber Label="Water elevation (ft)" @bind-Value="f.WaterElevation" />
+            <RsNumber Label="Height above water (ft)" @bind-Value="f.HeightAboveWater" />
+            <RsText Label="Owner name" @bind-Value="f.OwnerName" MaxLength="200" />
+            <RsText Label="Owner phone" @bind-Value="f.OwnerPhone" MaxLength="50" />
+            <RsText Label="Owner email" @bind-Value="f.OwnerEmail" MaxLength="256" />
+            <RsText Label="Owner address" @bind-Value="f.OwnerAddress1" MaxLength="200" />
+            <RsText Label="Address line 2" @bind-Value="f.OwnerAddress2" MaxLength="200" />
+            <RsText Label="City" @bind-Value="f.OwnerCity" MaxLength="100" />
+            <RsText Label="State" @bind-Value="f.OwnerState" MaxLength="50" />
+            <RsText Label="ZIP code" @bind-Value="f.OwnerZip" MaxLength="20" />
+        }
+    </RsEditDialog>
+
+    <RsConfirmDialog Visible="Consequences is not null" Title="Save this change?" ConfirmText="Save" OnConfirm="ConfirmedAsync" OnCancel="NotConfirmed">
+        <ul>@foreach (var line in Consequences ?? []) { <li>@line</li> }</ul>
+    </RsConfirmDialog>
+
+    <RsHistoryDialog OffersPeopleOnly="true" Visible="HistoryOf is not null" Title="@(HistoryOf?.Title ?? "")" Load="HistoryAsync" OnClose="CloseHistory" />
+</AdminFrame>
+
+@code {
+    private sealed class Form
+    {
+        public string? Name, Location, Notes, OwnerName, OwnerPhone, OwnerEmail, OwnerAddress1, OwnerAddress2, OwnerCity, OwnerState, OwnerZip;
+        public string Family = "", Type = "";
+        public double? Latitude, Longitude, Altitude, Elevation, WaterElevation, HeightAboveWater;
+        public bool IsPublic;
+    }
+
+    private static readonly RsSortOption[] Sorts =
+        [new("name", "Name"), new("family", "Family"), new("type", "Type"), new("location", "Location")];
+
+    private RsDataGrid<AdminTowerDto>? _grid;
+    private List<RsOption> _families = [];
+    private IReadOnlyList<DeviceTypeDto> _types = [];
+    private string _familyFilter = "", _typeFilter = "";
+    private AdminTowerDto? _record;
+    private Form? _form;
+
+    protected override string Title => "Tower records";
+
+    protected override async Task LookupsAsync()
+    {
+        var families = await Api.GetAsync<List<FamilyDetailDto>>("api/v1/families");
+        _families = families.Select(x => new RsOption(x.Id.ToString(), x.Name)).ToList();
+        _types = await Api.GetAsync<List<DeviceTypeDto>>("api/v1/device-types");
+        foreach (var family in _families) Names[family.Value] = family.Label;
+        foreach (var type in _types) Names[type.Id.ToString()] = type.Code;
+    }
+
+    private IReadOnlyList<RsOption> FamilyFilterChoices => [new RsOption("", "All families"), .. _families];
+    private IReadOnlyList<RsOption> FamilyFormChoices => [new RsOption("", "No family"), .. _families];
+
+    private IReadOnlyList<RsOption> TypeChoices(bool any)
+    {
+        var options = _types.Select(t => new RsOption(t.Code, $"{t.Code} · {t.Name}"));
+        return any ? [new RsOption("", "All types"), .. options] : options.ToList();
+    }
+
+    private Task<RsPageResult<AdminTowerDto>> LoadPageAsync(RsQuery query, CancellationToken _) =>
+        QueryAsync<AdminTowerDto>("api/v1/admin/towers", query, ("familyId", _familyFilter), ("typeCode", _typeFilter));
+
+    private Task FilterAsync(Action change)
+    {
+        change();
+        return _grid!.RestartAsync();
+    }
+
+    private async Task EditAsync(Guid id)
+    {
+        ActionError = ActionDone = null;
+        try
+        {
+            var d = await Api.GetAsync<AdminTowerDto>($"api/v1/admin/towers/{id}");
+            _record = d;
+            _form = new Form
+            {
+                Name = d.Name, Family = d.FamilyId?.ToString() ?? "", Type = d.TypeCode, Location = d.LocationDescription,
+                Notes = d.Notes, Latitude = d.Latitude, Longitude = d.Longitude, Altitude = d.Altitude,
+                Elevation = d.Elevation, WaterElevation = d.WaterElevation, HeightAboveWater = d.HeightAboveWater,
+                OwnerName = d.OwnerName, OwnerPhone = d.OwnerPhone, OwnerEmail = d.OwnerEmail,
+                OwnerAddress1 = d.OwnerAddress1, OwnerAddress2 = d.OwnerAddress2, OwnerCity = d.OwnerCity,
+                OwnerState = d.OwnerState, OwnerZip = d.OwnerZip, IsPublic = d.IsPublic
+            };
+        }
+        catch (ApiProblem problem)
+        {
+            ActionError = problem.Message;
+        }
+    }
+
+    private Task<RsSaveResult> SaveAsync()
+    {
+        var (f, record) = (_form!, _record!);
+        var family = Guid.TryParse(f.Family, out var id) ? id : (Guid?)null;
+        var request = new AdminTowerRequest
+        {
+            Version = record.Version, Name = f.Name, FamilyId = family, TypeCode = f.Type,
+            LocationDescription = f.Location, Notes = f.Notes, Latitude = f.Latitude, Longitude = f.Longitude,
+            Altitude = f.Altitude, Elevation = f.Elevation, WaterElevation = f.WaterElevation,
+            HeightAboveWater = f.HeightAboveWater, OwnerName = f.OwnerName, OwnerPhone = f.OwnerPhone,
+            OwnerEmail = f.OwnerEmail, OwnerAddress1 = f.OwnerAddress1, OwnerAddress2 = f.OwnerAddress2,
+            OwnerCity = f.OwnerCity, OwnerState = f.OwnerState, OwnerZip = f.OwnerZip, IsPublic = f.IsPublic
+        };
+
+        var says = new List<string>();
+        if (f.IsPublic != record.IsPublic)
+            says.Add(f.IsPublic ? "The public will see this tower and where it is."
+                : "The public and licensed clients will no longer see this tower.");
+        if (family != record.FamilyId)
+            says.Add("The tower moves to another family: who may see and manage it changes.");
+        if (f.Type != record.TypeCode)
+            says.Add($"The device type changes from {record.TypeCode} to {f.Type}: what is checked and shown changes.");
+        if (f.Latitude != record.Latitude || f.Longitude != record.Longitude)
+            says.Add("The tower moves on every map.");
+
+        return SaveOrAskAsync(says, () => SendAsync(
+            () => Api.SendAsync(HttpMethod.Put, $"api/v1/admin/towers/{record.Id}", request),
+            async () =>
+            {
+                _form = null;
+                await _grid!.ReloadAsync();
+            }));
+    }
+}

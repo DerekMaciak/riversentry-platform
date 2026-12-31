@@ -1,0 +1,132 @@
+@page "/admin/device-types"
+@inherits AdminPage
+
+<PageTitle>Device type records - River Sentry</PageTitle>
+
+<AdminFrame Heading="Device type records" Phase="Phase" Stale="Stale" LoadedAt="LoadedAt" OnRetry="ReloadAsync">
+    <p class="small muted">Types are not deleted: mark one as not in use. A safety function a type has cannot be turned off.</p>
+    <ActionNote Error="@ActionError" Done="@ActionDone" />
+    <RsDataGrid T="AdminDeviceTypeDto" @ref="_grid" Load="LoadPageAsync" SortOptions="Sorts">
+        <Actions><MudButton Variant="Variant.Filled" Color="Color.Primary" OnClick="New">Add device type</MudButton></Actions>
+        <Columns>
+            <RsColumn T="AdminDeviceTypeDto" Title="Code" SortKey="code" Context="t">@t.Code</RsColumn>
+            <RsColumn T="AdminDeviceTypeDto" Title="Name" SortKey="name" Context="t">@t.Name</RsColumn>
+            <RsColumn T="AdminDeviceTypeDto" Title="Has" Context="t">@Functions(t.Capabilities)</RsColumn>
+            <RsColumn T="AdminDeviceTypeDto" Title="Towers" SortKey="towers" Context="t">@t.TowerCount</RsColumn>
+            <RsColumn T="AdminDeviceTypeDto" Title="In use" SortKey="active" Context="t">@(t.IsActive ? "Yes" : "No")</RsColumn>
+        </Columns>
+        <RowActions Context="t">
+            <MudButton Variant="Variant.Outlined" aria-label="@($"Edit {t.Code}")" OnClick="() => EditAsync(t.Id)">Edit</MudButton>
+            <MudButton aria-label="@($"History of {t.Code}")" OnClick='() => ShowHistory("ProductType", t.Id, t.Name)'>History</MudButton>
+        </RowActions>
+    </RsDataGrid>
+
+    <RsEditDialog @ref="Editor" Visible="_form is not null" VisibleChanged="v => { if (!v) _form = null; }"
+                  Title="@(_record is null ? "Add device type" : $"Edit {_record.Code}")" Save="SaveAsync" OnReload="() => EditAsync(_record!.Id)">
+        @if (_form is { } f)
+        {
+            <RsText Label="Code" @bind-Value="f.Code" Required="true" MaxLength="20" ReadOnly="_record is not null" Help="2 to 20 letters, digits or dashes. Cannot be changed later." />
+            <RsText Label="Name" @bind-Value="f.Name" Required="true" MaxLength="100" />
+            <RsText Label="Description" @bind-Value="f.Description" MaxLength="500" Wide="true" />
+            <RsNumber Label="Place in lists" @bind-Value="f.Order" Required="true" Lowest="-100000" Highest="100000" />
+            <RsText Label="Picture address" @bind-Value="f.ImageRef" MaxLength="500" />
+            <RsCheck Label="New towers of this type are shown to the public" @bind-Value="f.PublicByDefault" />
+            <RsCheck Label="In use" @bind-Value="f.IsActive" />
+            <RsCheckList Label="Has these functions" Options="All" Selected="f.Has" />
+        }
+    </RsEditDialog>
+
+    <RsConfirmDialog Visible="Consequences is not null" Title="Save this change?" ConfirmText="Save" OnConfirm="ConfirmedAsync" OnCancel="NotConfirmed">
+        <ul>@foreach (var line in Consequences ?? []) { <li>@line</li> }</ul>
+    </RsConfirmDialog>
+
+    <RsHistoryDialog Visible="HistoryOf is not null" Title="@(HistoryOf?.Title ?? "")" Load="HistoryAsync" OnClose="CloseHistory" />
+</AdminFrame>
+
+@code {
+    private sealed class Form
+    {
+        public string? Code, Name, Description, ImageRef;
+        public double? Order = 0;
+        public bool IsActive = true, PublicByDefault;
+        public HashSet<string> Has = [];
+    }
+
+    private static readonly RsSortOption[] Sorts = [new("code", "Code"), new("name", "Name"), new("towers", "Towers"), new("active", "In use")];
+    private static readonly RsOption[] All =
+    [
+        new("water", "Water sensor"), new("lights", "Lights"), new("speaker", "Speaker"), new("battery", "Battery"),
+        new("charger", "Charger"), new("wifi", "Wi-Fi"), new("cellular", "Cellular")
+    ];
+
+    private RsDataGrid<AdminDeviceTypeDto>? _grid;
+    private AdminDeviceTypeDto? _record;
+    private Form? _form;
+
+    protected override string Title => "Device type records";
+
+    private static HashSet<string> Set(CapabilitiesDto c)
+    {
+        bool?[] flags = [c.WaterSensor, c.Lights, c.Speaker, c.Battery, c.Charger, c.Wifi, c.Cellular];
+        return All.Where((_, i) => flags[i] == true).Select(o => o.Value).ToHashSet();
+    }
+
+    private static string Functions(CapabilitiesDto c)
+    {
+        var has = Set(c);
+        var words = All.Where(o => has.Contains(o.Value)).Select(o => o.Label).ToList();
+        return words.Count == 0 ? "Nothing listed" : string.Join(", ", words);
+    }
+
+    private Task<RsPageResult<AdminDeviceTypeDto>> LoadPageAsync(RsQuery query, CancellationToken _) =>
+        QueryAsync<AdminDeviceTypeDto>("api/v1/admin/device-types", query);
+
+    private void New() => (_record, _form, ActionError, ActionDone) = (null, new Form(), null, null);
+
+    private async Task EditAsync(int id)
+    {
+        ActionError = ActionDone = null;
+        try
+        {
+            var d = await Api.GetAsync<AdminDeviceTypeDto>($"api/v1/admin/device-types/{id}");
+            _record = d;
+            _form = new Form
+            {
+                Code = d.Code, Name = d.Name, Description = d.Description, ImageRef = d.ImageRef, Order = d.DisplayOrder,
+                IsActive = d.IsActive, PublicByDefault = d.IsPublicByDefault, Has = Set(d.Capabilities)
+            };
+        }
+        catch (ApiProblem problem)
+        {
+            ActionError = problem.Message;
+        }
+    }
+
+    private Task<RsSaveResult> SaveAsync()
+    {
+        var (f, record) = (_form!, _record);
+        var request = new AdminDeviceTypeRequest
+        {
+            Version = record?.Version, Code = f.Code, Name = f.Name, Description = f.Description, ImageRef = f.ImageRef,
+            DisplayOrder = (int)(f.Order ?? 0), IsActive = f.IsActive, IsPublicByDefault = f.PublicByDefault,
+            Capabilities = new CapabilitiesDto(f.Has.Contains("water"), f.Has.Contains("lights"), f.Has.Contains("speaker"),
+                f.Has.Contains("battery"), f.Has.Contains("charger"), f.Has.Contains("wifi"), f.Has.Contains("cellular"))
+        };
+        var says = new List<string>();
+        if (record is not null && record.IsActive != f.IsActive)
+            says.Add(f.IsActive ? "Towers can be registered as this type again." : "The type is marked as not in use.");
+        if (record is not null && !Set(record.Capabilities).SetEquals(f.Has))
+            says.Add($"What is checked and shown changes for every tower of this type ({record.TowerCount}). A safety function, once on, cannot be turned off.");
+        if (record is not null && record.IsPublicByDefault != f.PublicByDefault)
+            says.Add("This applies to towers registered from now on.");
+
+        return SaveOrAskAsync(says, () => SendAsync(
+            () => Api.SendAsync(record is null ? HttpMethod.Post : HttpMethod.Put,
+                record is null ? "api/v1/admin/device-types" : $"api/v1/admin/device-types/{record.Id}", request),
+            async () =>
+            {
+                _form = null;
+                await _grid!.ReloadAsync();
+            }));
+    }
+}

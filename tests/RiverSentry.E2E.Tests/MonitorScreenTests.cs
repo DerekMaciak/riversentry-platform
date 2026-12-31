@@ -46,7 +46,7 @@ public class MonitorScreenTests(SiteFixture site)
         await ShotAsync(page, $"monitor-{viewport}");
 
         await page.Locator(".monitor-filters summary").ClickAsync();
-        await page.GetByLabel("Search").FillAsync("private house");
+        await page.GetByLabel("Search", new() { Exact = true }).FillAsync("private house");
         await Expect(page.Locator(".monitor-row")).ToHaveCountAsync(1);
         // Filtering never hides an alarm.
         await Expect(alarm).ToBeVisibleAsync();

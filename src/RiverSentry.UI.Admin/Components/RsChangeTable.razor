@@ -1,0 +1,16 @@
+@if (Changes.Count > 0)
+{
+    <table class="rs-changes">
+        <thead><tr><th scope="col">Field</th><th scope="col">Before</th><th scope="col">After</th></tr></thead>
+        <tbody>
+            @foreach (var change in Changes)
+            {
+                <tr><th scope="row">@change.Field</th><td>@(change.Before ?? "—")</td><td>@(change.After ?? "—")</td></tr>
+            }
+        </tbody>
+    </table>
+}
+
+@code {
+    [Parameter, EditorRequired] public IReadOnlyList<RsChange> Changes { get; set; } = [];
+}

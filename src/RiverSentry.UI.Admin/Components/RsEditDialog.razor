@@ -1,0 +1,92 @@
+@* Edit or add one record. Nothing is said to be saved until the server has said so. *@
+
+<MudDialog Visible="Visible" VisibleChanged="ClosedAsync" Options="Options">
+    <TitleContent><MudText Typo="Typo.h6">@Title</MudText></TitleContent>
+    <DialogContent>
+        <MudForm @ref="_form" Spacing="2">
+            <div class="rs-form">@ChildContent</div>
+        </MudForm>
+        @if (_error is not null)
+        {
+            <MudAlert Severity="Severity.Error" Class="mt-3">@_error</MudAlert>
+        }
+    </DialogContent>
+    <DialogActions>
+        <MudButton OnClick="() => ClosedAsync(false)" Disabled="_busy">Cancel</MudButton>
+        @if (_stale && OnReload.HasDelegate)
+        {
+            <MudButton Variant="Variant.Filled" Color="Color.Primary" OnClick="ReloadAsync">Reload the record</MudButton>
+        }
+        else
+        {
+            <MudButton Variant="Variant.Filled" Color="Color.Primary" OnClick="SaveAsync" Disabled="_busy">
+                @(_busy ? "Saving…" : SaveText)
+            </MudButton>
+        }
+    </DialogActions>
+</MudDialog>
+
+@code {
+    private static readonly DialogOptions Options = new()
+    {
+        MaxWidth = MaxWidth.Medium, FullWidth = true, BackdropClick = false, CloseOnEscapeKey = true
+    };
+
+    [Parameter] public bool Visible { get; set; }
+    [Parameter] public EventCallback<bool> VisibleChanged { get; set; }
+    [Parameter, EditorRequired] public string Title { get; set; } = "";
+    [Parameter] public string SaveText { get; set; } = "Save";
+    [Parameter] public RenderFragment? ChildContent { get; set; }
+
+    /// <summary>Sends the change and says how it went.</summary>
+    [Parameter, EditorRequired] public Func<Task<RsSaveResult>> Save { get; set; } = default!;
+
+    /// <summary>Fills the form again from what is stored, after a stale edit was refused.</summary>
+    [Parameter] public EventCallback OnReload { get; set; }
+
+    private MudForm? _form;
+    private string? _error;
+    private bool _stale;
+    private bool _busy;
+
+    protected override void OnParametersSet()
+    {
+        if (!Visible) (_error, _stale, _busy) = (null, false, false);
+    }
+
+    /// <summary>For a caller that saves only after a confirmation.</summary>
+    public void Show(RsSaveResult result)
+    {
+        (_error, _stale) = (result.Error, result.Stale);
+        StateHasChanged();
+    }
+
+    private async Task SaveAsync()
+    {
+        if (_busy || _form is null) return;
+        await _form.ValidateAsync();
+        if (!_form.IsValid)
+        {
+            _error = "Correct the marked fields.";
+            return;
+        }
+        (_busy, _error) = (true, null);
+        try
+        {
+            var result = await Save();
+            (_error, _stale) = (result.Error, result.Stale);
+        }
+        finally
+        {
+            _busy = false;
+        }
+    }
+
+    private async Task ReloadAsync()
+    {
+        (_error, _stale) = (null, false);
+        await OnReload.InvokeAsync();
+    }
+
+    private Task ClosedAsync(bool visible) => VisibleChanged.InvokeAsync(visible);
+}

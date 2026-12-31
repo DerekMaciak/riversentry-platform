@@ -183,6 +183,8 @@ public sealed class AuditTests : IAsyncLifetime
     [InlineData("Areas")]
     [InlineData("AreaFamilies")]
     [InlineData("AccessGrants")]
+    [InlineData("ApiClients")]
+    [InlineData("ApiClientGrants")]
     public async Task Main_configuration_tables_keep_history_in_SQL(string table)
     {
         var temporal = await _db.QueryAsync(db => db.Database

@@ -1,0 +1,87 @@
+@inject Session Session
+@inject NavigationManager Nav
+@inject ShellState Shell
+@inject IJSRuntime JS
+
+@* Finds a module in any application, by name or by another word for it. Only what the person may open. *@
+<button type="button" id="rs-search-button" class="search-button" aria-label="Search modules" aria-haspopup="dialog"
+        aria-keyshortcuts="Control+K" @onclick="OpenAsync">
+    <NavIcon Name="search" /><span>Search modules</span><kbd aria-hidden="true" data-keys="Ctrl+K"></kbd>
+</button>
+
+<dialog id="rs-search" class="search-dialog" aria-label="Find a module">
+    <div class="search-row">
+        <input type="text" role="combobox" aria-label="Find a module" aria-expanded="true" aria-controls="rs-search-list"
+               aria-autocomplete="list" aria-activedescendant="@(_found.Count > 0 ? $"rs-found-{_selected}" : null)"
+               autocomplete="off" placeholder="Module name, or what you want to do" value="@_query" @oninput="Typed" @onkeydown="Key" />
+        <button type="button" class="btn" @onclick="CloseAsync">Close</button>
+    </div>
+    <p class="small muted" role="status">@(_found.Count == 0 ? "No module matches." : _found.Count == 1 ? "1 module" : $"{_found.Count} modules")</p>
+    <ul id="rs-search-list" class="search-results" role="listbox" aria-label="Modules">
+        @for (var i = 0; i < _found.Count; i++)
+        {
+            var index = i;
+            var (app, module) = _found[i];
+            <li id="@($"rs-found-{index}")" role="option" aria-selected="@(index == _selected ? "true" : "false")" @key="module.Path" @onclick="() => GoAsync(module)">
+                <NavIcon Name="@module.Icon" /><span>@module.Label<span>@app.Label</span></span>
+            </li>
+        }
+    </ul>
+</dialog>
+
+@code {
+    private IReadOnlyList<NavApp> _apps = NavItems.Apps(null);
+    private IReadOnlyList<(NavApp App, NavModule Module)> _found = [];
+    private string _query = "";
+    private int _selected;
+
+    protected override void OnInitialized() => Find("");
+
+    private async Task OpenAsync()
+    {
+        try
+        {
+            _apps = NavItems.Apps(await Session.MeAsync());
+        }
+        catch (Exception ex) when (ex is ApiProblem or HttpRequestException)
+        {
+            // What was offered before, or the public modules.
+        }
+        Find("");
+        await JS.InvokeVoidAsync("rsOpenSearch");
+    }
+
+    private void Find(string query)
+    {
+        _query = query;
+        _found = NavItems.Search(_apps, query);
+        _selected = 0;
+    }
+
+    private void Typed(ChangeEventArgs e) => Find(e.Value?.ToString() ?? "");
+
+    private async Task Key(Microsoft.AspNetCore.Components.Web.KeyboardEventArgs e)
+    {
+        if (_found.Count == 0) return;
+        if (e.Key == "ArrowDown") _selected = (_selected + 1) % _found.Count;
+        else if (e.Key == "ArrowUp") _selected = (_selected + _found.Count - 1) % _found.Count;
+        else if (e.Key == "Enter") await GoAsync(_found[_selected].Module);
+    }
+
+    private async Task GoAsync(NavModule module)
+    {
+        await CloseAsync();
+        Nav.NavigateTo(Shell.Href(module.Path));
+    }
+
+    private async Task CloseAsync()
+    {
+        try
+        {
+            await JS.InvokeVoidAsync("rsCloseNav");
+        }
+        catch (Exception ex) when (ex is JSException or JSDisconnectedException or InvalidOperationException)
+        {
+        }
+    }
+}

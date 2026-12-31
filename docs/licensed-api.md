@@ -126,5 +126,32 @@ def verify(secret: str, header: str, body: bytes) -> bool:
 
 ## For River Sentry administrators
 
-Clients, keys and webhooks are managed on the website under **Licensed API** (`/api-clients`). Every change is
-in the audit log. Terms of the licence should repeat that the feed is not a sole warning system.
+Clients are made, and their keys and webhooks managed and revoked, on the website under **Licensed API**
+(`/api-clients`). Terms of the licence should repeat that the feed is not a sole warning system.
+
+### Changing a client
+
+**Data tables > Licensed clients** (`/admin/api-clients`, or *Edit or see history* on the client's page)
+changes a client's name, permissions, areas, families, expiry date and requests per minute. The customer
+keeps the same key: nothing has to be sent to them. The website lists what is being added and removed and
+asks for confirmation before saving.
+
+- A change applies from the client's next request. A removed permission, area or family is gone at once for
+  its keys and for polling, and webhook deliveries still waiting that it no longer covers are cancelled.
+  Giving the cover back does not send those.
+- A new area or family shows its towers at once. Webhooks carry what is recorded from then on.
+- The same rules as for a new client apply: at least one permission, at least one area or family, 1 to 600
+  requests a minute, and a changed expiry date must be ahead, by no more than 730 days.
+- An expired client can be changed, and a later expiry date brings its keys back to work. A revoked client
+  cannot be changed: make a new one.
+- If someone else changed the client after you opened it, your save is refused. Reload and do it again.
+
+### History
+
+*History* on a client shows every change to it, its coverage (areas and families added and removed), its
+keys and its webhooks: who, when, before and after. Key hashes and webhook secrets are shown only as
+redacted. The same entries are in the audit log, and the client and coverage tables keep their past rows in
+SQL (temporal tables).
+
+The API behind these screens, for River Sentry administrators only, is `/api/v1/admin/api-clients`
+(`GET` list and one record, `PUT` with the record's `version`) and `/api/v1/admin/history/ApiClient/{id}`.

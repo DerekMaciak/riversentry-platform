@@ -1,0 +1,103 @@
+@page "/admin/areas"
+@inherits AdminPage
+
+<PageTitle>Area records - River Sentry</PageTitle>
+
+<AdminFrame Heading="Area records" Phase="Phase" Stale="Stale" LoadedAt="LoadedAt" OnRetry="ReloadAsync">
+    <p class="small muted">Areas are not deleted: mark one as not in use. Which families are in an area is set on the area's page.</p>
+    <ActionNote Error="@ActionError" Done="@ActionDone" />
+    <RsDataGrid T="AdminAreaDto" @ref="_grid" Load="LoadPageAsync" SortOptions="Sorts">
+        <Filters><RsChoice Label="In use" Dense="true" Value="@_active" ValueChanged="FilterAsync" Options="InUse" /></Filters>
+        <Actions><MudButton Variant="Variant.Filled" Color="Color.Primary" OnClick="New">Add area</MudButton></Actions>
+        <Columns>
+            <RsColumn T="AdminAreaDto" Title="Name" SortKey="name" Context="a">@a.Name</RsColumn>
+            <RsColumn T="AdminAreaDto" Title="Description" Context="a">@a.Description</RsColumn>
+            <RsColumn T="AdminAreaDto" Title="Families" SortKey="families" Context="a">@a.FamilyCount</RsColumn>
+            <RsColumn T="AdminAreaDto" Title="In use" SortKey="active" Context="a">@(a.IsActive ? "Yes" : "No")</RsColumn>
+        </Columns>
+        <RowActions Context="a">
+            <MudButton Variant="Variant.Outlined" aria-label="@($"Edit {a.Name}")" OnClick="() => EditAsync(a.Id)">Edit</MudButton>
+            <MudButton aria-label="@($"History of {a.Name}")" OnClick='() => ShowHistory("Area", a.Id, a.Name)'>History</MudButton>
+            <MudButton aria-label="@($"Open {a.Name}")" Href="@Shell.Href($"areas/{a.Id}")">Open</MudButton>
+        </RowActions>
+    </RsDataGrid>
+
+    <RsEditDialog @ref="Editor" Visible="_form is not null" VisibleChanged="v => { if (!v) _form = null; }"
+                  Title="@(_record is null ? "Add area" : $"Edit {_record.Name}")" Save="SaveAsync" OnReload="() => EditAsync(_record!.Id)">
+        @if (_form is { } f)
+        {
+            <RsText Label="Name" @bind-Value="f.Name" Required="true" MaxLength="200" Wide="true" />
+            <RsText Label="Description" @bind-Value="f.Description" MaxLength="1000" Lines="3" Wide="true" />
+            <RsCheck Label="In use" @bind-Value="f.IsActive" />
+        }
+    </RsEditDialog>
+
+    <RsConfirmDialog Visible="Consequences is not null" Title="Save this change?" ConfirmText="Save" OnConfirm="ConfirmedAsync" OnCancel="NotConfirmed">
+        <ul>@foreach (var line in Consequences ?? []) { <li>@line</li> }</ul>
+    </RsConfirmDialog>
+
+    <RsHistoryDialog Visible="HistoryOf is not null" Title="@(HistoryOf?.Title ?? "")" Load="HistoryAsync" OnClose="CloseHistory" />
+</AdminFrame>
+
+@code {
+    private sealed class Form
+    {
+        public string? Name, Description;
+        public bool IsActive = true;
+    }
+
+    private static readonly RsSortOption[] Sorts = [new("name", "Name"), new("families", "Families"), new("active", "In use")];
+    private static readonly RsOption[] InUse = [new("", "All"), new("true", "In use"), new("false", "Not in use")];
+
+    private RsDataGrid<AdminAreaDto>? _grid;
+    private string _active = "";
+    private AdminAreaDto? _record;
+    private Form? _form;
+
+    protected override string Title => "Area records";
+    protected override Task LookupsAsync() => NameFamiliesAndAreasAsync();
+
+    private Task<RsPageResult<AdminAreaDto>> LoadPageAsync(RsQuery query, CancellationToken _) =>
+        QueryAsync<AdminAreaDto>("api/v1/admin/areas", query, ("active", _active));
+
+    private Task FilterAsync(string active)
+    {
+        _active = active;
+        return _grid!.RestartAsync();
+    }
+
+    private void New() => (_record, _form, ActionError, ActionDone) = (null, new Form(), null, null);
+
+    private async Task EditAsync(Guid id)
+    {
+        ActionError = ActionDone = null;
+        try
+        {
+            var d = await Api.GetAsync<AdminAreaDto>($"api/v1/admin/areas/{id}");
+            _record = d;
+            _form = new Form { Name = d.Name, Description = d.Description, IsActive = d.IsActive };
+        }
+        catch (ApiProblem problem)
+        {
+            ActionError = problem.Message;
+        }
+    }
+
+    private Task<RsSaveResult> SaveAsync()
+    {
+        var (f, record) = (_form!, _record);
+        var request = new AdminAreaRequest { Version = record?.Version, Name = f.Name, Description = f.Description, IsActive = f.IsActive };
+        var says = new List<string>();
+        if (record is not null && record.IsActive != f.IsActive)
+            says.Add(f.IsActive ? "The area is marked as in use again." : "The area is marked as not in use.");
+
+        return SaveOrAskAsync(says, () => SendAsync(
+            () => Api.SendAsync(record is null ? HttpMethod.Post : HttpMethod.Put,
+                record is null ? "api/v1/admin/areas" : $"api/v1/admin/areas/{record.Id}", request),
+            async () =>
+            {
+                _form = null;
+                await _grid!.ReloadAsync();
+            }));
+    }
+}

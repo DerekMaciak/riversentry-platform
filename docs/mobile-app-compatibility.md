@@ -95,6 +95,9 @@ The next build ([platform-app.md](platform-app.md)) opens pages with `?shell=mob
 `app://signin`, `app://signup`, `app://signout` and `app://about`. The website sends these only to
 `appv=2` pages. Everything above stays as it is for the released app.
 
+Light and dark: the released app's pages (`shell=mobile` without `appv=2`) are always dark. Browser and
+`appv=2` pages follow the device setting. A native app whose own bars stay dark will not match a light page.
+
 ## 4. Hosting
 
 - Keep both Azure hostnames above. Don't rename the App Services or remove HTTPS on them.
