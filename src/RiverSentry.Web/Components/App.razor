@@ -136,7 +136,6 @@
             return saved ? saved === 'docked' : window.matchMedia('(min-width: 1100px)').matches;
         };
         window.rsSaveNavDocked = function (docked) { localStorage.setItem('rs-nav', docked ? 'docked' : 'flyout'); };
-        window.rsFocusId = function (id) { document.getElementById(id)?.focus(); };
         window.rsOpenSearch = function () {
             var search = document.getElementById('rs-search');
             if (!search) return;

@@ -83,6 +83,11 @@ public static class NavItems
         return modules.FirstOrDefault(m => m.Path == path) ?? modules.FirstOrDefault(m => m.Path == first);
     }
 
+    /// <summary>Whether every word typed is in the module's name, application or search words.</summary>
+    public static bool Matches(NavApp app, NavModule module, string query) =>
+        query.Split(' ', StringSplitOptions.RemoveEmptyEntries)
+            .All(w => $"{module.Label} {app.Label} {module.Words}".Contains(w, StringComparison.OrdinalIgnoreCase));
+
     /// <summary>
     /// Modules whose name, application or search words contain every word typed; names that start with it first.
     /// </summary>
@@ -91,7 +96,7 @@ public static class NavItems
         var words = query.Split(' ', StringSplitOptions.RemoveEmptyEntries);
         var all = apps.SelectMany(a => a.Modules.Select(m => (App: a, Module: m)));
         return all
-            .Where(x => words.All(w => $"{x.Module.Label} {x.App.Label} {x.Module.Words}".Contains(w, StringComparison.OrdinalIgnoreCase)))
+            .Where(x => Matches(x.App, x.Module, query))
             .OrderBy(x => words.Length == 0 || x.Module.Label.StartsWith(query.Trim(), StringComparison.OrdinalIgnoreCase) ? 0
                 : words.All(w => x.Module.Label.Contains(w, StringComparison.OrdinalIgnoreCase)) ? 1 : 2)
             .ToList();
