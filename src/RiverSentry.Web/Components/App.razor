@@ -104,10 +104,44 @@
             localStorage.setItem('rs-theme', next);
         };
         window.rsSignOut = function () { document.getElementById('rs-sign-out').requestSubmit(); };
-        window.rsCloseAccountMenu = function () {
-            var menu = document.getElementById('rs-account-menu');
-            if (menu && menu.matches(':popover-open')) menu.hidePopover();
+        // Website menus: the module fly-outs, the phone drawer, the account menu and the module search.
+        window.rsCloseNav = function () {
+            document.querySelectorAll('.app-pane[popover]:popover-open, #rs-drawer:popover-open, #rs-account-menu:popover-open')
+                .forEach(function (p) { p.hidePopover(); });
+            var search = document.getElementById('rs-search');
+            if (search && search.open) search.close();
         };
+        // Following a link in a menu, or Back and Forward, closes it here and now: waiting for the server to say the
+        // page changed could close a menu opened since.
+        document.addEventListener('click', function (e) {
+            if (e.target.closest('.app-pane[popover] a, #rs-drawer a, #rs-account-menu a')) window.rsCloseNav();
+        });
+        window.addEventListener('popstate', window.rsCloseNav);
+        window.rsNavDocked = function () {
+            var saved = localStorage.getItem('rs-nav');
+            return saved ? saved === 'docked' : window.matchMedia('(min-width: 1100px)').matches;
+        };
+        window.rsSaveNavDocked = function (docked) { localStorage.setItem('rs-nav', docked ? 'docked' : 'flyout'); };
+        window.rsFocusId = function (id) { document.getElementById(id)?.focus(); };
+        window.rsOpenSearch = function () {
+            var search = document.getElementById('rs-search');
+            if (!search) return;
+            if (!search.open) search.showModal();
+            search.querySelector('input').focus();
+        };
+        // A menu closes when the focus moves out of it, so it never covers what has the focus.
+        document.addEventListener('focusin', function (e) {
+            document.querySelectorAll('.app-pane[popover]:popover-open, #rs-drawer:popover-open, #rs-account-menu:popover-open').forEach(function (p) {
+                var opener = document.querySelector('[popovertarget="' + p.id + '"]');
+                if (!p.contains(e.target) && e.target !== opener) p.hidePopover();
+            });
+        });
+        document.addEventListener('keydown', function (e) {
+            if (!(e.ctrlKey || e.metaKey) || e.altKey || e.shiftKey || e.key.toLowerCase() !== 'k') return;
+            var button = document.getElementById('rs-search-button');
+            if (button) { e.preventDefault(); button.click(); }
+        });
+        document.addEventListener('click', function (e) { if (e.target.id === 'rs-search') e.target.close(); });
         window.rsFocusMain = function () { document.getElementById('main').focus(); };
         window.rsDownload = function (name, text) {
             var url = URL.createObjectURL(new Blob(['\ufeff' + text], { type: 'text/csv' }));

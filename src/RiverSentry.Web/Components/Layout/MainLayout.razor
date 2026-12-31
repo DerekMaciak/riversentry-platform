@@ -30,29 +30,25 @@
     else
     {
         <header class="top app-header">
-            <a class="brand" href="/"><img src="images/logotransparent.png" alt="River Sentry" class="brand-logo" /></a>
+            <button type="button" class="iconbtn hamburger" popovertarget="rs-drawer" aria-label="Menu"><NavIcon Name="menu-2" /></button>
+            <a class="brand" href="/">
+                <img src="images/logotransparent.png" alt="River Sentry" class="brand-logo" />
+                <img src="images/shield.png" alt="River Sentry" class="brand-shield" />
+            </a>
             <span class="titles">
                 <b class="crumb">@Info.Title</b>
                 <small class="upd @(Info.Failing ? "failing" : "")">@Info.Updated</small>
             </span>
-            <button type="button" class="iconbtn" aria-label="Switch between dark and light" title="Dark or light" @onclick='() => JS.InvokeVoidAsync("rsToggleTheme")'>
+            <ModuleSearch />
+            <button type="button" class="iconbtn theme-btn" aria-label="Switch between dark and light" title="Dark or light" @onclick='() => JS.InvokeVoidAsync("rsToggleTheme")'>
                 <Icon Name="sun" />
             </button>
             <NotificationBell />
             <AccountMenu />
+            <HeaderAlarm />
         </header>
 
-        <nav class="nav-rail rail" aria-label="Main">
-            @foreach (var item in Items.Where(i => !i.Manage))
-            {
-                @Link(item)
-            }
-            <span class="group">Manage</span>
-            @foreach (var item in Items.Where(i => i.Manage))
-            {
-                @Link(item)
-            }
-        </nav>
+        <AppNav />
     }
 
     <main id="main" class="@(Shell.IsShell ? "mobile-shell-content" : "content")" tabindex="-1">
@@ -63,17 +59,6 @@
             <footer class="app-footer small muted">&copy; @DateTime.UtcNow.Year River Sentry. River Sentry screens are not a sole warning system.</footer>
         }
     </main>
-
-    @if (!Shell.IsShell)
-    {
-        <nav class="tabs" aria-label="Main tabs">
-            @foreach (var item in Items.Where(i => !i.Manage && i.Path is not ("locations" or "events" or "notifications" or "following")))
-            {
-                @Link(item)
-            }
-            <a href="more" class="tab-more" aria-current="@(Relative.StartsWith("more") ? "page" : null)"><Icon Name="menu" /><span>More</span></a>
-        </nav>
-    }
 
     @if (_menuOpen)
     {

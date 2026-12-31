@@ -1,0 +1,166 @@
+@using Microsoft.Extensions.Caching.Memory
+@implements IDisposable
+@inject IRiverSentryApiClient Open
+@inject PublicData Public
+@inject PlatformApi Api
+@inject Session Session
+@inject ShellState Shell
+@inject NavigationManager Nav
+@inject LiveUpdates Updates
+@inject IMemoryCache Cache
+
+@* The line under the website's header that says an alarm is active, on every page. It never says all is well:
+   with nothing to report it is absent, and a failed check is said as such. *@
+@if (_real.Count > 0 || _drill.Count > 0)
+{
+    var drill = _real.Count == 0;
+    var towers = drill ? _drill : _real;
+    <div class="header-alarm @(drill ? "drill" : "real")" role="alert">
+        <a href="@Shell.Href("alarms")">
+            <Icon Name="@(drill ? "drill" : "alarm")" />
+            <span class="grow">
+                @(drill ? "DRILL, not a real alarm" : "FLOOD ALARM") · @(towers.Count == 1 ? towers.Values.First() : $"{towers.Count} towers")@(_failed ? " · last known" : "")
+            </span>
+            <span class="see">See alarms</span>
+        </a>
+    </div>
+}
+else if (_failed)
+{
+    <div class="header-alarm unchecked" role="status">
+        <a href="@Shell.Href("alarms")">
+            <Icon Name="unknown" />
+            <span class="grow">Alarm status could not be checked. This does not mean there are no alarms.</span>
+        </a>
+    </div>
+}
+
+@code {
+    private static readonly TimeSpan Every = TimeSpan.FromSeconds(15);
+
+    private sealed record PublicAlarms(IReadOnlyList<TowerView> Towers, IReadOnlyList<IncidentDto> Incidents, IReadOnlyList<AlertEventDto> Alerts);
+
+    private Dictionary<Guid, string> _real = [];
+    private Dictionary<Guid, string> _drill = [];
+    private bool _failed;
+    private readonly CancellationTokenSource _closed = new();
+    private readonly SemaphoreSlim _reading = new(1, 1);
+
+    protected override void OnInitialized()
+    {
+        Nav.LocationChanged += OnNavigated;
+        Updates.Changed += OnChanged;
+        _ = RepeatAsync();
+    }
+
+    private async Task RepeatAsync()
+    {
+        try
+        {
+            while (!_closed.IsCancellationRequested)
+            {
+                await InvokeAsync(ReadAsync);
+                await Task.Delay(Every, _closed.Token);
+            }
+        }
+        catch (Exception ex) when (ex is OperationCanceledException or ObjectDisposedException)
+        {
+        }
+    }
+
+    private void OnNavigated(object? sender, Microsoft.AspNetCore.Components.Routing.LocationChangedEventArgs e) => _ = InvokeAsync(ReadAsync);
+
+    private void OnChanged()
+    {
+        Cache.Remove(typeof(PublicAlarms));
+        _ = InvokeAsync(ReadAsync);
+    }
+
+    /// <summary>What anyone may see is read once for everyone looking, not once per visitor.</summary>
+    private async Task<PublicAlarms> ReadOpenAsync()
+    {
+        if (Cache.TryGetValue(typeof(PublicAlarms), out PublicAlarms? held)) return held!;
+
+        var live = await Public.LiveAsync();
+        var flags = live.Towers.ToDictionary(f => f.TowerId);
+        var towers = (await Open.GetDevicesAsync()).Select(d => TowerView.From(d).With(flags.GetValueOrDefault(d.Id))).ToList();
+        var alerts = (await Open.GetActiveAlertsAsync()).Where(a => a.IsActive).ToList();
+        var read = new PublicAlarms(towers, live.Incidents, alerts);
+        Cache.Set(typeof(PublicAlarms), read, TimeSpan.FromSeconds(5));
+        return read;
+    }
+
+    private async Task ReadAsync()
+    {
+        // One read at a time; a later event is covered by the next one.
+        if (_closed.IsCancellationRequested || !await _reading.WaitAsync(0)) return;
+        try
+        {
+            var real = new Dictionary<Guid, string>();
+            var drill = new Dictionary<Guid, string>();
+            var names = new Dictionary<Guid, string>();
+            var failed = false;
+
+            void Towers(IEnumerable<TowerView> towers)
+            {
+                foreach (var t in towers)
+                {
+                    names[t.Id] = t.Name;
+                    if (t.IsAlarm) (t.State == DeviceState.AlarmDrill ? drill : real)[t.Id] = t.Name;
+                }
+            }
+
+            void Incidents(IEnumerable<IncidentDto> incidents)
+            {
+                foreach (var incident in incidents.Where(i => i.Active))
+                    foreach (var t in incident.Towers.Where(t => t.Active))
+                        (incident.Drill ? drill : real)[t.TowerId] = names.GetValueOrDefault(t.TowerId) ?? incident.FamilyName ?? "1 tower";
+            }
+
+            try
+            {
+                var open = await ReadOpenAsync();
+                Towers(open.Towers);
+                Incidents(open.Incidents);
+                foreach (var alert in open.Alerts.Where(a => !drill.ContainsKey(a.DeviceId))) real[alert.DeviceId] = alert.DeviceName;
+            }
+            catch (Exception ex) when (ex is ApiProblem or HttpRequestException or TaskCanceledException or System.Text.Json.JsonException)
+            {
+                failed = true;
+            }
+
+            try
+            {
+                if (await Session.IsSignedInAsync())
+                {
+                    Towers((await Api.GetAsync<List<TowerDto>>("api/v1/towers")).Select(t => TowerView.From(t, null)));
+                    Incidents((await Api.GetAsync<LiveDto>("api/v1/live")).Incidents);
+                }
+            }
+            catch (Exception ex) when (ex is ApiProblem or HttpRequestException or TaskCanceledException or System.Text.Json.JsonException)
+            {
+                failed = true;
+            }
+
+            // A check that did not finish must not take an alarm off the screen.
+            if (failed)
+            {
+                foreach (var (id, name) in _real) real.TryAdd(id, name);
+                foreach (var (id, name) in _drill) drill.TryAdd(id, name);
+            }
+            (_real, _drill, _failed) = (real, drill, failed);
+            StateHasChanged();
+        }
+        finally
+        {
+            _reading.Release();
+        }
+    }
+
+    public void Dispose()
+    {
+        _closed.Cancel();
+        Nav.LocationChanged -= OnNavigated;
+        Updates.Changed -= OnChanged;
+    }
+}

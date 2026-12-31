@@ -1,3 +1,4 @@
+using Microsoft.Playwright;
 using static Microsoft.Playwright.Assertions;
 
 namespace RiverSentry.E2E.Tests;
@@ -70,12 +71,12 @@ public class PageSmokeTests(SiteFixture site)
         await Expect(page.Locator(".app-footer")).ToHaveCountAsync(1);
         if (viewport == "phone")
         {
-            await Expect(page.Locator("nav.tabs")).ToBeVisibleAsync();
+            await Expect(page.GetByRole(AriaRole.Button, new() { Name = "Menu", Exact = true })).ToBeVisibleAsync();
             await Expect(page.Locator("nav.nav-rail")).ToBeHiddenAsync();
         }
         else
         {
-            await Expect(page.Locator("nav.tabs")).ToBeHiddenAsync();
+            await Expect(page.GetByRole(AriaRole.Button, new() { Name = "Menu", Exact = true })).ToBeHiddenAsync();
             await Expect(page.Locator("nav.nav-rail")).ToBeVisibleAsync();
         }
         await browser.AssertHealthyAsync();

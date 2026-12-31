@@ -59,9 +59,9 @@ public class RoleBehaviourTests(SiteFixture site)
         await RoleScreenTests.Settled(page);
         var rail = page.Locator("nav.nav-rail");
 
-        await Expect(rail.GetByRole(AriaRole.Link, new() { Name = "Users & access" })).ToHaveCountAsync(users ? 1 : 0);
-        await Expect(rail.GetByRole(AriaRole.Link, new() { Name = "Device types" })).ToHaveCountAsync(types ? 1 : 0);
-        await Expect(rail.GetByRole(AriaRole.Link, new() { Name = "Audit log" })).ToHaveCountAsync(audit ? 1 : 0);
+        await Expect(rail.GetByRole(AriaRole.Link, new() { Name = "Users & access", IncludeHidden = true })).ToHaveCountAsync(users ? 1 : 0);
+        await Expect(rail.GetByRole(AriaRole.Link, new() { Name = "Device types", IncludeHidden = true })).ToHaveCountAsync(types ? 1 : 0);
+        await Expect(rail.GetByRole(AriaRole.Link, new() { Name = "Audit log", IncludeHidden = true })).ToHaveCountAsync(audit ? 1 : 0);
     }
 
     [Fact]

@@ -3,14 +3,14 @@
 @inject ShellState Shell
 @inject NavigationManager Nav
 @inject SignInMode Mode
-@inject IJSRuntime JS
 
 @* The account button at the top right of the website. The menu is the browser's own popover: it closes on
    Escape and on a click outside, and gives the focus back to the button, without a round trip. *@
 @if (_signedIn == true)
 {
     <button type="button" class="account-button" popovertarget="rs-account-menu" aria-label="@($"Account menu for {Name}")">
-        <span class="avatar" aria-hidden="true">@Initials</span>
+        @* Drawn by the style sheet, so the initials are not read, or taken for part of the button's words. *@
+        <span class="avatar" aria-hidden="true" data-initials="@Initials"></span>
         <span class="account-name">@Name</span>
     </button>
 
@@ -23,8 +23,8 @@
             }
             <span class="small muted">@Role</span>
         </p>
-        <a href="account" @onclick="CloseAsync"><Icon Name="user" /><span>Account</span></a>
-        <a href="notifications" @onclick="CloseAsync"><Icon Name="bell" /><span>Notifications</span></a>
+        <a href="account"><Icon Name="user" /><span>Account</span></a>
+        <a href="notifications"><Icon Name="bell" /><span>Notifications</span></a>
         <button type="submit" form="rs-sign-out">Sign out</button>
     </div>
 }
@@ -87,21 +87,9 @@ else if (_signedIn == false)
     private void OnNavigated(object? sender, Microsoft.AspNetCore.Components.Routing.LocationChangedEventArgs e) =>
         _ = InvokeAsync(async () =>
         {
-            await CloseAsync();
             await ReadAsync();
             StateHasChanged();
         });
-
-    private async Task CloseAsync()
-    {
-        try
-        {
-            await JS.InvokeVoidAsync("rsCloseAccountMenu");
-        }
-        catch (Exception ex) when (ex is JSException or JSDisconnectedException or InvalidOperationException)
-        {
-        }
-    }
 
     public void Dispose() => Nav.LocationChanged -= OnNavigated;
 }

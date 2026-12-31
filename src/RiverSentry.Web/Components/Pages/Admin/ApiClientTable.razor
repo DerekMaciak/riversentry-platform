@@ -28,7 +28,7 @@
                 <MudButton Variant="Variant.Outlined" aria-label="@($"Edit {c.Name}")" OnClick="() => EditAsync(c.Id)">Edit</MudButton>
             }
             <MudButton aria-label="@($"History of {c.Name}")" OnClick='() => ShowHistory("ApiClient", c.Id, c.Name)'>History</MudButton>
-            <MudButton aria-label="@($"Open {c.Name}")" Href="@Shell.Href($"api-clients/{c.Id}")">Keys</MudButton>
+            <MudButton aria-label="@($"Keys of {c.Name}")" Href="@Shell.Href($"api-clients/{c.Id}")">Keys</MudButton>
         </RowActions>
     </RsDataGrid>
 

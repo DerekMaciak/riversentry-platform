@@ -1,0 +1,20 @@
+@* Tabler outline icons (MIT, Icons/tabler/LICENSE), served from the site. They take the text colour and are
+   never the only name of anything. *@
+<svg class="ic @Class" viewBox="0 0 24 24" aria-hidden="true" focusable="false">@((MarkupString)Body(Name))</svg>
+
+@code {
+    [Parameter, EditorRequired] public string Name { get; set; } = "";
+    [Parameter] public string? Class { get; set; }
+
+    private static readonly System.Collections.Concurrent.ConcurrentDictionary<string, string> Bodies = new();
+
+    private static string Body(string name) => Bodies.GetOrAdd(name, static n =>
+    {
+        using var stream = typeof(NavIcon).Assembly.GetManifestResourceStream($"RiverSentry.Web.Icons.tabler.{n}.svg")
+            ?? throw new InvalidOperationException($"There is no icon called {n}.");
+        using var reader = new StreamReader(stream);
+        var svg = reader.ReadToEnd();
+        var start = svg.IndexOf('>', svg.IndexOf("<svg", StringComparison.Ordinal)) + 1;
+        return svg[start..svg.LastIndexOf("</svg>", StringComparison.Ordinal)];
+    });
+}

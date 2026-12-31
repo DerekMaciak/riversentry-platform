@@ -53,7 +53,7 @@ public class AdminDataScreenTests(SiteFixture site)
         var page = browser.Page;
         await OpenAsync(page, "/admin/areas");
 
-        await page.GetByLabel("Search").FillAsync(name);
+        await page.GetByLabel("Search", new() { Exact = true }).FillAsync(name);
         await Expect(page.GetByTestId("total")).ToHaveTextAsync("1 record");
         await FitsAsync(browser);
         await ShotAsync(page, $"{size}-list");
@@ -118,7 +118,7 @@ public class AdminDataScreenTests(SiteFixture site)
         await using var browser = await site.OpenPageAsync(Sized(size), Role.Admin);
         var page = browser.Page;
         await OpenAsync(page, "/admin/api-clients");
-        await page.GetByLabel("Search").FillAsync(name);
+        await page.GetByLabel("Search", new() { Exact = true }).FillAsync(name);
         await Expect(page.GetByTestId("total")).ToHaveTextAsync("1 record");
         await page.GetByRole(AriaRole.Button, new() { Name = $"Edit {name}" }).ClickAsync();
         var dialog = page.GetByRole(AriaRole.Dialog).First;

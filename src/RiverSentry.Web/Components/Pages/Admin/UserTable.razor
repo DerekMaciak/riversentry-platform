@@ -18,9 +18,9 @@
             <RsColumn T="AdminUserDto" Title="Last signed in" SortKey="signedin" Context="u">@(u.LastLoginAt is { } at ? Clock.When(at) : "Not recorded")</RsColumn>
         </Columns>
         <RowActions Context="u">
-            <MudButton Variant="Variant.Outlined" aria-label="@($"Edit {Called(u)}")" OnClick="() => EditAsync(u.Id)">Roles</MudButton>
+            <MudButton Variant="Variant.Outlined" aria-label="@($"Roles of {Called(u)}")" OnClick="() => EditAsync(u.Id)">Roles</MudButton>
             <MudButton aria-label="@($"History of {Called(u)}")" OnClick='() => ShowHistory("AppUser", u.Id, Called(u))'>History</MudButton>
-            <MudButton aria-label="@($"Open {Called(u)}")" Href="@Shell.Href($"users/{u.Id}")">Access</MudButton>
+            <MudButton aria-label="@($"Access of {Called(u)}")" Href="@Shell.Href($"users/{u.Id}")">Access</MudButton>
         </RowActions>
     </RsDataGrid>
 

@@ -31,7 +31,7 @@ public class AccountMenuScreenTests(SiteFixture site)
         var page = browser.Page;
         await OpenAsync(page, "/towers");
 
-        await Expect(Opener(page).Locator(".avatar")).ToHaveTextAsync("EO");
+        await Expect(Opener(page).Locator(".avatar")).ToHaveAttributeAsync("data-initials", "EO");
         await Expect(Opener(page).Locator(".account-name")).ToBeVisibleAsync(new() { Visible = named });
         await Expect(Menu(page)).ToBeHiddenAsync();
 
