@@ -36,6 +36,16 @@ public class HeaderPanelsScreenTests(SiteFixture site)
             Assert.True(box.Y + box.Height <= (await alarm.BoundingBoxAsync())!.Y + 0.5, "A header control runs into the alarm line.");
         }
         await ShotAsync(page, $"{size}-{scheme}-header");
+        // On wider screens the rail, and the module list when it is docked, start under the alarm line too.
+        if (viewport.Width >= 700)
+        {
+            var bottom = (await alarm.BoundingBoxAsync())!;
+            foreach (var part in await page.Locator(".nav-rail, .app-pane.open:visible").AllAsync())
+            {
+                var box = (await part.BoundingBoxAsync())!;
+                Assert.True(box.Y >= bottom.Y + bottom.Height - 0.5, $"The navigation runs under the header: {box.Y}, line {bottom.Y}+{bottom.Height}.");
+            }
+        }
 
         await bell.ClickAsync();
         var panel = page.Locator(".notify-panel");
