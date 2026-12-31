@@ -59,28 +59,52 @@ jobs:
       - name: Integration tests
         run: dotnet test tests/RiverSentry.Api.IntegrationTests/RiverSentry.Api.IntegrationTests.csproj --configuration Release --logger "trx;LogFileName=integration.trx" --results-directory test-results
 
-      # Failed tests are named on the run's page, so the whole log is not needed to see which.
-      - name: Name failed tests
-        if: failure()
-        run: |
-          python3 - <<'PY'
-          import glob, xml.etree.ElementTree as ET
-          for path in glob.glob('test-results/*.trx'):
-              root = ET.parse(path).getroot()
-              ns = {'t': root.tag[1:].split('}')[0]}
-              for r in root.findall('.//t:UnitTestResult', ns):
-                  if r.get('outcome') == 'Failed':
-                      why = ' '.join((r.findtext('.//t:Message', '', ns) or '').split())[:600]
-                      print(f"::error title={r.get('testName')[:200]}::{why}")
-          PY
-
       - name: Browser tests
         env:
           RIVERSENTRY_E2E_BROWSER_CHANNEL: chromium
         run: |
           dotnet build tests/RiverSentry.E2E.Tests/RiverSentry.E2E.Tests.csproj --configuration Release
           pwsh tests/RiverSentry.E2E.Tests/bin/Release/net10.0/playwright.ps1 install --with-deps chromium
-          dotnet test tests/RiverSentry.E2E.Tests/RiverSentry.E2E.Tests.csproj --configuration Release --no-build
+          dotnet test tests/RiverSentry.E2E.Tests/RiverSentry.E2E.Tests.csproj --configuration Release --no-build --logger "trx;LogFileName=browser.trx" --results-directory test-results
+
+      # Failed integration and browser tests are named on the run's page (and in the public
+      # annotations), so the whole log is not needed to see which and why.
+      - name: Name failed tests
+        if: failure()
+        run: |
+          python3 - <<'PY'
+          import glob, xml.etree.ElementTree as ET
+
+          def line(text):
+              return text.replace('%', '%25').replace('\r', ' ').replace('\n', ' ')
+
+          def title(text):
+              return line(text).replace(':', '%3A').replace(',', '%2C')
+
+          failed, run_errors = [], []
+          for path in glob.glob('test-results/*.trx'):
+              root = ET.parse(path).getroot()
+              ns = {'t': root.tag[1:].split('}')[0]}
+              for r in root.findall('.//t:UnitTestResult', ns):
+                  if r.get('outcome') == 'Failed':
+                      why = ' '.join((r.findtext('.//t:Message', '', ns) or '').split())[:600]
+                      where = next((s.strip() for s in (r.findtext('.//t:StackTrace', '', ns) or '').splitlines()
+                                    if '.Tests' in s and ':line' in s), '')
+                      failed.append((r.get('testName'), why + ' ' + where[-200:]))
+              # A run that crashed or was aborted names no test.
+              for r in root.findall('.//t:RunInfo', ns):
+                  if r.get('outcome') in ('Error', 'Failed'):
+                      run_errors.append(' '.join((r.findtext('t:Text', '', ns) or '').split())[:600])
+          if not failed:
+              for text in run_errors[:9]:
+                  print(f"::error title=Test run::{line(text)}")
+          # GitHub keeps ten error annotations for a step: the first names them all.
+          if failed:
+              names = '; '.join(n.replace('RiverSentry.', '') for n, _ in failed)
+              print(f"::error title={len(failed)} failed tests::{line(names[:4000])}")
+          for name, why in failed[:9]:
+              print(f"::error title={title(name[:200])}::{line(why)}")
+          PY
 
       - name: Stop SQL Server
         if: always()
