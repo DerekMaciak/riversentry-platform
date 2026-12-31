@@ -2,8 +2,6 @@
 .top { display: flex; align-items: center; gap: 12px; min-height: 56px; padding: env(safe-area-inset-top) max(16px, env(safe-area-inset-right)) 0 max(16px, env(safe-area-inset-left)); background: var(--surface); border-bottom: 1px solid var(--line); position: sticky; top: 0; z-index: 500; }
 .brand { display: flex; align-items: center; min-height: 48px; }
 .brand-logo { height: 36px; width: auto; }
-/* The logo's lettering is white, so on a light page it sits on its own dark plate. */
-:root[data-theme="light"] .brand-logo { box-sizing: content-box; padding: 3px 8px; background: #151b23; border-radius: 8px; }
 .mobile-logo { height: 30px; width: auto; flex: none; }
 .titles { flex: 1; min-width: 0; display: block; }
 .upd { display: block; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
@@ -18,11 +16,13 @@ h1, h2, .device-name, .badge, .chip, .rows li, .check span { overflow-wrap: anyw
 .sheet nav a[aria-current] { background: var(--surface2); color: var(--accent); font-weight: 700; box-shadow: inset 3px 0 var(--accent); }
 
 /* --head is what the sticky header takes, with the alarm line when there is one. */
-.app { --rail: 80px; --pane: 232px; --alarm-h: 0px; --head: calc(57px + var(--alarm-h) + env(safe-area-inset-top)); }
+.app { --rail: 80px; --pane: 232px; --alarm-h: 0px; --head: calc(64px + var(--alarm-h) + env(safe-area-inset-top)); }
 .app:has(.header-alarm) { --alarm-h: 48px; }
 .app-header { flex-wrap: wrap; }
-/* With the alarm line the header is 4 + 48 + 4 + 48 and its border: exactly --head, so menus and rails start under it. */
-.app-header:has(.header-alarm) { row-gap: 4px; padding-top: calc(4px + env(safe-area-inset-top)); }
+/* The first row is 64px and the alarm line sits right under it: together exactly --head, so menus and rails start
+   under the header. */
+.app-header .brand { min-height: 64px; }
+.app-header:has(.header-alarm) { row-gap: 0; }
 html:has(.app-header) { scroll-padding-top: 112px; }
 .brand-shield { display: none; height: 30px; width: auto; }
 .hamburger { display: none; }
@@ -299,3 +299,25 @@ body.notify-open .top { z-index: 960; }
 .entry-more ul { margin: 0; padding-left: 18px; }
 .entry-more .mark-read { margin-left: auto; }
 .how-told, .alarms-off { margin: 0; }
+
+/* The website's top bar is the logo's deep river blue in light and dark alike. Only the bar and the controls on it
+   are coloured here; the menus and panels that open from it keep the page's theme. The app shell has its own bar. */
+.app-header { background: linear-gradient(90deg, #081a35, #0d2a52); border-bottom: 0; box-shadow: 0 1px 0 rgba(31, 159, 208, .55), 0 4px 16px rgba(0, 0, 0, .18); min-height: 64px; }
+.app-header .brand-logo { height: 42px; }
+.app-header > .iconbtn, .app-header .crumb, .app-header .account-button, .app-header .account-signin { color: #fff; }
+.app-header .upd { color: #c3d3ea; }
+.app-header .upd.failing { color: #f0c14b; }
+.app-header .account-signin { background: none; border-color: #9fb4d4; }
+.app-header .account-button .avatar { background: #79c0ff; color: #04121f; }
+.app-header .search-button { background: rgba(255, 255, 255, .09); border-color: #7f98bf; border-radius: 999px; padding: 0 16px; min-width: 260px; justify-content: flex-start; color: #e6eefa; }
+.app-header .search-button:hover { background: rgba(255, 255, 255, .16); }
+.app-header .search-button kbd { margin-left: auto; }
+.app-header > .iconbtn, .app-header .account-button { border-radius: 999px; }
+.app-header > .iconbtn:hover, .app-header .account-button:hover { background: rgba(255, 255, 255, .12); }
+@media (max-width: 1099px) { .app-header .search-button { min-width: 48px; justify-content: center; } }
+.app-header .search-button kbd { border-color: #5d77a0; }
+.app-header > .iconbtn:focus-visible, .app-header .brand:focus-visible, .app-header .account-button:focus-visible,
+.app-header .account-signin:focus-visible, .app-header .search-button:focus-visible { outline-color: #9fd4ff; }
+@media (max-width: 699px) {
+    .app-header .search-button { background: none; border: 0; padding: 0; color: #fff; }
+}

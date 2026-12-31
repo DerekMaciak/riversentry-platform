@@ -26,6 +26,8 @@ public class HeaderPanelsScreenTests(SiteFixture site)
         await RoleScreenTests.Settled(page);
         var alarm = page.Locator(".header-alarm");
         await Expect(alarm).ToBeVisibleAsync();
+        var header = (await page.Locator(".app-header").BoundingBoxAsync())!;
+        Assert.Equal(64 + 48, header.Height, 0.5);
         var bell = page.Locator(".app-header a.bell");
         var account = page.Locator(".app-header .account-button");
         foreach (var control in new[] { bell, account, page.Locator("#rs-search-button") })
@@ -47,6 +49,8 @@ public class HeaderPanelsScreenTests(SiteFixture site)
             }
         }
 
+        // The top bar is deep blue in both themes: what is on it is white.
+        await Expect(bell).ToHaveCSSAsync("color", "rgb(255, 255, 255)");
         await bell.ClickAsync();
         var panel = page.Locator(".notify-panel");
         await Expect(panel.Locator(".feed")).ToBeVisibleAsync();
@@ -56,6 +60,9 @@ public class HeaderPanelsScreenTests(SiteFixture site)
         // On a phone the panel is the whole screen.
         var line = (await alarm.BoundingBoxAsync())!;
         if (viewport.Width >= 700) Assert.True(panelBox.Y >= line.Y + line.Height - 0.5, "The panel covers the alarm line.");
+        // What opens from the bar keeps the page's theme.
+        await Expect(panel).ToHaveCSSAsync("color", scheme == ColorScheme.Light ? "rgb(31, 35, 40)" : "rgb(240, 246, 252)");
+        await Expect(panel.Locator(".feed .btn").First).ToBeVisibleAsync();
         await ShotAsync(page, $"{size}-{scheme}-notifications");
         await page.Keyboard.PressAsync("Escape");
         await Expect(panel).ToHaveCountAsync(0);
