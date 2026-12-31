@@ -175,3 +175,15 @@ body:has(.app) #rs-starting { display: none; }
 .key-tag.follow-chosen { background: #1b5e20; }
 .key-tag.key-family { border-radius: 5px; background: #06243d; }
 .key-tag.key-family.sounds { background: #b3261e; border-color: #ffd54a; }
+
+/* Account button and menu, website header only */
+.account-button { display: inline-flex; align-items: center; gap: 8px; flex: none; min-width: 48px; min-height: 48px; padding: 0 4px; background: none; border: 0; border-radius: 8px; color: var(--text); font: inherit; cursor: pointer; }
+.account-button .avatar { display: inline-flex; align-items: center; justify-content: center; width: 36px; height: 36px; border-radius: 50%; background: var(--accent); color: var(--on-accent); font-weight: 700; font-size: .875rem; }
+.account-button .account-name { max-width: 16ch; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.account-signin { flex: none; }
+.account-menu { position: fixed; inset: calc(56px + env(safe-area-inset-top)) max(8px, env(safe-area-inset-right)) auto auto; margin: 0; padding: 8px; width: min(280px, calc(100vw - 16px)); max-height: calc(100dvh - 72px); overflow: auto; background: var(--surface); color: var(--text); border: 1px solid var(--line); border-radius: 12px; box-shadow: 0 8px 24px rgba(0, 0, 0, .35); }
+.account-menu:popover-open { display: flex; flex-direction: column; gap: 2px; }
+.account-menu .account-who { display: flex; flex-direction: column; margin: 0; padding: 8px 12px; border-bottom: 1px solid var(--line); overflow-wrap: anywhere; }
+.account-menu a, .account-menu button { display: flex; align-items: center; gap: 12px; min-height: 48px; padding: 0 12px; border: 0; border-radius: 8px; background: none; color: var(--text); font: inherit; text-align: left; text-decoration: none; cursor: pointer; }
+.account-menu a:hover, .account-menu button:hover { background: var(--surface2); }
+@media (max-width: 599px) { .account-button .account-name { display: none; } }

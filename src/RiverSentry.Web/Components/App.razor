@@ -104,6 +104,10 @@
             localStorage.setItem('rs-theme', next);
         };
         window.rsSignOut = function () { document.getElementById('rs-sign-out').requestSubmit(); };
+        window.rsCloseAccountMenu = function () {
+            var menu = document.getElementById('rs-account-menu');
+            if (menu && menu.matches(':popover-open')) menu.hidePopover();
+        };
         window.rsFocusMain = function () { document.getElementById('main').focus(); };
         window.rsDownload = function (name, text) {
             var url = URL.createObjectURL(new Blob(['\ufeff' + text], { type: 'text/csv' }));

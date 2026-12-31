@@ -153,7 +153,8 @@ public class RoleBehaviourTests(SiteFixture site)
         await confirm.ClickAsync();
 
         await Expect(page.GetByText("You are signed out.")).ToBeVisibleAsync();
-        await Expect(page.GetByRole(AriaRole.Link, new() { Name = "Sign in" })).ToBeVisibleAsync();
+        // The page offers it; so does the header.
+        await Expect(page.GetByRole(AriaRole.Main).GetByRole(AriaRole.Link, new() { Name = "Sign in" })).ToBeVisibleAsync();
         Assert.False(await site.DbAsync(db => db.Users.AnyAsync(u => u.Email == person.Email)));
     }
 

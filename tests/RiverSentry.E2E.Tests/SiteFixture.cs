@@ -61,6 +61,9 @@ public sealed class SiteFixture : IAsyncLifetime
 
             _web = await StartWebAsync(_api.BaseUrl);
 
+            // A busy build machine draws a page slowly; five seconds then fails a page that is only late.
+            Microsoft.Playwright.Assertions.SetDefaultExpectTimeout(30_000);
+
             _playwright = await Playwright.CreateAsync();
             var channel = Environment.GetEnvironmentVariable(ChannelVariable);
             if (string.IsNullOrWhiteSpace(channel)) channel = "msedge";
