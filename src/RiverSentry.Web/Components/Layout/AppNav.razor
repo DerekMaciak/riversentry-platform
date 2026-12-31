@@ -4,10 +4,14 @@
 @inject NavigationManager Nav
 @inject IJSRuntime JS
 
-@* The website's navigation: a rail of applications, each with its modules either docked beside the rail or
+@* The website's navigation: a narrow rail of applications, each with its modules either docked beside the rail or
    flying out, and on phones a drawer with everything. Fly-outs and the drawer are the browser's popovers, so
    Escape and a click outside close them and the Tab order follows from the button into the menu. *@
 <nav class="nav-rail @(_docked ? "docked" : "")" aria-label="Applications">
+    <button type="button" class="rail-toggle" aria-label="Keep modules open" title="@(_docked ? "Hide the module list" : "Keep the module list open")"
+            aria-pressed="@(_docked ? "true" : "false")" @onclick="DockAsync">
+        <NavIcon Name="@(_docked ? "layout-sidebar-left-collapse" : "layout-sidebar-left-expand")" />
+    </button>
     <ul>
         @foreach (var app in _apps)
         {
@@ -17,18 +21,24 @@
                 <button type="button" id="@($"{pane}-button")" class="app-button @(open ? "open" : "")"
                         aria-current="@(app.Key == Here ? "true" : null)" aria-controls="@pane"
                         aria-expanded="@(_docked ? (open ? "true" : "false") : null)"
-                        popovertarget="@(_docked ? null : pane)" @onclick="() => _chosen = app.Key">
+                        popovertarget="@(_docked ? null : pane)" @onclick="() => Choose(app.Key)">
                     <NavIcon Name="@app.Icon" /><span>@app.Label</span>
                 </button>
                 <div id="@pane" class="app-pane @(open ? "open" : "")" popover="@(_docked ? null : "auto")" role="group" aria-label="@($"{app.Label} modules")">
-                    <div class="pane-head">
-                        <h2>@app.Label</h2>
-                        <button type="button" class="pane-pin" aria-label="Keep modules open" title="Keep modules open"
-                                aria-pressed="@(_docked ? "true" : "false")" @onclick="() => DockAsync(app.Key)">
-                            <NavIcon Name="@(_docked ? "pinned" : "pin")" />
-                        </button>
+                    <h2>@app.Label</h2>
+                    <div class="module-filter">
+                        <NavIcon Name="search" />
+                        <input type="text" aria-label="Filter modules" placeholder="Filter modules" autocomplete="off"
+                               value="@_filter" @oninput='e => _filter = e.Value?.ToString() ?? ""' />
                     </div>
-                    @Links(app)
+                    @{
+                        var shown = app.Modules.Where(m => NavItems.Matches(app, m, _filter)).ToList();
+                    }
+                    @Links(shown)
+                    @if (shown.Count == 0)
+                    {
+                        <p class="small muted" role="status">No module matches. Ctrl+K searches them all.</p>
+                    }
                 </div>
             </li>
         }
@@ -40,11 +50,24 @@
         <b>Menu</b>
         <button type="button" class="btn" popovertarget="rs-drawer" popovertargetaction="hide">Close</button>
     </div>
+    <div class="module-filter">
+        <NavIcon Name="search" />
+        <input type="text" aria-label="Filter modules" placeholder="Filter modules" autocomplete="off"
+               value="@_drawerFilter" @oninput='e => _drawerFilter = e.Value?.ToString() ?? ""' />
+    </div>
     <nav aria-label="Modules">
         @foreach (var app in _apps)
         {
-            <h3 @key="app.Key"><NavIcon Name="@app.Icon" />@app.Label</h3>
-            @Links(app)
+            var shown = app.Modules.Where(m => NavItems.Matches(app, m, _drawerFilter)).ToList();
+            if (shown.Count > 0)
+            {
+                <h3 @key="app.Key"><NavIcon Name="@app.Icon" />@app.Label</h3>
+                @Links(shown)
+            }
+        }
+        @if (!_apps.Any(a => a.Modules.Any(m => NavItems.Matches(a, m, _drawerFilter))))
+        {
+            <p class="small muted" role="status">No module matches.</p>
         }
     </nav>
     <button type="button" class="drawer-theme" @onclick='() => JS.InvokeVoidAsync("rsToggleTheme")'>
@@ -56,6 +79,8 @@
     private IReadOnlyList<NavApp> _apps = NavItems.Apps(null);
     private bool _docked;
     private string? _chosen;
+    private string _filter = "";
+    private string _drawerFilter = "";
 
     private string Relative => Nav.ToBaseRelativePath(Nav.Uri);
     private NavModule? Module => NavItems.Current(Relative);
@@ -64,10 +89,10 @@
     // Docked, one application's modules are always showing.
     private string? Shown => _apps.Any(a => a.Key == _chosen) ? _chosen : Here ?? _apps.FirstOrDefault()?.Key;
 
-    private RenderFragment Links(NavApp app) => __builder =>
+    private RenderFragment Links(IReadOnlyList<NavModule> modules) => __builder =>
     {
         <ul>
-            @foreach (var module in app.Modules)
+            @foreach (var module in modules)
             {
                 <li @key="module.Path">
                     <a href="@Shell.Href(module.Path)" aria-current="@(module.Path == Module?.Path ? "page" : null)">
@@ -77,6 +102,12 @@
             }
         </ul>
     };
+
+    private void Choose(string app)
+    {
+        if (_chosen != app) _filter = "";
+        _chosen = app;
+    }
 
     protected override async Task OnInitializedAsync()
     {
@@ -103,24 +134,17 @@
         }
     }
 
-    private async Task DockAsync(string app)
+    private async Task DockAsync()
     {
         _docked = !_docked;
-        _chosen = app;
         await JS.InvokeVoidAsync("rsSaveNavDocked", _docked);
-        StateHasChanged();
-        // Undocking puts the pane away, and the focus must not go with it.
-        if (!_docked)
-        {
-            await Task.Yield();
-            await JS.InvokeVoidAsync("rsFocusId", $"rs-app-{app}-button");
-        }
     }
 
     private void OnNavigated(object? sender, Microsoft.AspNetCore.Components.Routing.LocationChangedEventArgs e) =>
         _ = InvokeAsync(async () =>
         {
             _chosen = null;
+            _filter = _drawerFilter = "";
             await ReadAsync();
             StateHasChanged();
         });

@@ -109,7 +109,9 @@ public class RoleScreenTests(SiteFixture site)
                 if (el.closest('.leaflet-container, #blazor-error-ui, #components-reconnect-modal')) continue;
                 const box = el.getBoundingClientRect();
                 if (box.width === 0 || box.height === 0) continue;
-                if (box.height < 44 || box.width < 44)
+                // With a mouse the module list is compact; WCAG 2.2 asks for 24px.
+                const least = el.closest('.app-pane') && matchMedia('(pointer: fine)').matches ? 24 : 44;
+                if (box.height < least || box.width < least)
                     small.push(`${el.tagName.toLowerCase()}.${el.className} "${(el.textContent || '').trim().slice(0, 30)}" ${Math.round(box.width)}x${Math.round(box.height)}`);
             }
             for (const img of document.querySelectorAll('main img:not(.leaflet-tile)'))

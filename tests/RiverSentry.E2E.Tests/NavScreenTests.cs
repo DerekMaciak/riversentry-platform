@@ -11,7 +11,8 @@ public class NavScreenTests(SiteFixture site)
     private static ILocator App(IPage page, string name) => Rail(page).GetByRole(AriaRole.Button, new() { Name = name, Exact = true });
     private static ILocator Pane(IPage page, string app) => page.GetByRole(AriaRole.Group, new() { Name = $"{app} modules" });
     private static ILocator Link(ILocator within, string name) => within.GetByRole(AriaRole.Link, new() { Name = name, Exact = true });
-    private static ILocator Keep(ILocator pane) => pane.GetByRole(AriaRole.Button, new() { Name = "Keep modules open" });
+    private static ILocator Keep(IPage page) => Rail(page).GetByRole(AriaRole.Button, new() { Name = "Keep modules open" });
+    private static ILocator Filter(ILocator within) => within.GetByRole(AriaRole.Textbox, new() { Name = "Filter modules" });
 
     private static async Task OpenAsync(IPage page, string path)
     {
@@ -51,9 +52,10 @@ public class NavScreenTests(SiteFixture site)
         await Accessibility.AssertAsync(page, "docked, dark", ".nav-rail");
 
         // Unpinned: the pane goes, the focus stays on the application, and it is still so after a reload.
-        await Keep(Pane(page, "Administration")).ClickAsync();
+        await Keep(page).ClickAsync();
         await Expect(Pane(page, "Administration")).ToBeHiddenAsync();
-        await Expect(App(page, "Administration")).ToBeFocusedAsync();
+        await Expect(Keep(page)).ToBeFocusedAsync();
+        await Expect(Keep(page)).ToHaveAttributeAsync("aria-pressed", "false");
         await OpenAsync(page, "/towers");
         await Expect(App(page, "Towers")).ToHaveAttributeAsync("aria-current", "true");
         await Expect(Pane(page, "Towers")).ToBeHiddenAsync();
@@ -74,7 +76,8 @@ public class NavScreenTests(SiteFixture site)
         await ShotAsync(page, "flyout");
         await FitsAsync(page);
         await Accessibility.AssertAsync(page, "fly-out, dark", ".nav-rail");
-        await page.Keyboard.PressAsync("Tab"); // Keep open
+        await page.Keyboard.PressAsync("Tab");
+        await Expect(Filter(Pane(page, "Monitoring"))).ToBeFocusedAsync();
         await page.Keyboard.PressAsync("Tab");
         await Expect(Link(Pane(page, "Monitoring"), "Overview")).ToBeFocusedAsync();
         await page.Keyboard.PressAsync("Escape");
@@ -92,9 +95,54 @@ public class NavScreenTests(SiteFixture site)
 
         // Pinning from the fly-out docks it.
         await App(page, "Notifications").ClickAsync();
-        await Keep(Pane(page, "Notifications")).ClickAsync();
-        await Expect(Keep(Pane(page, "Notifications"))).ToHaveAttributeAsync("aria-pressed", "true");
+        await Keep(page).ClickAsync();
+        await Expect(Keep(page)).ToHaveAttributeAsync("aria-pressed", "true");
         await Expect(Pane(page, "Notifications")).ToBeVisibleAsync();
+        await browser.AssertHealthyAsync();
+    }
+
+    [Fact]
+    public async Task Modules_are_filtered_and_the_rail_names_stay_whole_in_both_themes()
+    {
+        await using var browser = await site.OpenPageAsync(Viewport.Named("desktop"), Role.Admin);
+        var page = browser.Page;
+        await OpenAsync(page, "/towers");
+        var towers = Pane(page, "Towers");
+
+        await Filter(towers).FillAsync("county");
+        await Expect(towers.GetByRole(AriaRole.Link)).ToHaveTextAsync(["Areas"]);
+        await Filter(towers).FillAsync("zzz");
+        await Expect(towers).ToContainTextAsync("No module matches.");
+        await Filter(towers).FillAsync("");
+        await ShotAsync(page, "rail-dark");
+        await FitsAsync(page);
+        await Accessibility.AssertAsync(page, "rail and pane, dark", ".nav-rail");
+
+        var broken = await page.EvaluateAsync<string[]>(
+            "() => [...document.querySelectorAll('.app-button span')].filter(s => s.scrollWidth > s.parentElement.clientWidth || s.offsetHeight > 20).map(s => s.textContent)");
+        Assert.Empty(broken);
+
+        await page.EmulateMediaAsync(new() { ColorScheme = ColorScheme.Light });
+        await page.WaitForFunctionAsync("() => document.documentElement.dataset.theme === 'light'");
+        await ShotAsync(page, "rail-light");
+        await Accessibility.AssertAsync(page, "rail and pane, light", ".nav-rail");
+        await browser.AssertHealthyAsync();
+    }
+
+    [Fact]
+    public async Task The_phone_drawer_filters_too()
+    {
+        await using var browser = await site.OpenPageAsync(Viewport.Named("phone"), Role.Admin);
+        var page = browser.Page;
+        await OpenAsync(page, "/towers");
+        await page.GetByRole(AriaRole.Button, new() { Name = "Menu", Exact = true }).ClickAsync();
+        var drawer = page.GetByRole(AriaRole.Dialog, new() { Name = "Menu" });
+
+        await Filter(drawer).FillAsync("who did");
+        await Expect(drawer.GetByRole(AriaRole.Link)).ToHaveTextAsync(["Audit log"]);
+        await ShotAsync(page, "drawer-filtered");
+        await FitsAsync(page);
+        await Accessibility.AssertAsync(page, "filtered drawer", "#rs-drawer");
         await browser.AssertHealthyAsync();
     }
 

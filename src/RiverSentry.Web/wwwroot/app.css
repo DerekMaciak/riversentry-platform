@@ -16,37 +16,54 @@ h1, h2, .device-name, .badge, .chip, .rows li, .check span { overflow-wrap: anyw
 .sheet nav a[aria-current] { background: var(--surface2); color: var(--accent); font-weight: 700; box-shadow: inset 3px 0 var(--accent); }
 
 /* --head is what the sticky header takes, with the alarm line when there is one. */
-.app { --alarm-h: 0px; --head: calc(57px + var(--alarm-h) + env(safe-area-inset-top)); }
+.app { --rail: 80px; --pane: 232px; --alarm-h: 0px; --head: calc(57px + var(--alarm-h) + env(safe-area-inset-top)); }
 .app:has(.header-alarm) { --alarm-h: 48px; }
 .app-header { flex-wrap: wrap; }
 html:has(.app-header) { scroll-padding-top: 112px; }
 .brand-shield { display: none; height: 30px; width: auto; }
 .hamburger { display: none; }
 
-.nav-rail { position: fixed; top: var(--head); bottom: 0; left: 0; width: 96px; background: var(--surface); border-right: 1px solid var(--line); overflow-y: auto; z-index: 400; }
-.nav-rail > ul { list-style: none; margin: 0; padding: 8px 2px; display: flex; flex-direction: column; gap: 4px; }
-.app-button { display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 4px; width: 100%; min-height: 64px; padding: 6px 0; background: none; border: 0; border-radius: 8px; color: var(--text); font: inherit; font-size: .75rem; line-height: 1.2; text-align: center; overflow-wrap: anywhere; cursor: pointer; }
-.app-button .ic { width: 24px; height: 24px; }
-.app-button:hover, .app-pane a:hover, .drawer a:hover, .pane-pin:hover { background: var(--surface2); }
-/* Where you are is marked by a bar and bold type as well as the colour. */
-.app-button[aria-current] { font-weight: 700; box-shadow: inset 4px 0 var(--accent); }
-.app-button.open { background: var(--surface2); }
-.app-pane { position: fixed; inset: var(--head) auto 0 96px; width: 232px; height: auto; margin: 0; padding: 8px; border: 0; border-right: 1px solid var(--line); background: var(--surface); color: var(--text); overflow-y: auto; }
+.nav-rail { position: fixed; top: var(--head); bottom: 0; left: 0; width: var(--rail); background: var(--surface); border-right: 1px solid var(--line); overflow-y: auto; z-index: 400; }
+.nav-rail > ul { list-style: none; margin: 0; padding: 4px 0 8px; display: flex; flex-direction: column; gap: 2px; }
+.rail-toggle { display: flex; align-items: center; justify-content: center; width: 100%; min-height: 44px; margin-top: 2px; padding: 0; background: none; border: 0; border-radius: 6px; color: var(--text2); cursor: pointer; }
+.rail-toggle .ic { width: 20px; height: 20px; }
+.nav-rail li { padding: 0 2px; }
+.app-button { position: relative; display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 3px; width: 100%; min-height: 52px; padding: 5px 0; background: none; border: 0; border-radius: 10px; color: var(--text2); font: inherit; font-size: .6875rem; line-height: 1.2; text-align: center; white-space: nowrap; cursor: pointer; }
+.app-button .ic { width: 22px; height: 22px; }
+.app-button:hover, .rail-toggle:hover, .app-pane a:hover, .drawer a:hover { background: var(--surface2); }
+.app-button.open { background: var(--surface2); color: var(--text); }
+.app-pane { position: fixed; inset: var(--head) auto 0 var(--rail); width: var(--pane); height: auto; margin: 0; padding: 8px 6px; border: 0; border-right: 1px solid var(--line); background: var(--surface); color: var(--text); overflow-y: auto; }
 .app-pane[popover] { box-shadow: 8px 0 24px rgba(0, 0, 0, .35); }
 .app-pane:not([popover]):not(.open) { display: none; }
-.pane-head { display: flex; align-items: center; justify-content: space-between; gap: 4px; }
-.pane-head h2 { margin: 0; padding: 0 12px; font-size: .8125rem; text-transform: uppercase; letter-spacing: .08em; color: var(--text2); }
-.pane-pin { display: inline-flex; align-items: center; justify-content: center; min-width: 48px; min-height: 48px; background: none; border: 0; border-radius: 8px; color: var(--text); cursor: pointer; }
-.pane-pin[aria-pressed="true"] { border: 2px solid var(--accent); }
-.app-pane ul, .drawer ul { list-style: none; margin: 0; padding: 0; display: flex; flex-direction: column; gap: 2px; }
-.app-pane a, .drawer a, .drawer-theme { display: flex; align-items: center; gap: 12px; min-height: 48px; padding: 0 12px; border-radius: 8px; color: var(--text); text-decoration: none; }
-.app-pane a[aria-current], .drawer a[aria-current] { background: var(--surface2); font-weight: 700; box-shadow: inset 4px 0 var(--accent); }
+.app-pane h2 { margin: 0; padding: 6px 8px 8px; font-size: .9375rem; }
+.drawer h3 { display: flex; align-items: center; gap: 8px; margin: 10px 0 2px; padding: 0 8px; font-size: .75rem; text-transform: uppercase; letter-spacing: .08em; color: var(--text2); }
+.module-filter { display: flex; align-items: center; gap: 8px; margin: 0 2px 6px; padding: 0 8px; border: 1px solid var(--control); border-radius: 6px; background: var(--bg); color: var(--text2); }
+.module-filter input { flex: 1; width: 100%; min-width: 0; min-height: 34px; padding: 0; border: 0; border-radius: 0; background: none; color: var(--text); font-size: .875rem; }
+.module-filter:focus-within { outline: 3px solid var(--accent); outline-offset: 2px; }
+.module-filter input:focus-visible { outline: none; }
+.app-pane ul, .drawer ul { list-style: none; margin: 0; padding: 0; display: flex; flex-direction: column; gap: 1px; }
+.app-pane a, .drawer a, .drawer-theme { display: flex; align-items: center; gap: 10px; min-height: 36px; padding: 2px 8px; border-radius: 6px; color: var(--text); text-decoration: none; }
+.app-pane a, .drawer a { font-size: .875rem; line-height: 1.3; }
+/* Where you are, the same for the application and the module: a rounded tile, icon and name in the accent colour,
+   and a short bar at the edge. The bar and bold type mean it does not rest on colour. */
+.app-pane a, .drawer a { position: relative; border-radius: 10px; }
+.app-button[aria-current], .app-pane a[aria-current], .drawer a[aria-current] { background: var(--surface2); color: var(--accent); font-weight: 700; }
+.app-button[aria-current]::before, .app-pane a[aria-current]::before, .drawer a[aria-current]::before { content: ""; position: absolute; top: 50%; width: 3px; height: 22px; margin-top: -11px; border-radius: 0 3px 3px 0; background: var(--accent); }
+.app-button[aria-current]::before { left: -2px; height: 28px; margin-top: -14px; }
+.app-pane a[aria-current]::before { left: -6px; }
+.drawer a[aria-current]::before { left: -8px; }
+@media (forced-colors: active) {
+    .app-button[aria-current]::before, .app-pane a[aria-current]::before, .drawer a[aria-current]::before { background: Highlight; }
+}
+/* Touch screens keep rows a finger can hit. */
+@media (pointer: coarse) {
+    .rail-toggle, .app-pane a, .drawer a, .module-filter input { min-height: 44px; }
+}
 
 .drawer { position: fixed; inset: 0 auto 0 0; width: min(320px, calc(100vw - 48px)); height: auto; max-height: none; margin: 0; padding: calc(8px + env(safe-area-inset-top)) 8px calc(24px + env(safe-area-inset-bottom)); border: 0; border-right: 1px solid var(--line); background: var(--surface); color: var(--text); overflow-y: auto; }
 .drawer::backdrop { background: rgba(0, 0, 0, .6); }
-.drawer .cardhead { margin: 0 0 4px 12px; }
-.drawer h3 { display: flex; align-items: center; gap: 8px; margin: 12px 0 2px; padding: 0 12px; font-size: .8125rem; text-transform: uppercase; letter-spacing: .08em; color: var(--text2); }
-.drawer-theme { width: 100%; margin-top: 12px; background: none; border: 0; border-top: 1px solid var(--line); font: inherit; cursor: pointer; }
+.drawer .cardhead { margin: 0 0 8px 8px; }
+.drawer-theme { width: 100%; min-height: 48px; margin-top: 12px; background: none; border: 0; border-top: 1px solid var(--line); font: inherit; cursor: pointer; }
 
 /* The alarm line under the header: on every page, without opening anything. */
 .header-alarm { order: 10; display: flex; flex: 0 0 calc(100% + 32px + env(safe-area-inset-left) + env(safe-area-inset-right)); height: 48px; margin: 0 calc(-16px - env(safe-area-inset-right)) 0 calc(-16px - env(safe-area-inset-left)); overflow: hidden; font-size: .875rem; line-height: 1.25; font-weight: 700; color: var(--text); }
@@ -72,8 +89,8 @@ html:has(.app-header) { scroll-padding-top: 112px; }
 .search-results li[aria-selected="true"] { background: var(--surface2); box-shadow: inset 4px 0 var(--accent); font-weight: 700; }
 .search-results li span span { display: block; font-weight: 400; font-size: .8125rem; color: var(--text2); }
 
-.content { margin-left: 96px; padding: 16px max(16px, env(safe-area-inset-right)) 32px 16px; max-width: 1500px; display: flex; flex-direction: column; gap: 12px; min-width: 0; }
-.app:has(.nav-rail.docked) .content { margin-left: 328px; }
+.content { margin-left: var(--rail); padding: 16px max(16px, env(safe-area-inset-right)) 32px 16px; max-width: 1500px; display: flex; flex-direction: column; gap: 12px; min-width: 0; }
+.app:has(.nav-rail.docked) .content { margin-left: calc(var(--rail) + var(--pane)); }
 main:focus { outline: none; }
 .app-footer { padding-top: 16px; }
 
