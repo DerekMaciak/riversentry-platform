@@ -9,11 +9,30 @@
     <base href="/" />
     <title>River Sentry Platform</title>
     <script>
-        // Before anything is drawn. Inside the apps it is always dark, to match their own screens.
+        // Before anything is drawn. The light or dark setting of the device is followed, and changes to it, unless the
+        // person has chosen with the sun button. The released store app (shell=mobile without appv=2) is left dark,
+        // to match its own screens.
         (function () {
-            var shell = new URLSearchParams(location.search).get('shell') === 'mobile';
-            var theme = !shell && localStorage.getItem('rs-theme') === 'light' ? 'light' : 'dark';
-            document.documentElement.dataset.theme = theme;
+            var query = new URLSearchParams(location.search);
+            var released = query.get('shell') === 'mobile' && query.get('appv') !== '2';
+            var device = window.matchMedia('(prefers-color-scheme: light)');
+            function deviceTheme() { return device.matches ? 'light' : 'dark'; }
+            function apply() {
+                var saved = released ? null : localStorage.getItem('rs-theme');
+                var theme = released ? 'dark' : saved === 'light' || saved === 'dark' ? saved : deviceTheme();
+                document.documentElement.dataset.theme = theme;
+                var bar = document.querySelector('meta[name="theme-color"]');
+                if (bar) bar.content = theme === 'light' ? '#ffffff' : '#0d1117';
+            }
+            apply();
+            device.addEventListener('change', apply);
+            window.rsToggleTheme = function () {
+                var next = document.documentElement.dataset.theme === 'light' ? 'dark' : 'light';
+                // Choosing what the device already says goes back to following it.
+                if (next === deviceTheme()) localStorage.removeItem('rs-theme');
+                else localStorage.setItem('rs-theme', next);
+                apply();
+            };
         })();
     </script>
 
@@ -98,11 +117,6 @@
 
     <script>
         window.rsTimeZone = function () { return Intl.DateTimeFormat().resolvedOptions().timeZone; };
-        window.rsToggleTheme = function () {
-            var next = document.documentElement.dataset.theme === 'light' ? 'dark' : 'light';
-            document.documentElement.dataset.theme = next;
-            localStorage.setItem('rs-theme', next);
-        };
         window.rsSignOut = function () { document.getElementById('rs-sign-out').requestSubmit(); };
         // Website menus: the module fly-outs, the phone drawer, the account menu and the module search.
         window.rsCloseNav = function () {
