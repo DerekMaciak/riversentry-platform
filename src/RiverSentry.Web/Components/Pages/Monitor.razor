@@ -324,7 +324,9 @@
 
     private IReadOnlyList<MapTower> MapTowers => Shown.Where(t => t.TypeCode != TowerView.RiverGuard)
         .Select(t => new MapTower(t.Id, t.Name, t.FamilyName, t.Latitude, t.Longitude, t.State, t.LastHeardAt, t.Reports,
-            Demo: DemoData.IsDemo(t.Id)))
+            Demo: DemoData.IsDemo(t.Id),
+            Concern: t.Disabled ? "Disabled" : t.Disarmed ? "Disarmed"
+                : t.WaterSensorFault || t.Health is "fault" or "warning" ? "Fault" : null))
         .ToList();
 
     private string HeardText

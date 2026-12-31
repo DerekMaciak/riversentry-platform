@@ -86,7 +86,8 @@ public sealed record TowerView(
         _ => 3
     };
 
-    public MapTower ToMap() => new(Id, Name, FamilyName, Latitude, Longitude, State, LastReportAt, Reports, Demo: Demo);
+    public MapTower ToMap() => new(Id, Name, FamilyName, Latitude, Longitude, State, LastReportAt, Reports, Demo: Demo,
+        Concern: Disabled ? "Disabled" : Disarmed ? "Disarmed" : Fault ? "Fault" : null);
 
     // The API marks a disabled tower at the end of its name, for apps that only know the old shape.
     public static TowerView From(DeviceDto d) => new(

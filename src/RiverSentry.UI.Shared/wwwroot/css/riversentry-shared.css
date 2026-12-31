@@ -144,6 +144,8 @@ a.row:hover, button.row:hover { background: var(--surface2); }
 .marker-drill .shape { border-radius: 4px; border-style: dashed; background: #6639ba; }
 .marker-offline .shape { background: linear-gradient(45deg, #57606a 44%, #fff 44%, #fff 56%, #57606a 56%); }
 .marker-unknown .shape { background: #fff; color: #24292f; border: 3px dashed #24292f; }
+/* Only the website marks these on its map (look.css). */
+.concern-key { display: none; }
 .map-popup { display: flex; flex-direction: column; gap: 4px; min-width: 180px; }
 .leaflet-popup-content .map-popup .btn { background: #fff; color: #1f2328; border-color: #6e7781; }
 /* The map's credit line stays white in both themes, so its links keep a dark blue. */

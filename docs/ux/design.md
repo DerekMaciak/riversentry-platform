@@ -173,7 +173,10 @@ details, or private residential devices (RG-1A).
   Search, area filter, state chips with counts.
 - **Map.** Marker shape differs by state. Every marker has a text label for screen readers and a
   list equivalent. Tap area at least 44px even when the symbol is smaller. Cluster never hides an
-  alarm: a cluster takes its worst state.
+  alarm: a cluster takes its worst state. Built in `deviceMap.js` and `mapClusters.js` for the website
+  (never the released store app): the map opens on real alarms, else demo alarms, else drills, else where most
+  towers are; "Zoom to all" shows the rest, and it says how many towers are outside the view. Towers on one
+  spot are listed.
 - **Tower detail.** Alarm and cause, identity with type artwork and "Heard … ago", section buttons,
   health (only capabilities the type reports), incident timeline with "cloud received" time,
   maintenance, location.

@@ -16,6 +16,10 @@
     {
         <StateBadge State="state" />
     }
+    @if (Towers.Any(t => t.Concern is not null))
+    {
+        <span class="badge disarmed concern-key">✕ Disabled, disarmed or fault</span>
+    }
 </div>
 
 @code {
@@ -47,7 +51,8 @@
             age = t.Reports ? TowerStatus.Age(t.LastReportAt) : "Does not report",
             familyName = t.FamilyName ?? "",
             trigger = t.Trigger ?? "",
-            demo = t.Demo
+            demo = t.Demo,
+            concern = t.Concern
         }).ToArray();
 
         // Redrawing closes an open popup, so only when something that is shown has changed.

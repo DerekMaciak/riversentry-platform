@@ -64,8 +64,10 @@ Sign-in and sign-up pages are Microsoft's (Entra): **not testable here**.
 2. The in-app menu sheet (`MainLayout`) does not take focus, keep it, or close on Escape (2.4.3).
 3. Confirm dialogs return no focus to their opener; inline "Confirm revoke" buttons change without being
    announced (ApiClientDetail).
-4. Map pins: keyboard and screen reader use of Leaflet markers is untested. The lists and keys beside the
-   maps are the alternative. Map panning does not honour reduced motion.
+4. Maps: on the website's tower maps, Tab reaches each pin and group, Enter or Space opens a group, and the
+   groups' names say what is in them; `MapGroupingTests` checks this and runs axe on the map. Not tried with a
+   screen reader. The follow and river maps are untested. The lists and keys beside the maps are the
+   alternative. Reduced motion turns off zoom animation on the tower maps only; dragging still glides.
 5. Changes that arrive by themselves (unread count, tower state on screen, monitor tiles) are not announced,
    apart from alarm banners (4.1.3). Decide which should be.
 6. Pages and sections reached only after an action were not scanned.
