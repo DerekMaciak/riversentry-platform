@@ -13,7 +13,7 @@ public class PageSmokeTests(SiteFixture site)
     // Path, and something that appears only once the page has loaded its data.
     private static readonly (string Path, string Ready)[] Pages =
     [
-        ("/", ".dashboard-grid .install-item"),
+        ("/", ".monitor-row"),
         ("/map", ".map-canvas .device-marker"),
         ("/devices", ".device-grid .device-card"),
         ("/device/{id}", ".section-title:text-is('Sensors')"),

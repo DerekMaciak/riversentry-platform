@@ -63,7 +63,7 @@ public sealed class DemoScreenTests(DemoSiteFixture site, Xunit.Abstractions.ITe
             await using var during = await site.OpenPageAsync(Viewport.Phone, Role.Admin, scheme: scheme);
             foreach (var (path, ready) in new[]
                      {
-                         ("/", ".simulation-banner"), ("/monitor", ".monitor-row"), ("/alarms", ".alarm-banner"),
+                         ("/", ".rv-alarm.sim"), ("/monitor", ".monitor-row"), ("/alarms", ".alarm-banner"),
                          ("/towers", ".tower-row")
                      })
             {
