@@ -53,7 +53,8 @@ Sign-in and sign-up pages are Microsoft's (Entra): **not testable here**.
 | `AlarmBanners` | `role="alert"`. Open item 1. |
 | `MainLayout` menu sheet | Failing (read): item 2. Being changed elsewhere. |
 | `NotificationBell` | Has a spoken count. Item 5. Being changed elsewhere. |
-| `SimulationBanner`, `DemoControls`, `ShowMore` (development demo) | New. `DemoScreenTests` checks sideways scroll and control size only; not axe-scanned and not read with a screen reader. |
+| `SimulationBanner`, `DemoControls`, `ShowMore` (development demo) | `DemoScreenTests` runs axe on the demo buttons (empty and flooding), the remove dialog and, during a flood, Overview, Monitor, Alarms and Towers (phone, dark and light); also sideways scroll and control size. Not read with a screen reader. |
+| `TowerKeyPanel` confirm dialogs | axe and focus on Cancel for revoke (`AccessibilityTests`). |
 | Reconnect and error banners (`App.razor`, `MainLayout`) | Not shown during the tests: not checked by axe. |
 | `AccessSection`, `RemotePanel`, `TowerKeyPanel`, `IncidentList`, `TowerHealthList`, `SignInPrompt`, `AdminNoticeBar`, `ChannelNote`, `FollowButton` | axe only where a page showed them. |
 

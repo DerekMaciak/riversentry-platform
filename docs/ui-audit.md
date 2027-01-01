@@ -16,8 +16,18 @@ Effort: S under half a day, M one to two days, L more. Standard: `.claude/skills
 - #9 `SaveButton`, #11 `Words.Count` and #12 `EmptyState`: started, not everywhere.
 - Phase 2 A: `wwwroot/look.css`, website only, proven by `ReleasedShellTests`.
 
-Open: #5, #6, #8, the rest of #10 (`TowerKeyPanel`, `RemotePanel`), #13 to #18, and per-screen layout work
-(tower detail facts in cards and tabs, sectioned forms, follow list split, map colours from tokens).
+## Done on `claude/ui-cleanup` (2026-12-31)
+
+- #6 `AlertRow` and `Words.AlarmKind`; #11 `Words.Count` for plain counts (whole sentences keep their own words);
+  #13 `Pager`; #14 `SearchBox`; #15 `EntityRow` (More and Overview keep their own rows); #16 `Fact`.
+- #9: `SaveButton` was already the only "Saving…" submit button. #12: the page-level empty lists use `EmptyState`.
+- #10: `TowerKeyPanel` asks with `ConfirmDialog`.
+- Tower page: administrator cards last, cards flow in columns, "Tower details", "Water sensor", voltages to one
+  decimal (the released app keeps its words and order). Tower edit and register forms are in titled sections.
+- Audit log date fields are drawn like the other filters. Map pin colours are `--map-*` tokens.
+
+Open: #5 (`AdminRecordFrame`), #8 (status word lists), `RemotePanel`'s own confirm, #17 (reload and polling base),
+#18 (MAUI palette), tabs on the tower page, and the follow list split.
 
 **Constraint for all of it:** the released store app loads the production website (`?shell=mobile`
 without `appv`) and renders `RiverSentry.UI.Shared` components and CSS. Refactors must not change
