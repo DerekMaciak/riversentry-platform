@@ -60,6 +60,10 @@
             {
                 <p><b>River Sentry administrator.</b> You see and can change everything.</p>
             }
+            else if (_me.IsPlatformTechnician)
+            {
+                <p><b>River Sentry technician.</b> You may register, replace and revoke tower keys.</p>
+            }
             else if (_me.Grants.Count == 0)
             {
                 <p class="muted">You have not been given access to any towers yet. A River Sentry administrator can do that.</p>

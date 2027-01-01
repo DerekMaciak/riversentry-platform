@@ -57,6 +57,8 @@
 
     private async Task ToggleAsync()
     {
+        // The second press of a double click arrives before the button is drawn as disabled.
+        if (_saving) return;
         _saving = true;
         _error = null;
         try
