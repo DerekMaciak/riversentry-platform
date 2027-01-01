@@ -1,0 +1,70 @@
+@inject ClientClock Clock
+
+@* The bar under the map. The list of who was warned is beside it (FloodTimeline). *@
+@{
+    var moments = Event.Moments;
+    var shown = At is { } held ? Math.Max(0, moments.Count(m => m <= held) - 1) : moments.Count - 1;
+    var warned = Event.Warnings.Count(w => At is not { } t || FloodEvent.Second(w.At) <= t);
+}
+<div class="rv-bar">
+    @if (At is not null)
+    {
+        <div class="rv-replay" role="status">
+            <span><b>REPLAY of @Clock.When(moments[shown]).</b> Not the current state.</span>
+            <button type="button" class="btn primary" @onclick="OnLive">Back to live</button>
+        </div>
+    }
+    @if (Events.Count > 1)
+    {
+        <label class="field rv-event">
+            <span class="visually-hidden">Alarm to show</span>
+            <select value="@Event.Key" @onchange="e => OnChoose.InvokeAsync(e.Value?.ToString())">
+                @foreach (var e in Events)
+                {
+                    <option value="@e.Key" selected="@(e.Key == Event.Key)">@Title(e)</option>
+                }
+            </select>
+        </label>
+    }
+    <p class="rv-said">
+        <b>@(At is null ? Event.Active ? "Live" : "Ended" : "Replay")</b>
+        <span>@Title(Event)</span>
+        <span>@warned of @Words.Count(Event.Warnings.Count, "family", "families") warned</span>
+    </p>
+    @if (Blocked is not null)
+    {
+        <p class="small">@Blocked</p>
+    }
+    else
+    {
+        <div class="rv-steps">
+            <button type="button" class="btn" aria-label="Previous warning" disabled="@(shown == 0)"
+                    @onclick="() => OnSeek.InvokeAsync(moments[shown - 1])">
+                <Icon Name="back" />
+            </button>
+            <button type="button" class="btn rv-playbutton" @onclick="OnPlay">@(Playing ? "Pause" : At is null ? "Replay" : "Play")</button>
+            <button type="button" class="btn" aria-label="Next warning" disabled="@(At is null || shown >= moments.Count - 1)"
+                    @onclick="() => OnSeek.InvokeAsync(moments[shown + 1])">
+                <Icon Name="next" />
+            </button>
+            <input type="range" class="rv-range" min="0" max="@(moments.Count - 1)" value="@shown" aria-label="Time in the alarm"
+                   aria-valuetext="@($"{Clock.When(moments[shown])}, {warned} families warned")"
+                   @oninput="e => OnSeek.InvokeAsync(moments[Math.Clamp(int.Parse(e.Value!.ToString()!), 0, moments.Count - 1)])" />
+        </div>
+    }
+</div>
+
+@code {
+    [Parameter, EditorRequired] public FloodEvent Event { get; set; } = default!;
+    [Parameter, EditorRequired] public IReadOnlyList<FloodEvent> Events { get; set; } = [];
+    [Parameter] public DateTime? At { get; set; }
+    [Parameter] public bool Playing { get; set; }
+    [Parameter] public string? Blocked { get; set; }
+    [Parameter] public EventCallback<string> OnChoose { get; set; }
+    [Parameter] public EventCallback<DateTime> OnSeek { get; set; }
+    [Parameter] public EventCallback OnPlay { get; set; }
+    [Parameter] public EventCallback OnLive { get; set; }
+
+    private string Title(FloodEvent e) =>
+        $"{(e.Demo ? "Simulation" : e.Drill ? "Drill" : "Alarm")}, {Clock.When(e.Start)}";
+}

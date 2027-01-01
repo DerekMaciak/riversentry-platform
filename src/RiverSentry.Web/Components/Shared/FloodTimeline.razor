@@ -1,0 +1,28 @@
+@inject ClientClock Clock
+
+<ol class="rv-timeline">
+    @foreach (var warning in Event.Warnings)
+    {
+        var yet = At is { } at && FloodEvent.Second(warning.At) > at;
+        var after = warning.At - Event.Start;
+        <li @key="warning.IncidentId" class="@(yet ? "yet" : Event.Real ? "real" : "sim")">
+            <button type="button" class="row" disabled="@(Blocked is not null)" @onclick="() => OnSeek.InvokeAsync(FloodEvent.Second(warning.At))">
+                <span class="rv-when">
+                    <b>@Clock.Time(warning.At)</b>
+                    <small>@(after < TimeSpan.FromSeconds(1) ? "first" : after.TotalMinutes < 1 ? $"+{(int)after.TotalSeconds} s" : $"+{(int)after.TotalMinutes} min")</small>
+                </span>
+                <span class="grow">
+                    <b>@warning.Family</b>
+                    <small>@(yet ? "Not yet warned" : $"{Words.Count(warning.Towers.Count, "tower")} warned")</small>
+                </span>
+            </button>
+        </li>
+    }
+</ol>
+
+@code {
+    [Parameter, EditorRequired] public FloodEvent Event { get; set; } = default!;
+    [Parameter] public DateTime? At { get; set; }
+    [Parameter] public string? Blocked { get; set; }
+    [Parameter] public EventCallback<DateTime> OnSeek { get; set; }
+}

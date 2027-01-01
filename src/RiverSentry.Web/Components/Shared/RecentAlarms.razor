@@ -1,0 +1,30 @@
+@inject ShellState Shell
+@inject ClientClock Clock
+
+<section class="card">
+    <div class="cardhead"><h2>Recent alarms</h2><a class="btn" href="@Shell.Href("alerts")">All alarms</a></div>
+    @if (Alerts.Count == 0)
+    {
+        <p class="muted">No alarm events have been received by this site. That does not mean no tower has alarmed.</p>
+    }
+    else
+    {
+        <ul class="rows">
+            @foreach (var alert in Alerts.Take(5))
+            {
+                <AlertRow Heading="@($"{Clock.When(alert.TriggeredAt)} · {alert.DeviceName}")" Active="alert.IsActive">
+                    @if (Towers.Any(t => t.Id == alert.DeviceId && t.AwaitingRegistration))
+                    {
+                        <span class="small">Not registered yet</span>
+                    }
+                    <span class="small muted">@Words.AlarmKind(alert.AlarmType)</span>
+                </AlertRow>
+            }
+        </ul>
+    }
+</section>
+
+@code {
+    [Parameter, EditorRequired] public IReadOnlyList<AlertEventDto> Alerts { get; set; } = [];
+    [Parameter] public IReadOnlyList<TowerView> Towers { get; set; } = [];
+}

@@ -1,0 +1,62 @@
+@using System.Text.Json
+@inject IJSRuntime JS
+@implements IAsyncDisposable
+
+<div id="@_mapId" class="map-canvas rv-map" role="region" aria-label="@Label"></div>
+
+@code {
+    [Parameter, EditorRequired] public IReadOnlyList<MapTower> Towers { get; set; } = [];
+    [Parameter] public IReadOnlyList<Name> Names { get; set; } = [];
+    [Parameter] public Replay? Past { get; set; }
+    [Parameter] public string Label { get; set; } = "Map of towers along the river";
+
+    /// <summary>Changes when a new real alarm should bring the map to it, wherever it was moved to.</summary>
+    [Parameter] public int Refocus { get; set; }
+
+    public sealed record Name(string name, double lat, double lng, string kind, string word, int weight);
+
+    public sealed record Dot(double lat, double lng, bool warned, bool inEvent);
+    public sealed record Replay(bool simulated, IReadOnlyList<Dot> towers);
+
+    private readonly string _mapId = $"river-view-{Guid.NewGuid():N}";
+    private IJSObjectReference? _module;
+    private string? _drawn;
+    private int _refocused;
+
+    protected override async Task OnAfterRenderAsync(bool firstRender)
+    {
+        var markers = DeviceMap.Markers(Towers);
+        // Redrawing closes an open popup, so only when something that is shown has changed.
+        var drawn = JsonSerializer.Serialize(new { markers, Names, Past, Refocus });
+        if (drawn == _drawn) return;
+        var fit = _drawn is null;
+        _drawn = drawn;
+        var refocus = Refocus != _refocused;
+        _refocused = Refocus;
+        try
+        {
+            _module ??= await JS.InvokeAsync<IJSObjectReference>("import", "./js/riverView.js");
+            await _module.InvokeVoidAsync("show", _mapId, markers, Names, Past, fit, refocus);
+        }
+        catch (JSException)
+        {
+            // The map is one view of the list beside it; the list still shows every tower.
+        }
+        catch (JSDisconnectedException)
+        {
+        }
+    }
+
+    public async ValueTask DisposeAsync()
+    {
+        if (_module is null) return;
+        try
+        {
+            await _module.InvokeVoidAsync("destroy", _mapId);
+            await _module.DisposeAsync();
+        }
+        catch (JSDisconnectedException)
+        {
+        }
+    }
+}

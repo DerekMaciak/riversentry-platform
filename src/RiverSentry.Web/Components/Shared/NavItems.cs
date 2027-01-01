@@ -32,8 +32,7 @@ public static class NavItems
     [
         new("monitoring", "Monitoring", "activity-heartbeat",
         [
-            new("", "Overview", "layout-dashboard", "home dashboard summary start", Anyone),
-            new("monitor", "Monitor", "device-desktop-analytics", "live status central wall screen command centre", Anyone),
+            new("", "Overview", "layout-dashboard", "home dashboard summary start monitor live status central wall screen command centre river map", Anyone),
             new("map", "Map", "map-2", "where geography towers on a map", Anyone),
             new("river-map", "River map", "ripple", "who sets off whom downstream upstream connections", SignedIn),
             new("alerts", "Alarms", "alert-triangle", "alerts flood warning high water siren drill sounds", Anyone),
@@ -84,6 +83,7 @@ public static class NavItems
         var first = path.Split('/')[0] switch
         {
             "devices" or "device" => "towers",
+            "monitor" => "",
             "alarms" => "alerts",
             var other => other
         };
@@ -157,6 +157,7 @@ public static class NavItems
         {
             "towers" => first is "towers" or "devices" or "device",
             "alerts" => first is "alerts" or "alarms",
+            "" => first is "" or "monitor",
             _ => first == item.Path
         };
     }

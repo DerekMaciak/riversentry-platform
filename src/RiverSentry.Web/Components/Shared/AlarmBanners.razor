@@ -9,6 +9,39 @@
 {
     @None
 }
+else if (Panel)
+{
+    @* One panel for what is real, and a separate one for drills and simulations: they are never merged. *@
+    foreach (var group in alarms.GroupBy(a => a.Drill).OrderBy(g => g.Key))
+    {
+        var rows = group.ToList();
+        var unheard = rows.All(a => a.Unheard);
+        <section class="rv-alarm @(!group.Key ? "real" : rows.All(a => a.Demo) ? "sim" : "drill") @(unheard ? "unheard" : "")"
+                 aria-label="@(!group.Key ? "Real alarms" : "Drills and simulations, not real")">
+            @if (rows.Count > 1)
+            {
+                <div class="rv-sum">
+                    <Icon Name="@(group.Key ? "drill" : "alarm")" />
+                    <span>@Summary(rows)</span>
+                </div>
+            }
+            @foreach (var alarm in rows.Take(Rows))
+            {
+                @Row(alarm)
+            }
+            @if (rows.Count > Rows)
+            {
+                <details>
+                    <summary>@Words.Count(rows.Count - Rows, "more alarm")</summary>
+                    @foreach (var alarm in rows.Skip(Rows))
+                    {
+                        @Row(alarm)
+                    }
+                </details>
+            }
+        </section>
+    }
+}
 else
 {
     <div class="alerts">
@@ -20,10 +53,7 @@ else
                     <strong class="head">@alarm.Head</strong>
                     <b>@alarm.Text</b>
                     <div>@alarm.Detail</div>
-                    @if (alarm.TowerId is { } id)
-                    {
-                        <button type="button" class="btn" @onclick="() => OpenAsync(id)">@(alarm.Demo ? "See simulation" : alarm.Drill ? "See drill" : "See alarm")</button>
-                    }
+                    @Open(alarm)
                 </div>
             </section>
         }
@@ -42,7 +72,70 @@ else
     /// <summary>Shown when no alarm has been reported.</summary>
     [Parameter] public RenderFragment? None { get; set; }
 
-    private sealed record Alarm(bool Drill, string Head, string Text, string Detail, Guid? TowerId, bool Demo = false);
+    /// <summary>The compact panel of the map page: how many were warned, since when and where, then each alarm.</summary>
+    [Parameter] public bool Panel { get; set; }
+
+    [Inject] private ClientClock Clock { get; set; } = default!;
+
+    private const int Rows = 2;
+
+    /// <param name="Unheard">No tower of it was heard lately: what it is doing now is not known.</param>
+    private sealed record Alarm(bool Drill, string Head, string Text, string Detail, Guid? TowerId, bool Demo = false)
+    {
+        public bool Unheard { get; init; }
+        public DateTime? Since { get; init; }
+        public IReadOnlyList<Guid> Warned { get; init; } = [];
+        public string? Family { get; init; }
+    }
+
+    private static bool NotHeard(IReadOnlyCollection<TowerView> towers) =>
+        towers.Count > 0 && towers.All(t => t.Reports && !TowerStatus.IsFresh(t.LastReportAt));
+
+    private string Summary(IReadOnlyList<Alarm> rows)
+    {
+        var towers = rows.SelectMany(a => a.Warned).Distinct().Count();
+        var families = rows.SelectMany(a => a.Family is { } f ? [f] : Array.Empty<string>()).Distinct().Count();
+        var simulated = rows.FirstOrDefault(a => a.Demo);
+        if (simulated is not null) families = Math.Max(families, SimulatedFamilies);
+        var since = rows.Min(a => a.Since);
+        var unheard = rows.Count(a => a.Unheard);
+        var where = families switch { 0 => "", 1 => " in 1 family", _ => $" in {families} families" };
+        return $"{Words.Count(towers, "tower")} warned{where}"
+            + (since is { } at ? $" since {Clock.When(at)}" : ", start time not reported")
+            + (unheard == 0 ? "" : unheard == rows.Count ? ". Current state not known: treat as active"
+                : $". Current state not known for {Words.Count(unheard, "alarm")}");
+    }
+
+    private int SimulatedFamilies;
+
+    // How many and since when; where and what is heard of it is in the detail.
+    // The simulation's own line already says how many.
+    private string Facts(Alarm alarm) => (alarm.Demo ? "Warned" : $"{Words.Count(alarm.Warned.Count, "tower")} warned")
+        + (alarm.Since is { } at ? $" since {Clock.When(at)}" : ", start time not reported");
+
+    private RenderFragment Row(Alarm alarm) => __builder =>
+    {
+        <section class="alarm-banner @(alarm.Drill ? "test" : "real") @(alarm.Unheard ? "unheard" : "")" role="alert">
+            <span class="rv-head">
+                <Icon Name="@(alarm.Drill ? "drill" : "alarm")" />
+                <strong class="head">@alarm.Head</strong>
+            </span>
+            <span class="rv-body">
+                <b>@alarm.Text</b>
+                <span class="small rv-facts">@Facts(alarm)</span>
+                <span class="small">@alarm.Detail</span>
+                @Open(alarm)
+            </span>
+        </section>
+    };
+
+    private RenderFragment Open(Alarm alarm) => __builder =>
+    {
+        if (alarm.TowerId is { } id)
+        {
+            <button type="button" class="btn" @onclick="() => OpenAsync(id)">@(alarm.Demo ? "See simulation" : alarm.Drill ? "See drill" : "See alarm")</button>
+        }
+    };
 
     private List<Alarm> Alarms
     {
@@ -70,7 +163,11 @@ else
                 }.Where(x => x is not null));
                 list.Add(new Alarm(incident.Drill,
                     incident.Drill ? Words.DrillAlarm : incident.Title.ToUpperInvariant(),
-                    incident.Cause, detail, incident.OriginTowerId ?? parts.FirstOrDefault()?.TowerId));
+                    incident.Cause, detail, incident.OriginTowerId ?? parts.FirstOrDefault()?.TowerId)
+                {
+                    Unheard = NotHeard(involved), Since = incident.StartedAt, Warned = parts.Select(p => p.TowerId).ToList(),
+                    Family = incident.FamilyName
+                });
             }
 
             var alarming = Towers.Where(t => t.IsAlarm && !t.Demo && !covered.Contains(t.Id))
@@ -91,7 +188,10 @@ else
                     : first.LastReportAt is null ? "No report time. Current state not known."
                     : $"Last heard {TowerStatus.Age(first.LastReportAt)}. Current state not known.";
                 list.Add(new Alarm(group.Key.Drill, head, cause,
-                    group.Key.FamilyName is null ? heard : $"{group.Key.FamilyName} · {heard}", first.Id));
+                    group.Key.FamilyName is null ? heard : $"{group.Key.FamilyName} · {heard}", first.Id)
+                {
+                    Unheard = NotHeard(towers), Warned = towers.Select(t => t.Id).ToList(), Family = group.Key.FamilyName
+                });
             }
 
             foreach (var alert in Active.Where(a => !Towers.Any(t => t.Id == a.DeviceId && t.IsAlarm) && !covered.Contains(a.DeviceId)))
@@ -100,7 +200,12 @@ else
                     Words.AlarmHead(alert.AlarmType),
                     $"{Words.AlarmKind(alert.AlarmType)} at {alert.DeviceName}",
                     $"{alert.FamilyName} · started {TowerStatus.Age(alert.TriggeredAt)}".TrimStart(' ', '·'),
-                    alert.DeviceId));
+                    alert.DeviceId)
+                {
+                    // An older kind of alarm: only a recent report of the tower says it is still so.
+                    Unheard = NotHeard(Towers.Where(t => t.Id == alert.DeviceId).ToList()), Since = alert.TriggeredAt,
+                    Warned = [alert.DeviceId], Family = alert.FamilyName is { Length: > 0 } f ? f : null
+                });
             }
 
             if (Simulation() is { } simulation) list.Add(simulation);
@@ -123,9 +228,14 @@ else
         var families = involved.Select(t => t.FamilyName).Distinct().Count();
         var first = involved.OrderBy(t => t.State == DeviceState.AlarmWater ? 0 : 1).ThenBy(t => t.Name, TowerView.ByName)
             .FirstOrDefault();
+        SimulatedFamilies = families;
         return new Alarm(true, $"{DemoData.SimulationPrefix}{Words.FloodAlarm}",
             $"{Words.Count(parts.Count, "demo tower")} sounding in {(families == 1 ? "1 demo family" : $"{families} demo families")}",
-            "Made-up towers for a demonstration. Nothing is happening at them.", first?.Id, true);
+            "Made-up towers for a demonstration. Nothing is happening at them.", first?.Id, true)
+        {
+            Warned = parts.ToList(),
+            Since = Incidents.Where(i => i.Active && Simulated(i)).Select(i => (DateTime?)i.StartedAt).Min()
+        };
     }
 
     private Task OpenAsync(Guid id) => Shell.OpenTowerAsync(JS, id);

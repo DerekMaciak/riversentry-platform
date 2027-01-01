@@ -69,7 +69,8 @@
                 <button type="button" class="btn" @onclick="() => _menuOpen = false">Close</button>
             </div>
             <nav aria-label="Menu" @onclick="() => _menuOpen = false">
-                @foreach (var item in Items)
+                @* Monitor and Overview are one page; only the app in the stores still lists both. *@
+                @foreach (var item in Items.Where(i => Shell.IsReleasedApp || i.Path != "monitor"))
                 {
                     @Link(item)
                 }

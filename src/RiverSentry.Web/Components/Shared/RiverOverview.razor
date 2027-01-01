@@ -1,0 +1,555 @@
+@inherits RsPage
+@using RiverSentry.Domain
+@inject PublicData Public
+
+<PageTitle>Overview - River Sentry</PageTitle>
+
+<PageFrame Phase="Phase" Stale="Stale" LoadedAt="LoadedAt" OnRetry="ReloadAsync" LoadingTitle="Loading the map…"
+           FailedText="Could not load the network summary. This does not mean there are no alarms. Towers still warn on their own.">
+    @{ var data = _data!; var flood = Chosen; var replay = Replaying; var counted = Counted; }
+    <div class="monitor rv @(Wall ? "wall" : "") @(replay is null ? "" : "replaying") @(flood is null ? "" : "flooded")">
+        <h1 class="visually-hidden">Overview</h1>
+        <div class="rv-main">
+            <div class="rv-over">
+                <section class="rv-alarms" aria-label="Alarms now">
+                    @if (_left is not null)
+                    {
+                        <p class="rv-left" role="alert">@_left</p>
+                    }
+                    <AlarmBanners Towers="AlarmTowers" Active="AlarmAlerts" Incidents="data.Incidents" NameTowers="true" Panel="true">
+                        <None>
+                            <div class="rv-quiet card quiet" role="status">
+                                <Icon Name="@(Stale ? "unknown" : "bell")" />
+                                <span>
+                                    <b>@(Stale ? "No alarm had been reported when this was last read." : "No alarm reported.")</b>
+                                    <span class="small muted">@HeardText</span>
+                                </span>
+                            </div>
+                        </None>
+                    </AlarmBanners>
+                </section>
+
+                <div class="rv-counts">
+                    <div class="counts tiles" role="group" aria-label="@($"Towers by state now ({counted.Count})")">
+                        @foreach (var tile in Condition.All)
+                        {
+                            var number = counted.Count(t => Category(t) == tile.Key);
+                            <button type="button" class="count @tile.Css @(number > 0 ? "some" : "")" data-tile="@tile.Key"
+                                    aria-pressed="@(_show == tile.Key ? "true" : "false")" @onclick="() => Toggle(tile.Key)">
+                                <b>@number</b>
+                                <span><Icon Name="@tile.Icon" /><em>@tile.Word</em></span>
+                                @if (tile.Key == "armed" && counted.Count(t => !t.Reports && Category(t) == "armed") is > 0 and var quiet)
+                                {
+                                    <small>@quiet @(quiet == 1 ? "does" : "do") not report</small>
+                                }
+                            </button>
+                        }
+                    </div>
+                    <p class="rv-note">
+                        @(replay is null ? "" : "Counts are live, not the replay. ")@Words.Count(counted.Count, "tower")@(Active > 0 ? " shown by the filters" : "")@GuardText
+                    </p>
+                </div>
+            </div>
+
+            <div class="rv-stage">
+                <RiverStage Towers="MapTowers" Names="Names(flood, replay)" Past="PastTowers(flood, replay)" Refocus="_refocus" />
+            </div>
+
+            @if (flood is not null)
+            {
+                <section class="rv-play card" aria-label="Flood playback">
+                    <FloodPlayback Event="flood" Events="Playable" At="replay" Playing="_playing" Blocked="@Blocked(flood)"
+                                   OnChoose="Choose" OnSeek="Seek" OnPlay="TogglePlay" OnLive="BackToLive" />
+                </section>
+            }
+        </div>
+
+        <aside class="rv-panel @(_open ? "open" : "")" aria-label="Towers and warnings">
+            <button type="button" class="btn rv-grip" aria-expanded="@(_open ? "true" : "false")" @onclick="() => _open = !_open">
+                <Icon Name="@(_open ? "back" : "next")" />@(_open ? "Show the map" : "Show towers and warnings")
+            </button>
+            <div class="rv-scroll">
+                @if (flood is not null)
+                {
+                    <section aria-label="Who was warned, and when">
+                        <h2>Who was warned@(flood.Demo ? " (simulation)" : flood.Drill ? " (drill)" : "")</h2>
+                        <FloodTimeline Event="flood" At="replay" Blocked="@Blocked(flood)" OnSeek="Seek" />
+                    </section>
+                }
+
+                <section class="monitor-list" aria-label="Towers">
+                    <div class="cardhead">
+                        <h2>Towers</h2>
+                        <span class="small muted">@Shown.Count of @data.Towers.Count shown</span>
+                    </div>
+                    @if (_signedIn && data.Towers.All(t => t.Role is null))
+                    {
+                        <p class="small">No towers in your account yet. These are the public network.</p>
+                    }
+
+                    <details class="monitor-filters">
+                        <summary>Filters@(Active > 0 ? $" ({Active} on)" : "")</summary>
+                    <div class="filters">
+                        <SearchBox Value="@_search" ValueChanged="v => _search = v ?? string.Empty" Placeholder="Name, location or family" />
+                        @if (data.Areas.Count > 0)
+                        {
+                            <label class="field">
+                                <span>Area</span>
+                                <select @bind="_area">
+                                    <option value="">All areas</option>
+                                    @foreach (var area in data.Areas)
+                                    {
+                                        <option value="@area.Id">@area.Name</option>
+                                    }
+                                </select>
+                            </label>
+                        }
+                        <label class="field">
+                            <span>Family</span>
+                            <select @bind="_family">
+                                <option value="">All families</option>
+                                @foreach (var family in data.Families)
+                                {
+                                    <option value="@family.Id">@family.Name</option>
+                                }
+                            </select>
+                        </label>
+                        <label class="field">
+                            <span>Device type</span>
+                            <select @bind="_type">
+                                <option value="">All types</option>
+                                @foreach (var type in data.Types)
+                                {
+                                    <option value="@type.Code">@type.Name</option>
+                                }
+                            </select>
+                        </label>
+                        @if (_signedIn)
+                        {
+                            <label class="field">
+                                <span>Which towers</span>
+                                <select @bind="_which">
+                                    <option value="">All I can see</option>
+                                    <option value="mine">My towers</option>
+                                    <option value="following">Followed</option>
+                                    @if (_platform)
+                                    {
+                                        <option value="private">Private</option>
+                                        <option value="unregistered">Not registered yet</option>
+                                    }
+                                </select>
+                            </label>
+                        }
+                    </div>
+                    @if (Active > 0)
+                    {
+                        <button type="button" class="btn" @onclick="Clear">Clear filters</button>
+                    }
+                    </details>
+                @if (_signedIn && (Guid.TryParse(_area, out _) || Guid.TryParse(_family, out _)))
+                {
+                    <div class="actions">
+                        @if (Guid.TryParse(_family, out var family))
+                        {
+                            <FollowButton FamilyId="family" @key="family" />
+                            <a class="btn" href="@Shell.Href($"events?familyId={family}")">Family events</a>
+                        }
+                        else if (Guid.TryParse(_area, out var area))
+                        {
+                            <FollowButton AreaId="area" @key="area" />
+                            <a class="btn" href="@Shell.Href($"events?areaId={area}")">Area events</a>
+                        }
+                    </div>
+                }
+                @if (Shown.Count == 0)
+                {
+                    <EmptyState Icon="tower" Title="No tower matches.">That says nothing about towers that are filtered out.</EmptyState>
+                }
+                <ul class="rows">
+                    @foreach (var tower in Shown.Take(Limit))
+                    {
+                        <li @key="tower.Id">
+                            <button type="button" class="row monitor-row @Category(tower)" @onclick="() => OpenAsync(tower.Id)">
+                                <span class="grow">
+                                    <b>@tower.Name</b>
+                                    <span class="small muted">@string.Join(" · ", new[] { tower.FamilyName, tower.TypeCode, tower.Location }.Where(x => x is not null))</span>
+                                    @if (tower.Cause is not null)
+                                    {
+                                        <span class="small">@tower.Cause</span>
+                                    }
+                                    <span class="small muted">@Heard(tower)@Readings(tower)</span>
+                                    @if (tower.AwaitingRegistration || (_platform && !tower.IsPublic))
+                                    {
+                                        <span class="small">@(tower.AwaitingRegistration ? "Not registered yet" : "")@(_platform && !tower.IsPublic ? " · Private" : "")</span>
+                                    }
+                                </span>
+                                <span class="row-end">
+                                    <StateBadge State="tower.State" Disabled="tower.Disabled" Disarmed="tower.Disarmed" />
+                                    @if (tower.Disabled && TowerStatus.IsAlarm(tower.State))
+                                    {
+                                        <span class="badge disabled-tower">DISABLED</span>
+                                    }
+                                    @if (tower.Health is "fault" or "warning" || tower.WaterSensorFault)
+                                    {
+                                        <span class="badge fault"><Icon Name="fault" /><span>@(tower.WaterSensorFault ? "Sensor fault" : tower.Health == "warning" ? "Warning" : "Fault")</span></span>
+                                    }
+                                    else if (tower.Health == "ok")
+                                    {
+                                        <span class="badge ok"><Icon Name="ok" /><span>Health ok</span></span>
+                                    }
+                                    else if (tower.Health == "incomplete")
+                                    {
+                                        <span class="badge plain">Health incomplete</span>
+                                    }
+                                    else if (tower.Health == "unknown" && tower.Reports)
+                                    {
+                                        <span class="badge unknown">Health unknown</span>
+                                    }
+                                    @if (tower.Simulated)
+                                    {
+                                        <span class="badge plain">@(DemoData.IsDemo(tower.Id) ? "DEMO" : "SIMULATED")</span>
+                                    }
+                                    @if (tower.Verified == false)
+                                    {
+                                        <span class="badge unknown">Unverified</span>
+                                    }
+                                </span>
+                            </button>
+                        </li>
+                    }
+                </ul>
+                <ShowMore Shown="Limit" Total="Shown.Count" OnMore="() => _more += 100" />
+                </section>
+
+                <section aria-label="History">
+                    <div class="cardhead">
+                        <h2>Incidents, last 7 days</h2>
+                        @if (_signedIn)
+                        {
+                            <a class="btn" href="@Shell.Href("events?types=alarm,drill")">All history</a>
+                        }
+                    </div>
+                    @if (data.Incidents.Count == 0)
+                    {
+                        <p class="muted small">No tower has uploaded an incident in the last 7 days. That does not mean none happened.</p>
+                    }
+                    else
+                    {
+                        <IncidentList Incidents="data.Incidents.Take(10).ToList()" />
+                    }
+                </section>
+                <RecentAlarms Alerts="_recent" Towers="AlarmTowers" />
+
+                <div class="actions">
+                    @if (_signedIn)
+                    {
+                        <a class="btn" href="@Shell.Href("events")">Event history</a>
+                    }
+                    @if (!Shell.IsShell)
+                    {
+                        <a class="btn wall-toggle" href="@(Wall ? "monitor" : "monitor?view=wall")">@(Wall ? "Normal view" : "Large screen view")</a>
+                    }
+                </div>
+                <p class="small muted">River Sentry screens are not a sole warning system.</p>
+            </div>
+        </aside>
+    </div>
+</PageFrame>
+
+@code {
+    [Parameter] public string? View { get; set; }
+
+    [Inject] private TowerData Data { get; set; } = default!;
+    [Inject] private IRiverSentryApiClient Open { get; set; } = default!;
+
+    private MonitorDto? _data;
+    private IReadOnlyList<AlertEventDto> _recent = [];
+    private IReadOnlyList<FloodEvent> _events = [];
+    private string? _chosen;
+    private DateTime? _at;
+    private bool _playing;
+    private bool _open;
+    private string? _left;
+    private int _refocus;
+    private HashSet<Guid> _real = [];
+    private HashSet<Guid> _realWhenLeftLive = [];
+    private CancellationTokenSource? _play;
+    private bool _signedIn;
+    private bool _platform;
+    private string _search = "";
+    private string _area = "";
+    private string _family = "";
+    private string _type = "";
+    private string _which = "";
+    private string _show = "";
+    private int _more;
+
+    // The most urgent come first, so a short list on a phone still holds what matters.
+    private int Limit => _more + (Wall ? 200 : 40);
+
+    private bool Wall => View == "wall" && !Shell.IsShell;
+
+    protected override string Title => "Overview";
+    protected override TimeSpan? RefreshEvery => TimeSpan.FromSeconds(15);
+    protected override bool Live => true;
+
+    protected override async Task LoadAsync()
+    {
+        _signedIn = await Session.IsSignedInAsync();
+        _data = _signedIn ? await Api.GetAsync<MonitorDto>("api/v1/monitor") : await Public.MonitorAsync();
+        _platform = (await Session.MeAsync())?.IsPlatformAdmin == true;
+        _recent = await Data.WithUnregisteredAsync(await Open.GetRecentAlertsAsync(20));
+        _events = FloodEvent.From(_data!.Incidents);
+
+        var real = RealNow();
+        var fresh = real.Except(_real).Any();
+        // A real alarm comes before anything being looked back at.
+        if (_at is not null && (real.Except(_realWhenLeftLive).Any() || Chosen is { Real: false } && real.Count > 0))
+        {
+            BackToLive();
+            _left = "Left the replay: a real alarm.";
+        }
+        if (fresh && LoadedAt is not null) _refocus++;
+        if (real.Count == 0) _left = null;
+        _real = real;
+    }
+
+    /// <summary>The towers in a real alarm now: not a drill, and not made up.</summary>
+    private HashSet<Guid> RealNow() => _data!.Towers
+        .Where(t => TowerStatus.IsAlarm(t.State) && t.State != DeviceState.AlarmDrill && !DemoData.IsDemo(t.Id)).Select(t => t.Id)
+        .Concat(_data.Alerts.Where(a => !DemoData.IsDemo(a.TowerId)).Select(a => a.TowerId))
+        .Concat(_data.Incidents.Where(i => i.Active && !i.Drill).SelectMany(i => i.Towers.Where(t => t.Active))
+            .Select(t => t.TowerId).Where(id => !DemoData.IsDemo(id)))
+        .ToHashSet();
+
+    // ---- Playback. The map is live unless a moment of the past has been asked for. ----
+
+    private FloodEvent? Chosen => _events.FirstOrDefault(e => e.Key == _chosen) ?? _events.FirstOrDefault();
+
+    private IReadOnlyList<FloodEvent> Playable => _events;
+
+    private DateTime? Replaying => Chosen is null ? null : _at;
+
+    /// <summary>Why a simulation or drill may not be replayed now, if it may not.</summary>
+    private string? Blocked(FloodEvent flood) =>
+        !flood.Real && _real.Count > 0 ? "A real alarm is on: only the live map is shown." : null;
+
+    private void Choose(string key)
+    {
+        BackToLive();
+        _chosen = key;
+    }
+
+    private void Seek(DateTime at)
+    {
+        if (Chosen is not { } flood || Blocked(flood) is not null) return;
+        if (_at is null) _realWhenLeftLive = [.. _real];
+        _chosen = flood.Key;
+        _left = null;
+        _at = at;
+    }
+
+    private void BackToLive()
+    {
+        _at = null;
+        _playing = false;
+        _play?.Cancel();
+        _refocus++;
+    }
+
+    private async Task TogglePlay()
+    {
+        if (_playing)
+        {
+            _playing = false;
+            _play?.Cancel();
+            return;
+        }
+        if (Chosen is not { } flood || Blocked(flood) is not null) return;
+        var moments = flood.Moments;
+        var next = _at is { } held ? moments.Count(m => m <= held) : 0;
+        if (next >= moments.Count) next = 0;
+        Seek(moments[next]);
+        _playing = true;
+        _play?.Cancel();
+        var play = _play = new CancellationTokenSource();
+        try
+        {
+            for (var i = next + 1; i < moments.Count; i++)
+            {
+                await Task.Delay(900, play.Token);
+                if (_at is null || play.IsCancellationRequested) return;
+                _at = moments[i];
+                StateHasChanged();
+            }
+            _playing = false;
+        }
+        catch (OperationCanceledException)
+        {
+        }
+    }
+
+    public override void Dispose()
+    {
+        _play?.Cancel();
+        base.Dispose();
+    }
+
+    // ---- The map ----
+
+    private IReadOnlyList<RiverStage.Name> Names(FloodEvent? flood, DateTime? replay)
+    {
+        var warned = replay is { } at
+            ? flood!.Warnings.Where(w => FloodEvent.Second(w.At) <= at).ToList()
+            : _events.Where(e => e.Active).SelectMany(e => e.Warnings).ToList();
+        return _data!.Towers.Where(t => t.FamilyName is not null && t.TypeCode != TowerView.RiverGuard && (t.Latitude != 0 || t.Longitude != 0))
+            .GroupBy(t => t.FamilyName!)
+            .Select(g =>
+            {
+                // On the tower nearest the middle, which is on the river; the middle itself may not be.
+                var (lat, lng) = (g.Average(t => t.Latitude), g.Average(t => t.Longitude));
+                var at = g.MinBy(t => Math.Pow(t.Latitude - lat, 2) + Math.Pow(t.Longitude - lng, 2))!;
+                var demo = g.All(t => DemoData.IsDemo(t.Id));
+                var warning = warned.Where(w => w.Family == g.Key).MinBy(w => w.At);
+                var drill = g.Any(t => t.State == DeviceState.AlarmDrill);
+                var kind = warning is null
+                    ? replay is null && g.Any(t => TowerStatus.IsAlarm(t.State)) ? demo || drill ? "sim" : "warned" : replay is null ? "" : "waiting"
+                    : demo || (replay is not null && flood!.Drill) ? "sim" : "warned";
+                var word = kind switch
+                {
+                    "warned" or "sim" => (demo ? "SIMULATED " : drill ? "DRILL " : "WARNED")
+                        + (demo || drill ? "" : "") + (warning is null ? "" : $" {Clock.Time(warning.At)}"),
+                    "waiting" => "not yet warned",
+                    _ => ""
+                };
+                return new RiverStage.Name(g.Key, at.Latitude, at.Longitude, kind, word,
+                    (kind is "warned" ? 100_000 : kind is "sim" ? 50_000 : 0) + g.Count());
+            }).ToList();
+    }
+
+    private RiverStage.Replay? PastTowers(FloodEvent? flood, DateTime? replay)
+    {
+        if (flood is null || replay is not { } at) return null;
+        var warned = flood.WarnedBy(at);
+        var all = flood.Warnings.SelectMany(w => w.Towers).Select(t => t.Tower).ToHashSet();
+        return new RiverStage.Replay(!flood.Real, _data!.Towers
+            .Where(t => t.TypeCode != TowerView.RiverGuard && (t.Latitude != 0 || t.Longitude != 0))
+            .OrderBy(t => warned.Contains(t.Id))
+            .Select(t => new RiverStage.Dot(t.Latitude, t.Longitude, warned.Contains(t.Id), all.Contains(t.Id))).ToList());
+    }
+
+    // ---- Counts ----
+
+    /// <summary>The counts are of towers; River Guards are indoor units and are counted on their own.</summary>
+    private List<MonitorTowerDto> Counted =>
+        _type == TowerView.RiverGuard ? Filtered : Filtered.Where(t => t.TypeCode != TowerView.RiverGuard).ToList();
+
+    private string GuardText
+    {
+        get
+        {
+            var guards = Filtered.Where(t => t.TypeCode == TowerView.RiverGuard).ToList();
+            if (guards.Count == 0 || _type == TowerView.RiverGuard) return "";
+            var sounding = guards.Count(t => Category(t) == "alarm");
+            return $". River Guards counted separately: {guards.Count}" + (sounding > 0 ? $", {sounding} in alarm" : "");
+        }
+    }
+
+    private static string Category(MonitorTowerDto t) => Condition.Of(t.State, t.Disabled, t.Reports, t.Current, t.Disarmed,
+        t.Health is "fault" or "warning" || t.WaterSensorFault);
+
+    private static int Urgency(MonitorTowerDto t) => Condition.Urgency(Category(t), t.Reports);
+
+    private string Heard(MonitorTowerDto t) => !t.Reports ? "Does not report"
+        : t.LastHeardAt is null ? "Never reported: state not known"
+        : t.Current ? $"Heard {TowerStatus.Age(t.LastHeardAt).ToLowerInvariant()}"
+        : $"Last heard {TowerStatus.Age(t.LastHeardAt).ToLowerInvariant()}: state not known";
+
+    private static string Readings(MonitorTowerDto t) =>
+        (t.BatteryVolts is { } b ? $" · battery {b:F1}V" : "") + (t.DcVolts is { } d ? $" · power {d:F1}V" : "")
+        + (t.Water1 == true || t.Water2 == true ? " · water sensor wet" : "");
+
+    private int Active => new[] { _search.Trim(), _area, _family, _type, _which, _show }.Count(x => x.Length > 0);
+
+    /// <summary>Everything but the tile chosen, so that the tiles count what each would show.</summary>
+    private List<MonitorTowerDto> Filtered
+    {
+        get
+        {
+            IEnumerable<MonitorTowerDto> towers = _data!.Towers;
+            if (Guid.TryParse(_area, out var area)) towers = towers.Where(t => t.AreaIds.Contains(area));
+            if (Guid.TryParse(_family, out var family)) towers = towers.Where(t => t.FamilyId == family);
+            if (_type.Length > 0) towers = towers.Where(t => t.TypeCode == _type);
+            towers = _which switch
+            {
+                "mine" => towers.Where(t => t.Role is not null),
+                "following" => towers.Where(t => t.Following),
+                "private" => towers.Where(t => !t.IsPublic),
+                "unregistered" => towers.Where(t => t.AwaitingRegistration),
+                _ => towers
+            };
+            var text = _search.Trim();
+            if (text.Length > 0)
+            {
+                bool Has(string? value) => value?.Contains(text, StringComparison.OrdinalIgnoreCase) == true;
+                towers = towers.Where(t => Has(t.Name) || Has(t.FamilyName) || Has(t.Location));
+            }
+            return towers.ToList();
+        }
+    }
+
+    private List<MonitorTowerDto> Shown => Filtered.Where(t => _show.Length == 0 || Category(t) == _show)
+        .OrderBy(Urgency).ThenBy(t => DemoData.IsDemo(t.Id)).ThenBy(t => t.Name, TowerView.ByName).ToList();
+
+    // A filter never takes a real alarm off the map.
+    private IReadOnlyList<MapTower> MapTowers => Shown.Concat(_data!.Towers.Where(t => _real.Contains(t.Id))).Distinct()
+        .Where(t => t.TypeCode != TowerView.RiverGuard && (t.Latitude != 0 || t.Longitude != 0))
+        .Select(t => new MapTower(t.Id, t.Name, t.FamilyName, t.Latitude, t.Longitude, t.State, t.LastHeardAt, t.Reports,
+            Demo: DemoData.IsDemo(t.Id),
+            Concern: t.Disabled ? "Disabled" : t.Disarmed ? "Disarmed"
+                : t.WaterSensorFault || t.Health is "fault" or "warning" ? "Fault" : null))
+        .ToList();
+
+    // Short: how many were heard, and that nothing is known of the rest.
+    private string HeardText
+    {
+        get
+        {
+            var reporting = _data!.Towers.Count(t => t.Reports);
+            var heard = _data.Towers.Count(t => t.Reports && t.Current);
+            var quiet = _data.Towers.Count - reporting;
+            var text = reporting == 0 ? "No tower here reports its state."
+                : $"{heard} of {reporting} reporting towers heard in the last {_data.StaleAfterMinutes} min."
+                    + (heard < reporting ? " The others are not known." : "");
+            return quiet == 0 ? text : $"{text} {quiet} {(quiet == 1 ? "does" : "do")} not report.";
+        }
+    }
+
+    // Every tower and alert, whatever is filtered below: an alarm is never filtered away.
+    private IReadOnlyList<TowerView> AlarmTowers => _data!.Towers.Select(t => new TowerView(
+        t.Id, t.Name, t.FamilyId, t.FamilyName, t.TypeCode, t.Latitude, t.Longitude, t.Location, t.State, t.LastHeardAt,
+        t.Role, null)
+        {
+            Reports = t.Reports, CauseText = t.Cause, AwaitingRegistration = t.AwaitingRegistration
+        }).ToList();
+
+    private IReadOnlyList<AlertEventDto> AlarmAlerts
+    {
+        get
+        {
+            var now = _data!.Alerts.Select(a => new AlertEventDto
+            {
+                Id = a.Id, DeviceId = a.TowerId, DeviceName = a.TowerName, AlarmType = a.AlarmType, TriggeredAt = a.StartedAt,
+                IsActive = true
+            }).ToList();
+            var held = now.Select(a => a.Id).ToHashSet();
+            return now.Concat(_recent.Where(a => a.IsActive && !held.Contains(a.Id))).ToList();
+        }
+    }
+
+    private void Toggle(string key) => _show = _show == key ? "" : key;
+
+    private void Clear() => _search = _area = _family = _type = _which = _show = "";
+
+    private Task OpenAsync(Guid id) => Shell.OpenTowerAsync(JS, id);
+}

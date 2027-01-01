@@ -7,7 +7,7 @@
 
 <PageFrame Phase="Phase" Stale="Stale" LoadedAt="LoadedAt" OnRetry="ReloadAsync" LoadingTitle="Loading tower status…">
     <div class="pagehead"><h1>Towers</h1><span class="badge plain">@_towers.All.Count</span>
-        <a class="btn" href="@Shell.Href("monitor")">Central monitor</a>
+        <a class="btn" href="@Shell.Href("monitor")">@(Shell.IsReleasedApp ? "Central monitor" : "Map")</a>
         @if (_platform && !Shell.IsShell)
         {
             <a class="btn" href="@Shell.Href("towers/register")">Register a tower</a>
@@ -42,13 +42,18 @@
     </div>
 
     <div class="chips" role="group" aria-label="Filter by state">
-        @foreach (var (key, word) in States)
+        @foreach (var (key, word) in Chips)
         {
             <button type="button" class="chip" aria-pressed="@((State ?? "") == key ? "true" : "false")" @onclick="() => Filter(key)">
-                @word (@Scoped.Count(t => Matches(t, key)))
+                @word (@Scoped.Count(t => (Shell.IsReleasedApp || t.TypeCode != TowerView.RiverGuard) && Matches(t, key)))
             </button>
         }
     </div>
+
+    @if (!Shell.IsReleasedApp && Scoped.Count(t => t.TypeCode == TowerView.RiverGuard) is > 0 and var guards)
+    {
+        <p class="small muted">The numbers are towers. River Guards counted separately: @guards@(State is { Length: > 0 } ? $", {Shown.Count(t => t.TypeCode == TowerView.RiverGuard)} of them in this state" : "").</p>
+    }
 
     @if (Shown.Count == 0)
     {
@@ -121,8 +126,14 @@
         }
     }
 
-    private static bool Matches(TowerView tower, string key) =>
-        key.Length == 0 || (key == "fault" ? tower.Fault : tower.Css.Split(' ')[0] == key);
+    // The same states, words and order as the overview, each tower in one. The store app keeps its own.
+    private IEnumerable<(string Key, string Word)> Chips =>
+        Shell.IsReleasedApp ? States : Condition.All.Select(c => (c.Key, c.Word)).Prepend(("", "All"));
+
+    private bool Matches(TowerView tower, string key) =>
+        key.Length == 0 || (Shell.IsReleasedApp
+            ? key == "fault" ? tower.Fault : tower.Css.Split(' ')[0] == key
+            : Condition.Of(tower) == key);
 
     private List<TowerView> Shown => Scoped.Where(t => Matches(t, State ?? "")).ToList();
 
