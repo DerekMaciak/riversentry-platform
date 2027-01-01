@@ -5,7 +5,7 @@
 @inject IRiverSentryApiClient Open
 @inject PublicData Public
 
-<PageTitle>River Sentry - Alerts</PageTitle>
+<PageTitle>Alarms - River Sentry</PageTitle>
 
 @* This is the store app's Alerts tab: the test sounds stay usable whatever else fails. *@
 <h1>Alarms</h1>
@@ -36,34 +36,76 @@
     </div>
 </div>
 
-<AlarmSoundPlayer />
-
-@if (_incidents.Count > 0)
+@if (Shell.IsReleasedApp)
 {
-    <section class="card">
-        <h2>Alarms reported by towers</h2>
-        <IncidentList Incidents="_incidents" />
-    </section>
+    @* The released store app's tab stays as it was shipped. *@
+    <AlarmSoundPlayer />
+
+    @if (_incidents.Count > 0)
+    {
+        <section class="card">
+            <h2>Alarms reported by towers</h2>
+            <IncidentList Incidents="_incidents" />
+        </section>
+    }
+
+    @if (_recent.Count > 0)
+    {
+        <section class="card">
+            <h2>Alarm history</h2>
+            <ul class="rows">
+                @foreach (var alert in _recent)
+                {
+                    @Row(alert)
+                }
+            </ul>
+        </section>
+    }
 }
-
-@if (_recent.Count > 0)
+else
 {
-    <section class="card">
-        <h2>Alarm history</h2>
-        <ul class="rows">
-            @foreach (var alert in _recent)
+    @* What is happening now comes first and is never cut short; the past is paged; sample sounds are last. *@
+    var now = _incidents.Where(i => i.Active).ToList();
+    var ended = _incidents.Where(i => !i.Active).ToList();
+    var over = _recent.Where(a => !a.IsActive).ToList();
+
+    @if (now.Count > 0 || _active.Count > 0)
+    {
+        <section class="card active-alarms">
+            <h2>Active alarms and drills</h2>
+            @if (now.Count > 0)
             {
-                <AlertRow @key="alert.Id" Heading="@alert.DeviceName" Active="alert.IsActive">
-                    @if (_towers.Any(t => t.Id == alert.DeviceId && t.AwaitingRegistration))
-                    {
-                        <span class="small">Not registered yet</span>
-                    }
-                    <span class="small">@Words.AlarmKind(alert.AlarmType)@(alert.FamilyName is null ? "" : $" · {alert.FamilyName}")</span>
-                    <span class="small muted">Started @Clock.When(alert.TriggeredAt)@(alert.ResolvedAt is { } ended ? $" · ended {Clock.When(ended)}" : "")</span>
-                </AlertRow>
+                <IncidentList Incidents="now" />
             }
-        </ul>
-    </section>
+            <ul class="rows">
+                @foreach (var alert in _active)
+                {
+                    @Row(alert)
+                }
+            </ul>
+        </section>
+    }
+
+    @if (ended.Count > 0 || over.Count > 0)
+    {
+        <section class="card alarm-history">
+            <h2>Alarm history</h2>
+            @if (ended.Count > 0)
+            {
+                <IncidentList Incidents="ended.Take(_pastIncidents).ToList()" />
+                <ShowMore Shown="_pastIncidents" Total="ended.Count" Of="ended incidents" OnMore="() => _pastIncidents += PageSize" />
+            }
+            <ul class="rows">
+                @foreach (var alert in over.Take(_pastAlerts))
+                {
+                    @Row(alert)
+                }
+            </ul>
+            <ShowMore Shown="_pastAlerts" Total="over.Count" Of="ended alarms" OnMore="() => _pastAlerts += PageSize" />
+        </section>
+    }
+
+    <AlarmSoundPlayer Website="true" />
 }
 
 @code {
@@ -76,8 +118,23 @@
     protected override bool Live => true;
 
     private IReadOnlyList<IncidentDto> _incidents = [];
+    private const int PageSize = 10;
+    private int _pastIncidents = PageSize;
+    private int _pastAlerts = PageSize;
     private int _reporting;
     private int _heard;
+
+    private RenderFragment Row(AlertEventDto alert) => __builder =>
+    {
+        <AlertRow @key="alert.Id" Heading="@alert.DeviceName" Active="alert.IsActive">
+            @if (_towers.Any(t => t.Id == alert.DeviceId && t.AwaitingRegistration))
+            {
+                <span class="small">Not registered yet</span>
+            }
+            <span class="small">@Words.AlarmKind(alert.AlarmType)@(alert.FamilyName is null ? "" : $" · {alert.FamilyName}")</span>
+            <span class="small muted">Started @Clock.When(alert.TriggeredAt)@(alert.ResolvedAt is { } ended ? $" · ended {Clock.When(ended)}" : "")</span>
+        </AlertRow>
+    };
 
     private string Coverage
     {

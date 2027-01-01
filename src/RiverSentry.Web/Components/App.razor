@@ -7,7 +7,6 @@
     <meta name="viewport" content="width=device-width, initial-scale=1.0, viewport-fit=cover" />
     <meta name="theme-color" content="#0d1117" />
     <base href="/" />
-    <title>River Sentry Platform</title>
     <script>
         // Before anything is drawn. The light or dark setting of the device is followed, and changes to it, unless the
         // person has chosen with the sun button. The released store app (shell=mobile without appv=2) is left dark,
@@ -47,7 +46,9 @@
     <link rel="stylesheet" href="@Assets["look.css"]" />
     <ImportMap />
     <link rel="icon" type="image/png" href="images/shield.png" />
-    <HeadOutlet />
+    <HeadOutlet @rendermode="new InteractiveServerRenderMode(prerender: false)" />
+    @* After HeadOutlet: a page's PageTitle comes first and wins. This one shows only until the page draws. *@
+    <title>River Sentry</title>
 </head>
 
 <body>

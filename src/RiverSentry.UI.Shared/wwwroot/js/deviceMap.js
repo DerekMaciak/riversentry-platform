@@ -5,7 +5,7 @@ import { levels, level, rank, cluster, tally, describe, opening } from './mapClu
 
 const maps = {};
 
-const symbols = { alarm: '!', drill: 'D', armed: '✓', offline: '', unknown: '?' };
+const symbols = { alarm: '!', drill: 'D', armed: '✓', offline: '', unknown: '?', unmonitored: '–' };
 
 // Names are typed by people: never let one become markup.
 function escapeHtml(value) {
@@ -52,8 +52,10 @@ export function showMarkers(mapId, markers, fit) {
 }
 
 function pin(tower, concern) {
-    const kind = concern ? 'concern' : tower.css.split(' ')[0];
-    const word = concern ?? tower.stateWord;
+    // Website only: a tower nothing is ever heard from is not drawn as one that says it is armed.
+    const quiet = grouped() && tower.unmonitored && !concern;
+    const kind = concern ? 'concern' : quiet ? 'unmonitored' : tower.css.split(' ')[0];
+    const word = concern ?? (quiet ? 'Armed, not monitored' : tower.stateWord);
     const label = `${tower.name}, ${word}${tower.trigger ? `, ${tower.trigger}` : ''}`;
     const marker = L.marker([tower.lat, tower.lng], {
         icon: L.divIcon({
@@ -93,7 +95,7 @@ function openButton(tower, text) {
 
 const bounds = towers => L.latLngBounds(towers.map(t => [t.lat, t.lng]));
 
-const wordFor = tower => level(tower) === 2 ? tower.concern : tower.stateWord;
+const wordFor = tower => level(tower) === 2 ? tower.concern : tower.unmonitored ? 'Armed, not monitored' : tower.stateWord;
 
 function setUpGroups(instance) {
     const { map } = instance;

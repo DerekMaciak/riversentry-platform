@@ -38,7 +38,9 @@ else
             {
                 <span class="small">@cause</span>
             }
-            <span class="small muted device-state-word">@Tower.Word · @Tower.Heard</span>
+            @* "Armed, not monitored" is long and the badge says it: not said twice in a narrow row. *@
+            @{ var look = Tower.Look(Shell.IsReleasedApp); }
+            <span class="small muted device-state-word">@(look.CssClass == TowerStatus.UnmonitoredCss ? "" : $"{look.Word} · ")@Tower.Heard</span>
             @if (Trigger is not null)
             {
                 <span><span class="badge trigger">▲ @Triggers.Badge(Trigger)</span></span>
@@ -54,7 +56,7 @@ else
             }
         </span>
         <span class="row-end">
-            <StateBadge State="Tower.State" Disabled="Tower.Disabled" Disarmed="Tower.Disarmed" />
+            <StateBadge State="Tower.State" Reports="Tower.Reports || Shell.IsReleasedApp" Disabled="Tower.Disabled" Disarmed="Tower.Disarmed" />
             @if (Tower.Disabled && Tower.IsAlarm)
             {
                 <span class="badge disabled-tower">DISABLED</span>

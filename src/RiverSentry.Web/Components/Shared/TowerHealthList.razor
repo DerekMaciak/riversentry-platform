@@ -1,3 +1,5 @@
+@inject ShellState Shell
+
 <div class="cardhead">
     <h2>Self-test</h2>
     <span class="badge @Css">@Word</span>
@@ -36,12 +38,15 @@
     [Parameter, EditorRequired] public TowerHealthDto Health { get; set; } = default!;
     [Parameter] public CapabilitiesDto? Capabilities { get; set; }
 
-    private string Word => Health.Overall switch
+    // An old "OK" is not how it is now. The released app keeps its own badge.
+    private bool Old => !Health.Fresh && !Shell.IsReleasedApp && Health.Overall is "ok" or "incomplete";
+
+    private string Word => Old ? "Old report" : Health.Overall switch
     {
         "ok" => "OK", "fault" => "Fault", "warning" => "Warning", "incomplete" => "Incomplete", _ => "Unknown"
     };
 
-    private string Css => Health.Overall switch { "ok" => "ok", "fault" or "warning" => "fault", _ => "unknown" };
+    private string Css => Old ? "unknown" : Health.Overall switch { "ok" => "ok", "fault" or "warning" => "fault", _ => "unknown" };
 
     // Faults first. A part the device type does not have is left out unless the tower says it is faulty.
     private List<HealthCheckDto> Shown => Health.Checks

@@ -106,14 +106,14 @@
             {
                 <section class="card stack picker">
                     <h2>Add towers</h2>
-                    <SearchBox Label="Search by tower, family or area" Value="@_search" ValueChanged="v => _search = v ?? string.Empty" />
+                    <SearchBox Label="Search by tower, family or area" Value="@_search" ValueChanged="v => (_search, _picks) = (v ?? string.Empty, PicksAtATime)" />
                     <p class="small muted">@(_here is null ? "This family has no located tower, so the list is by name." : "Nearest to this family first.")</p>
                     @if (!Choices().Any())
                     {
                         <p role="status">@(_search.Trim().Length > 0 ? "No tower to add matches that search." : "There is no other tower to add.")</p>
                     }
                     <ul class="rows pick-list">
-                        @foreach (var tower in Choices())
+                        @foreach (var tower in Choices().Take(_picks))
                         {
                             var why = Unavailable(tower);
                             <li @key="tower.TowerId">
@@ -137,6 +137,7 @@
                             </li>
                         }
                     </ul>
+                    <ShowMore Shown="_picks" Total="Choices().Count()" OnMore="() => _picks += PicksAtATime" />
                 </section>
             }
 
@@ -250,6 +251,8 @@
     private long _basedOn;
     private bool _confirming, _dirty;
     private string _search = "";
+    private const int PicksAtATime = 25;
+    private int _picks = PicksAtATime;
     private Decision? _decision;
 
     protected override string Title => "Warnings from other families";

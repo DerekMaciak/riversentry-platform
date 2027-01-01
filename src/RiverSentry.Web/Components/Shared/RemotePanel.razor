@@ -216,7 +216,7 @@
     private string? _error;
     private string? _stale;
     private string? _done;
-    private (Guid?, Guid?) _loaded;
+    private (Guid?, Guid?)? _loaded;
     private readonly CancellationTokenSource _closed = new();
 
     private string Query => TowerId is { } t ? $"?towerId={t}" : FamilyId is { } f ? $"?familyId={f}" : "";
@@ -230,11 +230,14 @@
 
     private string Question => _action switch
     {
-        "alarmOff" => "Turn the alarm off?",
-        "disable" => $"Disable for {_hours} hours?",
-        "permanent" => "Disable permanently?",
-        _ => "Enable again?"
+        "alarmOff" => $"Turn the alarm off at {Target}?",
+        "disable" => $"Disable {Target} for {_hours} hours?",
+        "permanent" => $"Disable {Target} permanently?",
+        _ => $"Enable {Target} again?"
     };
+
+    // Named in the question, so that a wrong pick is seen before it is sent.
+    private string Target => Single ? Expected : $"every tower of the {Expected} family";
 
     private string Consequence => _action switch
     {
@@ -273,17 +276,21 @@
 
     protected override async Task OnInitializedAsync()
     {
+        _loaded = (TowerId, FamilyId);
         await LoadAsync();
         _ = RepeatAsync();
     }
 
     protected override async Task OnParametersSetAsync()
     {
-        if (_loaded == (TowerId, FamilyId)) return;
-        var first = _loaded == default;
-        _loaded = (TowerId, FamilyId);
+        var chosen = (TowerId, FamilyId);
+        if (_loaded == chosen) return;
+        var first = _loaded is null;
+        _loaded = chosen;
         if (first) return;
+        // Nothing typed or shown for the last choice carries over to this one.
         (_overview, _action, _review, _confirm, _done, _error) = (null, "", false, "", null, null);
+        (_reason, _stale, _cancel) = ("", null, null);
         await LoadAsync();
     }
 
@@ -291,7 +298,10 @@
     {
         try
         {
-            var loaded = await Api.GetAsync<RemoteOverviewDto>("api/v1/remote" + Query);
+            var asked = Query;
+            var loaded = await Api.GetAsync<RemoteOverviewDto>("api/v1/remote" + asked);
+            // An answer for an earlier choice, arriving late, is not this one's.
+            if (asked != Query) return;
             // Without a choice of one tower or family there is nothing to command, only the record.
             _overview = Chosen ? loaded : loaded with { Towers = loaded.Towers.Where(t => t.Disable != "none").ToList() };
             // A first load that failed is answered by this one.

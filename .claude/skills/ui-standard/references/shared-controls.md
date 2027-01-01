@@ -11,7 +11,7 @@ exists, create it under that name rather than writing the markup again.
 | Tower in a list | `TowerRow` | same |
 | Tower picture and type | `DeviceFace`, `TypeImage` | same; `RiverSentry.UI.Shared/Components/` |
 | Icon | `Icon` (UI.Shared). `NavIcon` for web rail and drawer only | |
-| State badge | `StateBadge` (`State`, `Disabled`, `Disarmed`); word, style and icon come from `TowerStatus.Look` | `RiverSentry.UI.Shared` |
+| State badge | `StateBadge` (`State`, `Disabled`, `Disarmed`, `Reports`: false is the grey "Armed, not monitored", `TowerStatus.Unmonitored`); word, style and icon come from `TowerStatus.Look` | `RiverSentry.UI.Shared` |
 | Alarm banners, header alarm line | `AlarmBanners` (`NameTowers`, `None`), `HeaderAlarm`; what an alarm is called is in `Words` | `RiverSentry.Web/Components/Shared/` |
 | Incidents, tower health | `IncidentList`, `TowerHealthList` | same |
 | Map | `DeviceMap`, `RiverMapView` | UI.Shared; Web/Shared |
@@ -26,6 +26,7 @@ exists, create it under that name rather than writing the markup again.
 | Alarm history row with Active / Ended | `AlertRow`; the kind's name is `Words.AlarmKind` | same |
 | Search box of a list | `SearchBox` | same |
 | Newer / Older pages | `Pager` | same |
+| Choosing one of many towers, families or areas | `SearchSelect` (never preselects) | same |
 | Record row that opens (icon, name, chevron) | `EntityRow` | same |
 | Map colours | `--map-*` tokens | `RiverSentry.Web/wwwroot/app.css` |
 | Website look (tokens, cards, buttons) | `RiverSentry.Web/wwwroot/look.css`, every rule under `:root[data-look]` | |

@@ -1,11 +1,13 @@
 @* A tower's state as a word, an icon and a border pattern; never colour alone. Give it the state that may be shown. *@
-@{ var look = TowerStatus.Look(State, Disabled, Disarmed); }
+@{ var look = TowerStatus.Look(State, Disabled, Disarmed, Reports); }
 <span class="badge state-badge @look.CssClass">
     <Icon Name="@look.IconName" /><span>@look.Word</span>
 </span>
 
 @code {
     [Parameter, EditorRequired] public DeviceState State { get; set; }
+    /// <summary>False for a model with no software: "Armed, not monitored". The released app does not pass it.</summary>
+    [Parameter] public bool Reports { get; set; } = true;
     [Parameter] public bool Disabled { get; set; }
     [Parameter] public bool Disarmed { get; set; }
 }

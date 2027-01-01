@@ -42,7 +42,7 @@
     </div>
 
     <div class="chips" role="group" aria-label="Filter by state">
-        @foreach (var (key, word) in States)
+        @foreach (var (key, word) in Chips)
         {
             <button type="button" class="chip" aria-pressed="@((State ?? "") == key ? "true" : "false")" @onclick="() => Filter(key)">
                 @word (@Scoped.Count(t => Matches(t, key)))
@@ -58,7 +58,9 @@
         </div>
     }
 
-    @foreach (var group in Groups)
+    @{ var groups = Groups.ToList(); }
+    @{ var visible = Visible(groups); }
+    @foreach (var group in visible)
     {
         <section class="card" @key="group.Key">
             <div class="cardhead"><h2>@group.Key</h2><span class="small muted">@Describe(group.ToList())</span></div>
@@ -72,6 +74,7 @@
                       OnMore="() => _more[group.Key] = Limit(group.Key) + 60" />
         </section>
     }
+    <ShowMore Shown="visible.Count" Total="groups.Count" Of="families" OnMore="() => _families += FamiliesAtATime" />
 </PageFrame>
 
 @code {
@@ -121,8 +124,12 @@
         }
     }
 
-    private static bool Matches(TowerView tower, string key) =>
-        key.Length == 0 || (key == "fault" ? tower.Fault : tower.Css.Split(' ')[0] == key);
+    // "Armed, not monitored" has a chip of its own, so that Armed counts only towers that have said so.
+    private IEnumerable<(string Key, string Word)> Chips => Shell.IsReleasedApp ? States
+        : States.SelectMany(s => s.Key == "armed" ? [s, (TowerStatus.UnmonitoredCss, TowerStatus.UnmonitoredWord)] : new[] { s });
+
+    private bool Matches(TowerView tower, string key) =>
+        key.Length == 0 || (key == "fault" ? tower.Fault : tower.Look(Shell.IsReleasedApp).CssClass.Split(' ')[0] == key);
 
     private List<TowerView> Shown => Scoped.Where(t => Matches(t, State ?? "")).ToList();
 
@@ -139,7 +146,19 @@
     // The released store app draws this page too, and it is not changed: it gets whole families.
     private int Limit(string family) => Shell.IsShell ? int.MaxValue : _more.GetValueOrDefault(family, 8);
 
-    private static string Describe(IReadOnlyList<TowerView> towers)
+    private const int FamiliesAtATime = 10;
+    private int _families = FamiliesAtATime;
+
+    // Only families with nothing to look at are paged. One with an alarm, drill, fault, or a tower that is offline,
+    // disabled, disarmed or not known is always shown, however many there are.
+    private List<IGrouping<string, TowerView>> Visible(List<IGrouping<string, TowerView>> groups)
+    {
+        if (Shell.IsShell) return groups;
+        var quiet = groups.Where(g => g.All(t => t.Urgency > 3)).Take(_families).Select(g => g.Key).ToHashSet();
+        return groups.Where(g => quiet.Contains(g.Key) || g.Any(t => t.Urgency <= 3)).ToList();
+    }
+
+    private string Describe(IReadOnlyList<TowerView> towers)
     {
         var text = Words.Count(towers.Count, "tower");
         var alarm = towers.Count(t => t.Urgency == 0);
@@ -148,6 +167,8 @@
         var unknown = towers.Count(t => t.State == DeviceState.Unknown && !t.Disarmed && !t.Disabled);
         var disarmed = towers.Count(t => t.Disarmed && !t.IsAlarm);
         var faults = towers.Count(t => t.Fault);
+        var quiet = Shell.IsReleasedApp ? 0 : towers.Count(t => t.Look(false).CssClass == TowerStatus.UnmonitoredCss);
+        if (quiet > 0) text += $" · {quiet} armed, not monitored";
         if (alarm > 0) text += $" · {alarm} in alarm";
         if (disabled > 0) text += $" · {disabled} disabled";
         if (offline > 0) text += $" · {offline} offline";

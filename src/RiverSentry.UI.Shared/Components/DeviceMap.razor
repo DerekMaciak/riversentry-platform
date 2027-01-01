@@ -16,6 +16,10 @@
     {
         <StateBadge State="state" />
     }
+    @if (UnmonitoredKey && Towers.Any(t => t.Concern is null && TowerStatus.Unmonitored(t.State, false, false, t.Reports)))
+    {
+        <StateBadge State="DeviceState.Armed" Reports="false" />
+    }
     @if (Towers.Any(t => t.Concern is not null))
     {
         <span class="badge disarmed concern-key">✕ Disabled, disarmed or fault</span>
@@ -24,6 +28,9 @@
 
 @code {
     [Parameter, EditorRequired] public IReadOnlyList<MapTower> Towers { get; set; } = [];
+
+    /// <summary>Puts "Armed, not monitored" in the key. Off for the released app.</summary>
+    [Parameter] public bool UnmonitoredKey { get; set; }
 
     private static readonly DeviceState[] Legend =
         [DeviceState.AlarmWater, DeviceState.AlarmDrill, DeviceState.Armed, DeviceState.Offline, DeviceState.Unknown];
@@ -52,7 +59,9 @@
             familyName = t.FamilyName ?? "",
             trigger = t.Trigger ?? "",
             demo = t.Demo,
-            concern = t.Concern
+            concern = t.Concern,
+            // Drawn grey by the website's maps; the released app's map ignores it.
+            unmonitored = TowerStatus.Unmonitored(t.State, false, false, t.Reports)
         }).ToArray();
 
         // Redrawing closes an open popup, so only when something that is shown has changed.

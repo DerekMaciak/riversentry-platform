@@ -19,16 +19,7 @@
                     <option value="area">An area</option>
                 </select>
             </label>
-            <label class="field">
-                <span>Which</span>
-                <select id="follow-target" @bind="_target">
-                    <option value="">Choose…</option>
-                    @foreach (var (id, name) in Choices)
-                    {
-                        <option value="@id">@name</option>
-                    }
-                </select>
-            </label>
+            <SearchSelect @key="_scope" Id="follow-target" Label="Which" Options="Choices" @bind-Value="_target" />
         </div>
         <div class="actions"><button type="submit" class="btn primary" disabled="@(Saving || _target.Length == 0)">Follow</button></div>
     </form>
@@ -100,11 +91,12 @@
         _seen = await Api.GetAsync<MonitorDto>("api/v1/monitor");
     }
 
-    private IEnumerable<(Guid Id, string Name)> Choices => _seen is null ? [] : _scope switch
+    private IReadOnlyList<SearchSelect.Option> Choices => _seen is null ? [] : _scope switch
     {
-        "family" => _seen.Families.Select(f => (f.Id, f.Name)),
-        "area" => _seen.Areas.Select(a => (a.Id, a.Name)),
-        _ => _seen.Towers.Select(t => (t.Id, t.FamilyName is null ? t.Name : $"{t.Name} ({t.FamilyName})"))
+        "family" => _seen.Families.Select(f => new SearchSelect.Option(f.Id.ToString(), f.Name)).ToList(),
+        "area" => _seen.Areas.Select(a => new SearchSelect.Option(a.Id.ToString(), a.Name)).ToList(),
+        _ => _seen.Towers.Select(t => new SearchSelect.Option(t.Id.ToString(),
+            t.FamilyName is null ? t.Name : $"{t.Name} ({t.FamilyName})", t.Location)).ToList()
     };
 
     private async Task AddAsync()
