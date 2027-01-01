@@ -29,7 +29,7 @@ One role only: `--filter "DisplayName~Every_page&DisplayName~role: Admin)"`.
 | Sizes | 320x568, 390x844, 844x390, 768x1024, 1440x900 | also 360x800, 430x932, 962x1142, 1024x768, 1920x1080 |
 | Roles | administrator (`RoleScreenTests` covers the others there) | all seven |
 | Menus and dialogs | 320x568, 844x390, 1440x900 | also 390x844, 768x1024, 1024x768 |
-| Time here | about 10 minutes | over an hour with pictures |
+| Time here | about 10 minutes | about 40 to 50 minutes with pictures |
 | Themes | dark; light at 390 and 1440 | dark and light at every size |
 
 Always, in both: Verdana forced (a wide font, so a developer's machine is not kinder than a phone);

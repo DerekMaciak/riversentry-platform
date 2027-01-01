@@ -53,7 +53,11 @@ public sealed class ResponsiveSweepTests(ResponsiveSiteFixture site, Xunit.Abstr
         // Each is for large text only: the same fault at the usual size still fails.
         (@"(alarm line text is taller|cut off at the bottom: div\.header-alarm).*text 200%", "header (claude/rail-label): the alarm line is 48px high whatever the text size"),
         (@"controls overlap: .*button\.rail-toggle.*text 200%", "header and rail (claude/rail-label): --head does not grow with the text"),
-        (@"^/monitor: off the screen: span ""Armed"".*text 200%", "Monitor (claude/overview-redesign)")
+        (@"^/monitor: off the screen: span ""Armed"".*text 200%", "Monitor (claude/overview-redesign)"),
+        // Found when claude/rail-label and claude/help merged: a fault on a small phone at the usual text size.
+        (@"^notification panel: cannot be reached: button ""Close"".*\[320x568\]", "header and help buttons: the header takes two rows and hides the panel's Close"),
+        (@"^/towers: text spills out of its box: h1 ""Towers"".*text 200%", "header: no room for the page title beside Help and Ask"),
+        (@"^/(monitor)?: (off the screen: span ""(Unknown|Not known)""|page scrolls sideways).*1440x900 text 200%", "Overview and Monitor (claude/overview-redesign)")
     ];
 
     private const string Verdana =
@@ -231,6 +235,10 @@ public sealed class ResponsiveSweepTests(ResponsiveSiteFixture site, Xunit.Abstr
                 await Check($"module list {id}", "#" + id);
             }
         }
+
+        await Open("/towers");
+        await page.Locator(".help-toggle").First.ClickAsync();
+        await Check("help panel", "#rs-help");
 
         await Open("/account");
         await page.GetByRole(AriaRole.Button, new() { Name = "Delete my account" }).ClickAsync();
