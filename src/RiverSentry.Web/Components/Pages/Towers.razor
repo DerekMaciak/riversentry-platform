@@ -58,7 +58,13 @@
         </div>
     }
 
-    @foreach (var group in Groups)
+    @{
+        var groups = Groups.ToList();
+        var shownGroups = groups.Take(FamilyLimit).ToList();
+        var heldBack = groups.Skip(shownGroups.Count).Sum(g => g.Count(t => t.Urgency == 0));
+    }
+
+    @foreach (var group in shownGroups)
     {
         <section class="card" @key="group.Key">
             <div class="cardhead"><h2>@group.Key</h2><span class="small muted">@Describe(group.ToList())</span></div>
@@ -71,6 +77,16 @@
             <ShowMore Shown="Limit(group.Key)" Total="group.Count()" Of="@($"in {group.Key}")"
                       OnMore="() => _more[group.Key] = Limit(group.Key) + 60" />
         </section>
+    }
+
+    @if (shownGroups.Count < groups.Count)
+    {
+        @* What is not drawn is said, and an alarm among it is said loudest. *@
+        @if (heldBack > 0)
+        {
+            <p class="form-error more-in-alarm" role="status">@Words.Count(heldBack, "tower") in alarm in families not shown yet.</p>
+        }
+        <ShowMore Shown="shownGroups.Count" Total="groups.Count" Of="families" OnMore="() => _families += FamiliesAtATime" />
     }
 </PageFrame>
 
@@ -133,6 +149,11 @@
         // Real families before made-up ones that are as urgent.
         .ThenBy(g => g.All(t => t.Demo))
         .ThenBy(g => g.Key);
+
+    // Hundreds of towers drawn at once made a page 25,000 px tall and slow to update.
+    private const int FamiliesAtATime = 6;
+    private int _families = FamiliesAtATime;
+    private int FamilyLimit => Shell.IsShell ? int.MaxValue : _families;
 
     // The most urgent are first, so what is cut off is never what needs attention. A small family is shown whole.
     private readonly Dictionary<string, int> _more = [];

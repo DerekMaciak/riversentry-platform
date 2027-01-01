@@ -71,6 +71,8 @@ number just inside budget is not good enough there.
   minute on DEV. To count statements locally, start the API with
   `env "Logging__LogLevel__Microsoft.EntityFrameworkCore.Database.Command=Information" dotnet run ...`.
 - Measure demo Load, flood and calm too: a few seconds here is minutes on a 5 DTU database.
+- Long lists are drawn a part at a time (`ShowMore`); say what is held back, and say it loudly if it is in alarm.
+- Time pages with a Release build: a Debug build on a busy PC reads several times slower than it is.
 
 **Leaflet maps (~700 towers)**
 - Pins are grouped (`mapClusters.js`); redraw only what changed, and do not send unchanged markers.
