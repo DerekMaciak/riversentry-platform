@@ -35,7 +35,7 @@ public static class NavItems
             new("", "Overview", "layout-dashboard", "home dashboard summary start", Anyone),
             new("monitor", "Monitor", "device-desktop-analytics", "live status central wall screen command centre", Anyone),
             new("map", "Map", "map-2", "where geography towers on a map", Anyone),
-            new("river-map", "River map", "ripple", "who sets off whom downstream upstream connections", SignedIn),
+            new("river-map", "River map", "ripple", "who sets off whom downstream upstream connections", Staff),
             new("alerts", "Alarms", "alert-triangle", "alerts flood warning high water siren drill sounds", Anyone),
             new("events", "Event history", "history", "log past events timeline incidents", SignedIn)
         ]),

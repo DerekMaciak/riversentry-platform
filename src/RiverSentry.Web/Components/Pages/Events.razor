@@ -176,6 +176,10 @@
 
     private async Task ApplyAsync()
     {
+        ActionDone = null;
+        // "No events match" would read as "nothing happened".
+        ActionError = _from > _to ? "The From date is after the To date. Nothing was searched." : null;
+        if (ActionError is not null) return;
         _page = 1;
         await ReloadAsync();
     }

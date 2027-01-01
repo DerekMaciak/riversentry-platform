@@ -157,7 +157,7 @@
                     <dl class="kv">
                         <Fact Label="Lights" Css="disabled-value">@Unchecked(_capabilities?.Lights)</Fact>
                         <Fact Label="Speaker" Css="disabled-value">@Unchecked(_capabilities?.Speaker)</Fact>
-                        <Fact Label="Wi-Fi" Css="@null">@(_capabilities?.Wifi == false ? "Not fitted" : Fresh ? (_status!.WifiConnected ? "Connected" : "Not connected") : "Unknown")</Fact>
+                        <Fact Label="Wi-Fi" Css="@null">@Wifi</Fact>
                         <Fact Label="Cellular" Css="disabled-value">@Modem(_capabilities?.Cellular)</Fact>
                     </dl>
                     @if (_live?.Health is null)
@@ -423,6 +423,11 @@
         : _status is not null ? $"Measured {TowerStatus.Age(_status.ReceivedAt)}"
         : _tower is { Reports: false } ? "This model does not report"
         : ReportedAt is null ? "No report received" : "No readings stored";
+    // Only the old status row says anything about Wi-Fi; a tower may have a newer report and no such row.
+    private string Wifi => _capabilities?.Wifi == false ? "Not fitted"
+        : Fresh && _status is { } status && TowerStatus.IsFresh(status.ReceivedAt) ? (status.WifiConnected ? "Connected" : "Not connected")
+        : "Unknown";
+
     private double? Altitude => _open?.Elevation ?? _open?.Altitude * 3.280839895;
     private double? Differential => _open?.HeightAboveWater ?? _open?.Elevation - _open?.WaterElevation;
 

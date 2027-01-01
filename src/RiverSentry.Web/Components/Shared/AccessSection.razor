@@ -127,6 +127,7 @@
 
     private async Task ActAsync(Func<Task> change, string done, Action? then = null)
     {
+        if (_saving) return;
         _saving = true;
         _error = _done = null;
         try
