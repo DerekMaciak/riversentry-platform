@@ -362,151 +362,151 @@ namespace RiverSentry.Infrastructure.Migrations
                             CreatedAt = new DateTime(2024, 2, 1, 0, 0, 0, 0, DateTimeKind.Utc),
                             Description = "Main campus on the Guadalupe River",
                             IsActive = true,
-                            Name = "Camp Mystic Guadalupe"
+                            Name = "Camp Amberlight Guadalupe"
                         },
                         new
                         {
                             Id = new Guid("11111111-1111-1111-1111-111111111102"),
                             CreatedAt = new DateTime(2024, 2, 1, 0, 0, 0, 0, DateTimeKind.Utc),
-                            Description = "River Run location",
+                            Description = "Pebblewick Landing location",
                             IsActive = true,
-                            Name = "River Run"
+                            Name = "Pebblewick Landing"
                         },
                         new
                         {
                             Id = new Guid("11111111-1111-1111-1111-111111111103"),
                             CreatedAt = new DateTime(2024, 2, 1, 0, 0, 0, 0, DateTimeKind.Utc),
-                            Description = "Howdy's Bar and Chill location",
+                            Description = "The Tin Otter Grill location",
                             IsActive = true,
-                            Name = "Howdy's Bar and Chill"
+                            Name = "The Tin Otter Grill"
                         },
                         new
                         {
                             Id = new Guid("11111111-1111-1111-1111-111111111104"),
                             CreatedAt = new DateTime(2024, 2, 1, 0, 0, 0, 0, DateTimeKind.Utc),
-                            Description = "Camp Kickapoo on the Guadalupe",
+                            Description = "Camp Larkspindle on the Guadalupe",
                             IsActive = true,
-                            Name = "Camp Kickapoo"
+                            Name = "Camp Larkspindle"
                         },
                         new
                         {
                             Id = new Guid("11111111-1111-1111-1111-111111111105"),
                             CreatedAt = new DateTime(2024, 2, 1, 0, 0, 0, 0, DateTimeKind.Utc),
-                            Description = "Camp Mystic Cypress Lake location",
+                            Description = "Camp Amberlight Cypress Lake location",
                             IsActive = true,
-                            Name = "Camp Mystic Cypress Lake"
+                            Name = "Camp Amberlight Cypress Lake"
                         },
                         new
                         {
                             Id = new Guid("11111111-1111-1111-1111-111111111106"),
                             CreatedAt = new DateTime(2024, 2, 1, 0, 0, 0, 0, DateTimeKind.Utc),
-                            Description = "Camp Chrysalis location",
+                            Description = "Camp Thistledown location",
                             IsActive = true,
-                            Name = "Camp Chrysalis"
+                            Name = "Camp Thistledown"
                         },
                         new
                         {
                             Id = new Guid("11111111-1111-1111-1111-111111111107"),
                             CreatedAt = new DateTime(2024, 2, 1, 0, 0, 0, 0, DateTimeKind.Utc),
-                            Description = "Mo Ranch on the Guadalupe",
+                            Description = "Bluequill Ranch on the Guadalupe",
                             IsActive = true,
-                            Name = "Mo Ranch"
+                            Name = "Bluequill Ranch"
                         },
                         new
                         {
                             Id = new Guid("11111111-1111-1111-1111-111111111108"),
                             CreatedAt = new DateTime(2024, 2, 1, 0, 0, 0, 0, DateTimeKind.Utc),
-                            Description = "Bear Creek Scout Ranch",
+                            Description = "Copperkettle Scout Ranch",
                             IsActive = true,
-                            Name = "Bear Creek Scout Ranch"
+                            Name = "Copperkettle Scout Ranch"
                         },
                         new
                         {
                             Id = new Guid("11111111-1111-1111-1111-111111111109"),
                             CreatedAt = new DateTime(2024, 2, 1, 0, 0, 0, 0, DateTimeKind.Utc),
-                            Description = "Camp Waldemar on the Guadalupe",
+                            Description = "Camp Fernwhistle on the Guadalupe",
                             IsActive = true,
-                            Name = "Camp Waldemar"
+                            Name = "Camp Fernwhistle"
                         },
                         new
                         {
                             Id = new Guid("11111111-1111-1111-1111-111111111110"),
                             CreatedAt = new DateTime(2024, 2, 1, 0, 0, 0, 0, DateTimeKind.Utc),
-                            Description = "Heart O' The Hills camp",
+                            Description = "Lanternhill Camp",
                             IsActive = true,
-                            Name = "Heart O' The Hills"
+                            Name = "Lanternhill Camp"
                         },
                         new
                         {
                             Id = new Guid("11111111-1111-1111-1111-111111111111"),
                             CreatedAt = new DateTime(2024, 2, 1, 0, 0, 0, 0, DateTimeKind.Utc),
-                            Description = "Camp Stewart for Boys",
+                            Description = "Camp Brindlewood for Boys",
                             IsActive = true,
-                            Name = "Camp Stewart"
+                            Name = "Camp Brindlewood"
                         },
                         new
                         {
                             Id = new Guid("11111111-1111-1111-1111-111111111112"),
                             CreatedAt = new DateTime(2024, 2, 1, 0, 0, 0, 0, DateTimeKind.Utc),
-                            Description = "Camp Honey Creek location",
+                            Description = "Camp Marigold Fork location",
                             IsActive = true,
-                            Name = "Camp Honey Creek"
+                            Name = "Camp Marigold Fork"
                         },
                         new
                         {
                             Id = new Guid("11111111-1111-1111-1111-111111111113"),
                             CreatedAt = new DateTime(2024, 2, 1, 0, 0, 0, 0, DateTimeKind.Utc),
-                            Description = "River Inn location",
+                            Description = "Drowsy Heron Inn location",
                             IsActive = true,
-                            Name = "River Inn"
+                            Name = "Drowsy Heron Inn"
                         },
                         new
                         {
                             Id = new Guid("11111111-1111-1111-1111-111111111114"),
                             CreatedAt = new DateTime(2024, 2, 1, 0, 0, 0, 0, DateTimeKind.Utc),
-                            Description = "Vista Camps location",
+                            Description = "Starling Camps location",
                             IsActive = true,
-                            Name = "Vista Camps"
+                            Name = "Starling Camps"
                         },
                         new
                         {
                             Id = new Guid("11111111-1111-1111-1111-111111111115"),
                             CreatedAt = new DateTime(2024, 2, 1, 0, 0, 0, 0, DateTimeKind.Utc),
-                            Description = "Criders Rodeo and Dancehall location",
+                            Description = "Pickled Boot Dancehall location",
                             IsActive = true,
-                            Name = "Criders Rodeo and Dancehall"
+                            Name = "Pickled Boot Dancehall"
                         },
                         new
                         {
                             Id = new Guid("11111111-1111-1111-1111-111111111116"),
                             CreatedAt = new DateTime(2024, 2, 1, 0, 0, 0, 0, DateTimeKind.Utc),
-                            Description = "Cypress Point location",
+                            Description = "Mossback Point location",
                             IsActive = true,
-                            Name = "Cypress Point"
+                            Name = "Mossback Point"
                         },
                         new
                         {
                             Id = new Guid("11111111-1111-1111-1111-111111111117"),
                             CreatedAt = new DateTime(2024, 2, 1, 0, 0, 0, 0, DateTimeKind.Utc),
-                            Description = "Camp La Junta location",
+                            Description = "Camp Quillfeather location",
                             IsActive = true,
-                            Name = "Camp La Junta"
+                            Name = "Camp Quillfeather"
                         },
                         new
                         {
                             Id = new Guid("11111111-1111-1111-1111-111111111118"),
                             CreatedAt = new DateTime(2024, 2, 1, 0, 0, 0, 0, DateTimeKind.Utc),
-                            Description = "Camp Mystic location",
+                            Description = "Camp Amberlight location",
                             IsActive = true,
-                            Name = "Camp Mystic"
+                            Name = "Camp Amberlight"
                         },
                         new
                         {
                             Id = new Guid("11111111-1111-1111-1111-111111111119"),
                             CreatedAt = new DateTime(2024, 2, 1, 0, 0, 0, 0, DateTimeKind.Utc),
-                            Description = "Waltonia location",
+                            Description = "Willowmere location",
                             IsActive = true,
-                            Name = "Waltonia"
+                            Name = "Willowmere"
                         },
                         new
                         {
@@ -520,49 +520,49 @@ namespace RiverSentry.Infrastructure.Migrations
                         {
                             Id = new Guid("11111111-1111-1111-1111-111111111121"),
                             CreatedAt = new DateTime(2024, 2, 1, 0, 0, 0, 0, DateTimeKind.Utc),
-                            Description = "Casa Bonita location",
+                            Description = "Casa Luneta location",
                             IsActive = true,
-                            Name = "Casa Bonita"
+                            Name = "Casa Luneta"
                         },
                         new
                         {
                             Id = new Guid("11111111-1111-1111-1111-111111111122"),
                             CreatedAt = new DateTime(2024, 2, 1, 0, 0, 0, 0, DateTimeKind.Utc),
-                            Description = "Pawnee Path Tower location",
+                            Description = "Quail Path Tower location",
                             IsActive = true,
-                            Name = "Pawnee Path Tower"
+                            Name = "Quail Path Tower"
                         },
                         new
                         {
                             Id = new Guid("11111111-1111-1111-1111-111111111123"),
                             CreatedAt = new DateTime(2024, 2, 1, 0, 0, 0, 0, DateTimeKind.Utc),
-                            Description = "El Tambo location",
+                            Description = "El Farolito location",
                             IsActive = true,
-                            Name = "El Tambo"
+                            Name = "El Farolito"
                         },
                         new
                         {
                             Id = new Guid("11111111-1111-1111-1111-111111111124"),
                             CreatedAt = new DateTime(2024, 2, 1, 0, 0, 0, 0, DateTimeKind.Utc),
-                            Description = "Sherman Mills Neighborhood location",
+                            Description = "Cobblewren Neighborhood location",
                             IsActive = true,
-                            Name = "Sherman Mills Neighborhood"
+                            Name = "Cobblewren Neighborhood"
                         },
                         new
                         {
                             Id = new Guid("11111111-1111-1111-1111-111111111125"),
                             CreatedAt = new DateTime(2024, 2, 1, 0, 0, 0, 0, DateTimeKind.Utc),
-                            Description = "Texas Lions Camp location",
+                            Description = "Camp Sunpetal location",
                             IsActive = true,
-                            Name = "Texas Lions Camp"
+                            Name = "Camp Sunpetal"
                         },
                         new
                         {
                             Id = new Guid("11111111-1111-1111-1111-111111111126"),
                             CreatedAt = new DateTime(2024, 2, 1, 0, 0, 0, 0, DateTimeKind.Utc),
-                            Description = "Hope House location",
+                            Description = "Kindle House location",
                             IsActive = true,
-                            Name = "Hope House"
+                            Name = "Kindle House"
                         });
                 });
 

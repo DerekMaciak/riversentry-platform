@@ -68,7 +68,7 @@ public sealed class SeedingTests : IAsyncLifetime
         var seed = Seed[0];
         await PretendOlderSeed(seed.Id, "Old name");
 
-        await _db.SeedAsync();
+        await _db.SeedAsync(renameExisting: true);
 
         var device = await Find(seed.Id);
         Assert.Equal(seed.Name, device!.Name);
@@ -78,6 +78,53 @@ public sealed class SeedingTests : IAsyncLifetime
         Assert.Contains("Old name", entry.OldValues);
         Assert.Contains(seed.Name, entry.NewValues);
     }
+
+    [Fact]
+    public async Task Outside_development_existing_names_are_kept_and_other_seed_changes_still_apply()
+    {
+        var seed = Seed[0];
+        var family = SeedData.GetFamilies()[0];
+        // An older seed gave this tower and family other names; nobody has touched them since.
+        await PretendOlderSeed(seed.Id, "Site tower");
+        await PretendOlderFamilySeed(family.Id, "Customer site");
+        await _db.SqlAsync($"DELETE FROM SeedBaselines WHERE EntityKey = {Seed[1].Id.ToString()}");
+        await _db.SqlAsync($"UPDATE Devices SET Name = {"Before baselines"}, Latitude = 31 WHERE Id = {Seed[1].Id}");
+
+        await _db.SeedAsync();
+
+        Assert.Equal("Site tower", (await Find(seed.Id))!.Name);
+        Assert.Equal("Before baselines", (await Find(Seed[1].Id))!.Name);
+        Assert.Equal(Seed[1].Latitude, (await Find(Seed[1].Id))!.Latitude);
+        var kept = await FindFamily(family.Id);
+        Assert.Equal("Customer site", kept.Name);
+        Assert.Null(kept.ManuallyEditedAt);
+    }
+
+    [Fact]
+    public async Task A_development_system_renames_rows_nobody_has_changed()
+    {
+        var family = SeedData.GetFamilies()[0];
+        var edited = SeedData.GetFamilies()[1];
+        await PretendOlderFamilySeed(family.Id, "Older name");
+        await _db.SqlAsync($"UPDATE Families SET Name = {"Set by an administrator"} WHERE Id = {edited.Id}");
+
+        await _db.SeedAsync(renameExisting: true);
+
+        Assert.Equal(family.Name, (await FindFamily(family.Id)).Name);
+        Assert.Equal("Set by an administrator", (await FindFamily(edited.Id)).Name);
+    }
+
+    private Task<Family> FindFamily(Guid id) =>
+        _db.QueryAsync(db => db.Families.AsNoTracking().SingleAsync(f => f.Id == id));
+
+    private Task PretendOlderFamilySeed(Guid id, string oldName) => _db.RunAsync(async db =>
+    {
+        var baseline = await db.SeedBaselines.SingleAsync(b => b.EntityKey == id.ToString());
+        var current = (await db.Families.AsNoTracking().SingleAsync(f => f.Id == id)).Name;
+        baseline.Values = baseline.Values.Replace($"\"Name\":\"{current}\"", $"\"Name\":\"{oldName}\"");
+        await db.SaveChangesAsync();
+        await db.Database.ExecuteSqlAsync($"UPDATE Families SET Name = {oldName} WHERE Id = {id}");
+    });
 
     [Fact]
     public async Task An_edit_through_the_application_survives_restarts()
@@ -174,7 +221,7 @@ public sealed class SeedingTests : IAsyncLifetime
             PerformedAt = DateTime.UtcNow, NewLatitude = 31.25, NewLongitude = -98.5
         });
 
-        await _db.SeedAsync();
+        await _db.SeedAsync(renameExisting: true);
 
         Assert.Equal(31.25, (await Find(moved.Id))!.Latitude);
         Assert.Equal(stale.Name, (await Find(stale.Id))!.Name);

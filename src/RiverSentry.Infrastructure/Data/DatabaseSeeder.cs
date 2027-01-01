@@ -12,10 +12,15 @@ namespace RiverSentry.Infrastructure.Data;
 /// Brings the database in line with <see cref="SeedData"/> at startup, for records nobody else has
 /// changed. A record a person edited or deleted is left as they left it, including on retirement.
 /// Changes are audited as the seed, and saved in one transaction.
+/// <para>
+/// The names in <see cref="SeedData"/> are invented sample names. Only a development system renames families
+/// and towers it already has; anywhere else they may be real customer sites and keep their names.
+/// </para>
 /// </summary>
 public static class DatabaseSeeder
 {
-    public static async Task SeedAsync(RiverSentryDbContext db, ILogger logger, CancellationToken ct = default)
+    public static async Task SeedAsync(
+        RiverSentryDbContext db, ILogger logger, bool renameExisting = false, CancellationToken ct = default)
     {
         db.ActorOverride = new Actor(ActorType.Seed, null, "startup seed");
         try
@@ -57,10 +62,11 @@ public static class DatabaseSeeder
                 seed.Address ??= existing.Address;
                 seed.WebsiteUrl ??= existing.WebsiteUrl;
                 seed.LogoUrl ??= existing.LogoUrl;
+                if (!renameExisting) (seed.Name, seed.Description) = (existing.Name, existing.Description);
                 run.Update(existing, seed, seed.Id.ToString());
             }
 
-            await SeedDevicesAsync(db, run, familyIds, ct);
+            await SeedDevicesAsync(db, run, familyIds, renameExisting, ct);
 
             await db.SaveChangesAsync(ct);
         }
@@ -79,7 +85,7 @@ public static class DatabaseSeeder
         });
 
     private static async Task SeedDevicesAsync(
-        RiverSentryDbContext db, Run run, HashSet<Guid> familyIds, CancellationToken ct)
+        RiverSentryDbContext db, Run run, HashSet<Guid> familyIds, bool renameExisting, CancellationToken ct)
     {
         var devices = await db.Devices.ToDictionaryAsync(d => d.Id, ct);
         var macs = devices.Values.ToDictionary(d => d.MacAddress, d => d.Id, StringComparer.OrdinalIgnoreCase);
@@ -127,6 +133,8 @@ public static class DatabaseSeeder
                     seed.Id, holder);
                 continue;
             }
+
+            if (existing is not null && !renameExisting) seed.Name = existing.Name;
 
             if (existing is null)
             {

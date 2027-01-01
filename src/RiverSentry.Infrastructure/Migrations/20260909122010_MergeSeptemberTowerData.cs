@@ -14,7 +14,7 @@ namespace RiverSentry.Infrastructure.Migrations
             migrationBuilder.InsertData(
                 table: "Families",
                 columns: new[] { "Id", "Address", "ContactEmail", "ContactPhone", "CreatedAt", "Description", "IsActive", "LogoUrl", "Name", "WebsiteUrl" },
-                values: new object[] { new Guid("11111111-1111-1111-1111-111111111128"), null, null, null, new DateTime(2024, 2, 1, 0, 0, 0, 0, DateTimeKind.Utc), "Big Springs Youth Ranch location", true, null, "Big Springs Youth Ranch", null });
+                values: new object[] { new Guid("11111111-1111-1111-1111-111111111128"), null, null, null, new DateTime(2024, 2, 1, 0, 0, 0, 0, DateTimeKind.Utc), "Tumbleseed Youth Ranch location", true, null, "Tumbleseed Youth Ranch", null });
         }
 
         /// <inheritdoc />

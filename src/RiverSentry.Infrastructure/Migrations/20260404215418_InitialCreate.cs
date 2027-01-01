@@ -252,18 +252,18 @@ namespace RiverSentry.Infrastructure.Migrations
                 columns: new[] { "Id", "Address", "ContactEmail", "ContactPhone", "CreatedAt", "Description", "IsActive", "Name" },
                 values: new object[,]
                 {
-                    { new Guid("11111111-1111-1111-1111-111111111101"), null, null, null, new DateTime(2024, 2, 1, 0, 0, 0, 0, DateTimeKind.Utc), "Main campus on the Guadalupe River", true, "Camp Mystic Guadalupe" },
-                    { new Guid("11111111-1111-1111-1111-111111111102"), null, null, null, new DateTime(2024, 2, 1, 0, 0, 0, 0, DateTimeKind.Utc), "River Run location", true, "River Run" },
-                    { new Guid("11111111-1111-1111-1111-111111111103"), null, null, null, new DateTime(2024, 2, 1, 0, 0, 0, 0, DateTimeKind.Utc), "Howdy's Bar and Chill location", true, "Howdy's Bar and Chill" },
-                    { new Guid("11111111-1111-1111-1111-111111111104"), null, null, null, new DateTime(2024, 2, 1, 0, 0, 0, 0, DateTimeKind.Utc), "Camp Kickapoo on the Guadalupe", true, "Camp Kickapoo" },
-                    { new Guid("11111111-1111-1111-1111-111111111105"), null, null, null, new DateTime(2024, 2, 1, 0, 0, 0, 0, DateTimeKind.Utc), "Camp Mystic Cypress Lake location", true, "Camp Mystic Cypress Lake" },
-                    { new Guid("11111111-1111-1111-1111-111111111106"), null, null, null, new DateTime(2024, 2, 1, 0, 0, 0, 0, DateTimeKind.Utc), "Camp Chrysalis location", true, "Camp Chrysalis" },
-                    { new Guid("11111111-1111-1111-1111-111111111107"), null, null, null, new DateTime(2024, 2, 1, 0, 0, 0, 0, DateTimeKind.Utc), "Mo Ranch on the Guadalupe", true, "Mo Ranch" },
-                    { new Guid("11111111-1111-1111-1111-111111111108"), null, null, null, new DateTime(2024, 2, 1, 0, 0, 0, 0, DateTimeKind.Utc), "Bear Creek Scout Ranch", true, "Bear Creek Scout Ranch" },
-                    { new Guid("11111111-1111-1111-1111-111111111109"), null, null, null, new DateTime(2024, 2, 1, 0, 0, 0, 0, DateTimeKind.Utc), "Camp Waldemar on the Guadalupe", true, "Camp Waldemar" },
-                    { new Guid("11111111-1111-1111-1111-111111111110"), null, null, null, new DateTime(2024, 2, 1, 0, 0, 0, 0, DateTimeKind.Utc), "Heart O' The Hills camp", true, "Heart O' The Hills" },
-                    { new Guid("11111111-1111-1111-1111-111111111111"), null, null, null, new DateTime(2024, 2, 1, 0, 0, 0, 0, DateTimeKind.Utc), "Camp Stewart for Boys", true, "Camp Stewart" },
-                    { new Guid("11111111-1111-1111-1111-111111111112"), null, null, null, new DateTime(2024, 2, 1, 0, 0, 0, 0, DateTimeKind.Utc), "Camp Honey Creek location", true, "Camp Honey Creek" }
+                    { new Guid("11111111-1111-1111-1111-111111111101"), null, null, null, new DateTime(2024, 2, 1, 0, 0, 0, 0, DateTimeKind.Utc), "Main campus on the Guadalupe River", true, "Camp Amberlight Guadalupe" },
+                    { new Guid("11111111-1111-1111-1111-111111111102"), null, null, null, new DateTime(2024, 2, 1, 0, 0, 0, 0, DateTimeKind.Utc), "Pebblewick Landing location", true, "Pebblewick Landing" },
+                    { new Guid("11111111-1111-1111-1111-111111111103"), null, null, null, new DateTime(2024, 2, 1, 0, 0, 0, 0, DateTimeKind.Utc), "The Tin Otter Grill location", true, "The Tin Otter Grill" },
+                    { new Guid("11111111-1111-1111-1111-111111111104"), null, null, null, new DateTime(2024, 2, 1, 0, 0, 0, 0, DateTimeKind.Utc), "Camp Larkspindle on the Guadalupe", true, "Camp Larkspindle" },
+                    { new Guid("11111111-1111-1111-1111-111111111105"), null, null, null, new DateTime(2024, 2, 1, 0, 0, 0, 0, DateTimeKind.Utc), "Camp Amberlight Cypress Lake location", true, "Camp Amberlight Cypress Lake" },
+                    { new Guid("11111111-1111-1111-1111-111111111106"), null, null, null, new DateTime(2024, 2, 1, 0, 0, 0, 0, DateTimeKind.Utc), "Camp Thistledown location", true, "Camp Thistledown" },
+                    { new Guid("11111111-1111-1111-1111-111111111107"), null, null, null, new DateTime(2024, 2, 1, 0, 0, 0, 0, DateTimeKind.Utc), "Bluequill Ranch on the Guadalupe", true, "Bluequill Ranch" },
+                    { new Guid("11111111-1111-1111-1111-111111111108"), null, null, null, new DateTime(2024, 2, 1, 0, 0, 0, 0, DateTimeKind.Utc), "Copperkettle Scout Ranch", true, "Copperkettle Scout Ranch" },
+                    { new Guid("11111111-1111-1111-1111-111111111109"), null, null, null, new DateTime(2024, 2, 1, 0, 0, 0, 0, DateTimeKind.Utc), "Camp Fernwhistle on the Guadalupe", true, "Camp Fernwhistle" },
+                    { new Guid("11111111-1111-1111-1111-111111111110"), null, null, null, new DateTime(2024, 2, 1, 0, 0, 0, 0, DateTimeKind.Utc), "Lanternhill Camp", true, "Lanternhill Camp" },
+                    { new Guid("11111111-1111-1111-1111-111111111111"), null, null, null, new DateTime(2024, 2, 1, 0, 0, 0, 0, DateTimeKind.Utc), "Camp Brindlewood for Boys", true, "Camp Brindlewood" },
+                    { new Guid("11111111-1111-1111-1111-111111111112"), null, null, null, new DateTime(2024, 2, 1, 0, 0, 0, 0, DateTimeKind.Utc), "Camp Marigold Fork location", true, "Camp Marigold Fork" }
                 });
 
             migrationBuilder.InsertData(

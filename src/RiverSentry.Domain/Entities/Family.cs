@@ -7,7 +7,7 @@ public class Family
 {
     public Guid Id { get; set; }
 
-    /// <summary>Family name (e.g., "Camp La Junta")</summary>
+    /// <summary>Family name (e.g., "Camp Quillfeather")</summary>
     public string Name { get; set; } = string.Empty;
 
     /// <summary>Description of the family/location</summary>
