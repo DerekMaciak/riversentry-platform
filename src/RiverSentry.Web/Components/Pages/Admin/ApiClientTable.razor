@@ -6,7 +6,7 @@
 
 <AdminFrame Heading="Licensed clients" Phase="Phase" Stale="Stale" LoadedAt="LoadedAt" OnRetry="ReloadAsync">
     <p class="small muted">A change here keeps the client's keys and takes effect at once. Keys, webhooks and revoking are on the client's page. Clients are not deleted.</p>
-    <ActionNote Error="@ActionError" Done="@ActionDone" />
+    <ActionNote Error="@ActionError" Done="@ActionDone" Toast="true" />
     @if (_issued is not null)
     {
         <section class="card stack" data-testid="issued-key">

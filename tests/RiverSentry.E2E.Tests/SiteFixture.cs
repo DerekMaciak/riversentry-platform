@@ -91,13 +91,28 @@ public class SiteFixture : IAsyncLifetime
         return Convert.ToBase64String(key.ExportPkcs8PrivateKey());
     }
 
-    private static Task<AppProcess> StartWebAsync(string apiBaseUrl) =>
+    private static Task<AppProcess> StartWebAsync(string apiBaseUrl, string assistantUrl = "") =>
         AppProcess.StartAsync("RiverSentry.Web", new Dictionary<string, string>
         {
             ["ASPNETCORE_ENVIRONMENT"] = "Testing",
             ["Authentication__Test__Enabled"] = "true",
-            ["Api__BaseUrl"] = apiBaseUrl
+            ["Api__BaseUrl"] = apiBaseUrl,
+            ["Assistant__Url"] = assistantUrl
         });
+
+    /// <summary>A second website that has an assistant service, answering with the stand-in that is not an AI.</summary>
+    public async Task<(AppProcess Web, AppProcess Assistant)> StartWithAssistantAsync(string store)
+    {
+        var assistant = await AppProcess.StartAsync("RiverSentry.Assistant", new Dictionary<string, string>
+        {
+            ["ASPNETCORE_ENVIRONMENT"] = "Testing",
+            ["Assistant__PlatformUrl"] = _api!.BaseUrl,
+            ["Assistant__Provider"] = "StandIn",
+            ["Assistant__DatabasePath"] = store,
+            ["Assistant__PerMinute"] = "1000"
+        });
+        return (await StartWebAsync(_api.BaseUrl, assistant.BaseUrl), assistant);
+    }
 
     /// <summary>A second website whose API cannot be reached.</summary>
     public Task<AppProcess> StartCutOffWebAsync() => StartWebAsync("http://127.0.0.1:9");

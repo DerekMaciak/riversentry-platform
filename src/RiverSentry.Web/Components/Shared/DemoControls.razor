@@ -15,13 +15,15 @@
             <p role="status">
                 @(!status.Loaded ? "Not loaded."
                     : $"Loaded: {status.Towers} demo towers and {status.Guards} River Guards in {status.Families} families.")
-                @(status.Sounding > 0 ? $" Flood playing: {status.Sounding} sounding." : status.Step > 0 ? " Flood starting." : "")
+                @(status.Sounding > 0 ? $" Flood playing: {status.Sounding} sounding." : status.Playing || status.Step > 0 ? " Flood starting." : "")
             </p>
         }
-        <ActionNote Error="@_error" Done="@_done" />
+        @* The flood's own messages stay here, with the buttons that stop it. *@
+        <ActionNote Error="@_error" Done="@_done"
+                    Toast="@(_done == DoneText(DemoJobDto.Load) || _done == DoneText(DemoJobDto.Remove))" />
         <div class="actions">
             <button type="button" class="btn" disabled="@(_busy || working)" @onclick="() => RunAsync(DemoJobDto.Load)">Load demo data</button>
-            @if (status.Step > 0 || status.Sounding > 0)
+            @if (status.Playing || status.Step > 0 || status.Sounding > 0)
             {
                 <button type="button" class="btn primary" disabled="@(_busy || working)" @onclick="() => RunAsync(DemoJobDto.Stop)">Stop flood</button>
             }
@@ -30,14 +32,14 @@
         </div>
         @if (working)
         {
-            <p class="small muted" role="status">
+            <BusyNote>
                 Still @Doing(_job!.Kind): @(_job.Stage). @_job.Seconds seconds so far. You may leave this page; it carries on.
                 @(_lost ? "The service is not answering just now, so this may be out of date. Still checking." : "")
-            </p>
+            </BusyNote>
         }
         else if (_busy)
         {
-            <p class="small muted" role="status">Asking the service.</p>
+            <BusyNote>Asking the service.</BusyNote>
         }
     </section>
 

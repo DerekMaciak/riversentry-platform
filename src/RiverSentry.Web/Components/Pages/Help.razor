@@ -1,0 +1,58 @@
+@page "/help"
+@using RiverSentry.Help
+@inject HelpService Topics
+@inject Session Session
+@inject ShellState Shell
+@inject PageInfo Info
+
+<PageTitle>Help · River Sentry</PageTitle>
+
+<h1>Help</h1>
+<p class="muted">Help does not know the state of any tower. Look at the tower's own page for that.</p>
+
+@if (_audience is null)
+{
+    <p role="status">Loading…</p>
+}
+else
+{
+    var chosen = Id is null ? null : Topics.Get(Id, _audience);
+    if (chosen is not null)
+    {
+        <article class="card help-topic">
+            <h2>@chosen.Title</h2>
+            <HelpText Topic="chosen" />
+            <a href="@Shell.Href("help")">All topics</a>
+        </article>
+    }
+    else
+    {
+        if (Id is not null)
+        {
+            <p role="status">That topic was not found, or needs different access.</p>
+        }
+        <label class="field" for="help-search"><span>Search help</span></label>
+        <input id="help-search" type="search" maxlength="200" @bind="_query" @bind:event="oninput" />
+        var found = Topics.Search(_query, _audience);
+        <p role="status">@(found.Count == 1 ? "1 topic" : $"{found.Count} topics")</p>
+        <ul class="help-list">
+            @foreach (var topic in found)
+            {
+                <li @key="topic.Id"><a href="@Shell.Href("help?topic=" + topic.Id)">@topic.Title</a></li>
+            }
+        </ul>
+    }
+}
+
+@code {
+    [SupplyParameterFromQuery(Name = "topic")] public string? Id { get; set; }
+
+    private HelpAudience? _audience;
+    private string _query = "";
+
+    protected override async Task OnInitializedAsync()
+    {
+        Info.Set("Help", "", false);
+        _audience = await Audience.ForAsync(Session);
+    }
+}

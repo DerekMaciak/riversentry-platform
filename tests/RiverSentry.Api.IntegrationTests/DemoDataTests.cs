@@ -369,6 +369,18 @@ public sealed class DemoDataTests : IAsyncLifetime
         Assert.Equal(0, await _host.DbAsync(db => db.RemoteCommands.CountAsync()));
     }
 
+    // The first step can take many seconds to write: the website must offer "Stop flood" all that time.
+    [Fact]
+    public async Task A_flood_is_reported_as_playing_as_soon_as_play_is_answered()
+    {
+        await LoadAsync();
+        (await Admin.PostAsync("api/v1/admin/demo/flood", null)).EnsureSuccessStatusCode();
+        Assert.True((await Admin.GetFromJsonAsync<DemoStatusDto>("api/v1/demo"))!.Playing);
+
+        (await Admin.DeleteAsync("api/v1/admin/demo/flood")).EnsureSuccessStatusCode();
+        Assert.False((await Admin.GetFromJsonAsync<DemoStatusDto>("api/v1/demo"))!.Playing);
+    }
+
     [Fact]
     public async Task The_flood_follows_the_trigger_links_and_is_not_passed_on()
     {

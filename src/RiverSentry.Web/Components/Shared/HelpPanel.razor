@@ -1,0 +1,88 @@
+@using RiverSentry.Help
+@implements IDisposable
+@inject HelpPanelState Panel
+@inject HelpService Help
+@inject ShellState Shell
+@inject Session Session
+@inject NavigationManager Nav
+@inject IJSRuntime JS
+
+@if (!Shell.IsReleasedApp)
+{
+    @* Always present, so that the buttons' aria-controls points at something. *@
+    <aside id="rs-help" class="help-panel" aria-label="@(Panel.Tab == HelpPanelState.Ask ? "Assistant" : "Help")" tabindex="-1" hidden="@(Panel.Tab is null)">
+        <div class="help-head">
+            <h2>@(Panel.Tab == HelpPanelState.Ask ? "Ask" : "Help")</h2>
+            <button type="button" class="btn help-close" @onclick="() => Panel.Show(null)">Close</button>
+        </div>
+        <div class="help-body" hidden="@(Panel.Tab != HelpPanelState.Help)">
+            @if (_topics.Count == 0)
+            {
+                <p>There is no help for this page yet.</p>
+            }
+            else
+            {
+                <h3 class="help-title">@_topics[0].Title</h3>
+                <HelpText Topic="_topics[0]" />
+                @foreach (var topic in _topics.Skip(1))
+                {
+                    <details @key="topic.Id">
+                        <summary>@topic.Title</summary>
+                        <HelpText Topic="topic" />
+                    </details>
+                }
+            }
+            <p><a href="@Shell.Href("help")">All help topics</a></p>
+        </div>
+        @* Kept while hidden, so that a conversation survives a look at help. *@
+        <div class="help-body" hidden="@(Panel.Tab != HelpPanelState.Ask)">
+            @if (_asked)
+            {
+                <AskPanel />
+            }
+        </div>
+    </aside>
+}
+
+@code {
+    private IReadOnlyList<HelpTopic> _topics = [];
+    private string? _was;
+    private bool _asked;
+
+    protected override async Task OnInitializedAsync()
+    {
+        Panel.Changed += OnChanged;
+        Nav.LocationChanged += OnNavigated;
+        await ReadAsync();
+    }
+
+    private async Task ReadAsync() =>
+        _topics = Help.ForRoute("/" + Nav.ToBaseRelativePath(Nav.Uri), await Audience.ForAsync(Session));
+
+    private void OnChanged() => _ = InvokeAsync(async () =>
+    {
+        var closedFrom = Panel.Tab is null ? _was : null;
+        var opened = Panel.Tab is not null && _was is null;
+        _was = Panel.Tab;
+        _asked |= Panel.Tab == HelpPanelState.Ask;
+        if (Panel.Tab is not null) await ReadAsync();
+        StateHasChanged();
+        // Focus goes into the panel when it opens and back to its button when it closes.
+        if (opened) await JS.InvokeVoidAsync("rsFocusSelector", "#rs-help");
+        if (closedFrom is not null) await JS.InvokeVoidAsync("rsFocusSelector", $"[data-help-tab=\"{closedFrom}\"]");
+    });
+
+    private void OnNavigated(object? sender, Microsoft.AspNetCore.Components.Routing.LocationChangedEventArgs e) => _ = InvokeAsync(async () =>
+    {
+        // Where the panel is a sheet it would hide the page just asked for.
+        if (Panel.Tab is not null && await JS.InvokeAsync<bool>("rsIsNarrow")) Panel.Show(null);
+        await ReadAsync();
+        StateHasChanged();
+    });
+
+    public void Dispose()
+    {
+        Panel.Changed -= OnChanged;
+        Nav.LocationChanged -= OnNavigated;
+    }
+}

@@ -5,13 +5,14 @@
 <PageTitle>Map - River Sentry</PageTitle>
 
 <PageFrame Phase="Phase" Stale="Stale" LoadedAt="LoadedAt" OnRetry="ReloadAsync" LoadingTitle="Loading tower status…">
-    <div class="pagehead">
-        <h1>Map</h1>
-        @if (Family is not null)
-        {
-            <button type="button" class="btn" @onclick='() => Shell.Go("map")'>Show all towers</button>
-        }
-    </div>
+    <PageHeader Title="Map">
+        <Actions>
+            @if (Family is not null)
+            {
+                <button type="button" class="btn" @onclick='() => Shell.Go("map")'>Show all towers</button>
+            }
+        </Actions>
+    </PageHeader>
     <section class="card">
         @if (Family is not null)
         {

@@ -73,7 +73,7 @@
 .rs-mud .rs-changes th, .rs-mud .rs-changes td { border: 1px solid var(--line); padding: 4px 6px; text-align: left; vertical-align: top; overflow-wrap: anywhere; white-space: pre-wrap; }
 .rs-mud .rs-changes th:first-child { width: 30%; }
 
-.rs-tabs { display: flex; overflow-x: auto; gap: 4px; margin-bottom: 16px; border-bottom: 1px solid var(--line); }
+.rs-tabs { display: flex; flex-wrap: wrap; gap: 4px; margin-bottom: 16px; border-bottom: 1px solid var(--line); }
 .rs-mud .rs-grid > p { margin-top: 8px; }
 .rs-tabs a { display: inline-flex; flex: none; align-items: center; justify-content: center; min-width: 56px; min-height: 48px; padding: 0 12px; border-bottom: 3px solid transparent; color: var(--text2); text-decoration: none; white-space: nowrap; }
 .rs-tabs a:hover { color: var(--text); background: var(--surface2); }

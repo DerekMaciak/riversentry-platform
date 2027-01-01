@@ -20,7 +20,7 @@ public sealed class DemoStatusController(
     {
         if (!gate.Enabled) return new DemoStatusDto(false, 0, 0, 0, 0, 0, DemoFlood.Steps);
         var held = await demo.StatusAsync(ct);
-        return new DemoStatusDto(true, held.Families, held.Towers, held.Guards, held.Sounding, flood.Step, DemoFlood.Steps);
+        return new DemoStatusDto(true, held.Families, held.Towers, held.Guards, held.Sounding, flood.Step, DemoFlood.Steps, flood.Playing);
     }
 }
 

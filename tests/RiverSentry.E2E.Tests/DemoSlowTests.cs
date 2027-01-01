@@ -55,6 +55,10 @@ public sealed class DemoSlowTests(DemoSiteFixture site, Xunit.Abstractions.ITest
             Assert.DoesNotContain("is loaded and calm", said);
             Assert.DoesNotContain("is removed", said);
             Assert.Contains("Still", said);
+            // The words are the announcement; the turning ring beside them is for the eye.
+            await Expect(page.Locator(".demo-controls [role=status] .spinner[aria-hidden=true]")).ToBeVisibleAsync();
+            if (Environment.GetEnvironmentVariable("RIVERSENTRY_E2E_SCREENSHOTS") is { Length: > 0 } shots)
+                await page.Locator(".demo-controls").ScreenshotAsync(new() { Path = Path.Combine(shots, "demo-busy.png") });
             await hold.RollbackAsync();
             return 0;
         });

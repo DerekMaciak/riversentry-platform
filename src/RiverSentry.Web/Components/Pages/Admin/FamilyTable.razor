@@ -5,7 +5,7 @@
 
 <AdminFrame Heading="Families" Phase="Phase" Stale="Stale" LoadedAt="LoadedAt" OnRetry="ReloadAsync">
     <p class="small muted">Families are not deleted: mark one as not in use. Its towers and people stay as they are.</p>
-    <ActionNote Error="@ActionError" Done="@ActionDone" />
+    <ActionNote Error="@ActionError" Done="@ActionDone" Toast="true" />
     <RsDataGrid T="AdminFamilyDto" @ref="_grid" Load="LoadPageAsync" SortOptions="Sorts">
         <Filters><RsChoice Label="In use" Dense="true" Value="@_active" ValueChanged="FilterAsync" Options="InUse" /></Filters>
         <Actions><MudButton Variant="Variant.Filled" Color="Color.Primary" OnClick="New">Add family</MudButton></Actions>

@@ -1,0 +1,52 @@
+name: Deploy assistant to development
+
+# Run by hand, from dev, once the web app and its role exist (docs/assistant-design.md). It creates nothing.
+# The ids and addresses below are not secrets.
+
+on:
+  workflow_dispatch:
+
+permissions:
+  id-token: write
+  contents: read
+
+env:
+  APP: riversentry-assistant-dev
+  GROUP: rg-riversentry-dev
+
+jobs:
+  deploy:
+    if: github.ref == 'refs/heads/dev'
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+
+      - uses: actions/setup-dotnet@v4
+        with:
+          dotnet-version: '10.0.x'
+
+      - name: Publish
+        run: dotnet publish src/RiverSentry.Assistant/RiverSentry.Assistant.csproj -c Release -o ./publish/assistant --self-contained -r linux-x64
+
+      - uses: azure/login@v2
+        with:
+          client-id: fea9976f-92f9-415e-a4f8-1cb504730052
+          tenant-id: 1c7cec92-34e2-4df2-84c6-42dd982047d0
+          subscription-id: 66c8b4d5-7fae-4472-a5fb-feda9221ab0f
+
+      - name: Settings
+        run: |
+          az webapp config appsettings set -g "$GROUP" -n "$APP" -o none --settings \
+            Assistant__PlatformUrl=https://riversentry-api-dev.azurewebsites.net \
+            Assistant__Provider=AzureOpenAI \
+            Assistant__Endpoint=https://riversentry-ai-dev.cognitiveservices.azure.com/ \
+            Assistant__Deployment=chat
+
+      - name: Deploy
+        uses: azure/webapps-deploy@v3
+        with:
+          app-name: ${{ env.APP }}
+          package: ./publish/assistant
+
+      - name: Check it answers
+        run: curl -sf --retry 10 --retry-delay 15 --retry-all-errors "https://$APP.azurewebsites.net/health"

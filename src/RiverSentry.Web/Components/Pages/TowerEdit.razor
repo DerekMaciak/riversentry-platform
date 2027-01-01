@@ -5,7 +5,7 @@
 
 <PageFrame Phase="Phase" Stale="Stale" LoadedAt="LoadedAt" OnRetry="ReloadAsync" NotFoundTitle="Tower not found"
            BackPath="towers" BackText="Back to towers">
-    <h1>Edit @_tower!.Name</h1>
+    <PageHeader Title="@($"Edit {_tower!.Name}")" />
     <form class="stack" @onsubmit="SaveAsync">
         <section class="card stack">
         <h2>The tower</h2>
@@ -45,7 +45,7 @@
             </label>
             </section>
         }
-        <ActionNote Error="@ActionError" Done="@ActionDone" />
+        <ActionNote Error="@ActionError" Done="@ActionDone" Toast="true" />
         <div class="actions">
             <SaveButton Saving="Saving" />
             @if (!Shell.IsShell)

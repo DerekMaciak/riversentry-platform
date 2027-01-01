@@ -6,7 +6,7 @@
 <PageTitle>Locations - River Sentry</PageTitle>
 
 <PageFrame Phase="Phase" Stale="Stale" LoadedAt="LoadedAt" OnRetry="ReloadAsync">
-    <div class="pagehead"><h1>Locations</h1><span class="badge plain">@_locations.Count</span></div>
+    <PageHeader Title="Locations" Count="_locations.Count" />
 
     <div class="card-grid locations-grid">
         @foreach (var location in _locations)

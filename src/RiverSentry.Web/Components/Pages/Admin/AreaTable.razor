@@ -5,7 +5,7 @@
 
 <AdminFrame Heading="Areas" Phase="Phase" Stale="Stale" LoadedAt="LoadedAt" OnRetry="ReloadAsync">
     <p class="small muted">Areas are not deleted: mark one as not in use. Which families are in an area is set on the area's page.</p>
-    <ActionNote Error="@ActionError" Done="@ActionDone" />
+    <ActionNote Error="@ActionError" Done="@ActionDone" Toast="true" />
     <RsDataGrid T="AdminAreaDto" @ref="_grid" Load="LoadPageAsync" SortOptions="Sorts">
         <Filters><RsChoice Label="In use" Dense="true" Value="@_active" ValueChanged="FilterAsync" Options="InUse" /></Filters>
         <Actions><MudButton Variant="Variant.Filled" Color="Color.Primary" OnClick="New">Add area</MudButton></Actions>

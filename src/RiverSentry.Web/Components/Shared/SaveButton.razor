@@ -1,5 +1,5 @@
 @* The one submit button of a form: it says it is saving, and cannot be pressed twice. *@
-<button type="submit" class="btn @(Primary ? "primary" : "")" disabled="@(Saving || Disabled)">@(Saving ? "Saving…" : Text)</button>
+<button type="submit" class="btn @(Primary ? "primary" : "")" disabled="@(Saving || Disabled)">@if (Saving) { <Spinner /> }@(Saving ? "Saving…" : Text)</button>
 
 @code {
     [Parameter, EditorRequired] public bool Saving { get; set; }

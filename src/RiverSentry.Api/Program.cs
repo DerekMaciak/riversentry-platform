@@ -1,5 +1,7 @@
 using Microsoft.AspNetCore.Authorization;
+using System.IO.Compression;
 using Microsoft.AspNetCore.HttpOverrides;
+using Microsoft.AspNetCore.ResponseCompression;
 using Microsoft.EntityFrameworkCore;
 using RiverSentry.Api.Demo;
 using RiverSentry.Api.Hubs;
@@ -22,6 +24,7 @@ builder.Services.AddInfrastructure(connectionString);
 // Who made a change, for the audit log
 builder.Services.AddHttpContextAccessor();
 builder.Services.AddScoped<ICurrentActor, HttpCurrentActor>();
+builder.Services.AddSingleton<RiverSentry.Help.HelpService>();
 
 // Sign-in (Entra External ID), permissions and limits
 builder.AddRiverSentryAuthentication();
@@ -75,6 +78,12 @@ builder.AddRiverSentryLicensing();
 
 // API
 builder.Services.AddControllers();
+
+// Tower lists are large and compress to a tenth. Only clients that ask for it get it compressed; the
+// fastest level, because the processor is the scarce thing.
+builder.Services.AddResponseCompression(options => options.EnableForHttps = true);
+builder.Services.Configure<BrotliCompressionProviderOptions>(o => o.Level = CompressionLevel.Fastest);
+builder.Services.Configure<GzipCompressionProviderOptions>(o => o.Level = CompressionLevel.Fastest);
 builder.Services.AddOpenApi();
 
 // Health checks — used by Azure Always On and external monitors to keep the app warm
@@ -137,6 +146,7 @@ app.Use((context, next) =>
 if (!app.Environment.IsDevelopment()) app.UseHsts();
 
 app.UseHttpsRedirection();
+app.UseResponseCompression();
 app.UseRouting();
 app.UseCors("AllowClients");
 app.UseAuthentication();

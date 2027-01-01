@@ -1,0 +1,6 @@
+@* What is being done now, with the busy mark. The words are the announcement. *@
+<p class="small muted" role="status"><Spinner />@ChildContent</p>
+
+@code {
+    [Parameter, EditorRequired] public RenderFragment ChildContent { get; set; } = default!;
+}

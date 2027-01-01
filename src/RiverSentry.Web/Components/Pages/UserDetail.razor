@@ -6,7 +6,7 @@
 <PageFrame Phase="Phase" Stale="Stale" LoadedAt="LoadedAt" OnRetry="ReloadAsync" NotFoundTitle="Account not found"
            BackPath="users" BackText="Back to users">
     @{ var user = _user!; }
-    <h1>@Name</h1>
+    <PageHeader Title="@Name" />
     <p class="muted">@(user.Email ?? "No verified email") · account since @Clock.Date(user.CreatedAt)</p>
 
     <section class="card stack">
@@ -68,7 +68,7 @@
         {
             <p class="small muted">On @ScopeName, @Name will be able to @Words.Allows(_role).@(_scope[0] == 'a' ? " Through an area, private units can only be viewed." : "")</p>
         }
-        <ActionNote Error="@ActionError" Done="@ActionDone" />
+        <ActionNote Error="@ActionError" Done="@ActionDone" Toast="true" />
         <div class="actions"><SaveButton Saving="Saving" Disabled="@(_scope.Length == 0)" Text="Give access" /></div>
     </form>
 

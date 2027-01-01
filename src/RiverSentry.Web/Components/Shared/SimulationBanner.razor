@@ -3,6 +3,7 @@
 @inject PlatformApi Api
 @inject NavigationManager Nav
 @inject LiveUpdates Updates
+@inject LiveCircuit Circuit
 
 @* Above every page while a demo flood is playing, so that nobody takes it for a real one. It is absent on any
    system that does not allow demo data. *@
@@ -26,6 +27,7 @@
     {
         Nav.LocationChanged += OnNavigated;
         Updates.Changed += OnChanged;
+        Circuit.Reconnected += OnChanged;
         await ReadAsync();
         _ = RepeatAsync();
     }
@@ -59,14 +61,18 @@
     private void OnNavigated(object? sender, Microsoft.AspNetCore.Components.Routing.LocationChangedEventArgs e) =>
         _ = RefreshAsync();
 
-    private void OnChanged() => _ = RefreshAsync();
+    private void OnChanged()
+    {
+        if (Circuit.Connected) _ = RefreshAsync();
+    }
 
     private async Task RepeatAsync()
     {
-        using var timer = new PeriodicTimer(TimeSpan.FromSeconds(10));
+        using var timer = new PeriodicTimer(TimeSpan.FromSeconds(30));
         try
         {
-            while (!_off && await timer.WaitForNextTickAsync(_closed.Token)) await RefreshAsync();
+            while (!_off && await timer.WaitForNextTickAsync(_closed.Token))
+                if (Circuit.Connected) await RefreshAsync();
         }
         catch (Exception ex) when (ex is OperationCanceledException or ObjectDisposedException)
         {
@@ -77,6 +83,7 @@
     {
         Nav.LocationChanged -= OnNavigated;
         Updates.Changed -= OnChanged;
+        Circuit.Reconnected -= OnChanged;
         _closed.Cancel();
     }
 }
