@@ -67,6 +67,10 @@ number just inside budget is not good enough there.
 - Index what is filtered and ordered by. Tables that only grow (reports, audit, incidents) decide tomorrow's
   speed; test with history, not a fresh database.
 - Writes still go through the context (audit): no `ExecuteUpdate`.
+- EF command logging stays at Warning in the deployed API: every statement at Information was 2 MB of log a
+  minute on DEV. To count statements locally, start the API with
+  `env "Logging__LogLevel__Microsoft.EntityFrameworkCore.Database.Command=Information" dotnet run ...`.
+- Measure demo Load, flood and calm too: a few seconds here is minutes on a 5 DTU database.
 
 **Leaflet maps (~700 towers)**
 - Pins are grouped (`mapClusters.js`); redraw only what changed, and do not send unchanged markers.

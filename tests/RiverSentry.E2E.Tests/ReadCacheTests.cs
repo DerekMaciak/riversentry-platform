@@ -96,6 +96,22 @@ public class ReadCacheTests
     }
 
     [Fact]
+    public async Task A_read_that_asks_for_now_goes_to_the_api_and_drops_what_was_held()
+    {
+        var api = new Api();
+        var client = Client(new ReadCache(), api);
+        await ReadAsync(client, "api/v1/towers", "ann");
+
+        using var request = new HttpRequestMessage(HttpMethod.Get, "api/v1/towers");
+        request.Options.Set(ReadCache.Fresh, true);
+        request.Headers.Add("Authorization", "Bearer ann");
+        using var now = await client.SendAsync(request);
+
+        Assert.Equal("answer 2", await now.Content.ReadAsStringAsync());
+        Assert.Equal("answer 3", await ReadAsync(client, "api/v1/towers", "ann"));
+    }
+
+    [Fact]
     public async Task Other_reads_are_always_asked()
     {
         var api = new Api();

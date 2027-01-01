@@ -38,6 +38,9 @@ public sealed class ReadCache(TimeSpan? keepFor = null)
 
     public DelegatingHandler Handler() => new Sharing(this);
 
+    /// <summary>Set on a request that must be answered by the API now, not by what is held.</summary>
+    public static readonly HttpRequestOptionsKey<bool> Fresh = new("rs-fresh");
+
     private static string Key(HttpRequestMessage request)
     {
         string Header(string name) =>
@@ -66,7 +69,10 @@ public sealed class ReadCache(TimeSpan? keepFor = null)
                 }
             }
 
-            if (!Shared.Contains(request.RequestUri!.AbsolutePath))
+            // What was held was found wanting, so it answers nobody else either.
+            if (request.Options.TryGetValue(Fresh, out var fresh) && fresh) cache.Clear();
+
+            if (!Shared.Contains(request.RequestUri!.AbsolutePath) || fresh)
                 return await base.SendAsync(request, cancellationToken);
 
             var held = cache._held;
