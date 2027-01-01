@@ -172,7 +172,7 @@ details, or private residential devices (RG-1A).
   `Condition.All`, the same as the tower list; River Guards counted separately and said so). Beside it,
   or in a bottom sheet under 1000px: who was warned and when, the towers, following, incidents.
   An alarm from a tower not heard lately says its current state is not known, and keeps the alarm colour.
-  The released store app (`?shell=mobile` without `appv`) keeps the earlier Overview (`ReleasedOverview`).
+  The released store app (`?shell=mobile` without `appv`) keeps the earlier Overview and monitor (`ReleasedOverview`, `ReleasedMonitor`).
 - **Flood playback.** Under the map during an alarm and for past ones still stored: families light up in
   the order warned. Looking back is framed and labelled "REPLAY ... Not the current state", with "Back
   to live". A new real alarm ends a replay, and while a real alarm is on only real events can be
