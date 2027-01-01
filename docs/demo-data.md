@@ -14,16 +14,20 @@ request is refused with 403 and nothing is written.
 On **Data tables** (`/admin`), for River Sentry administrators.
 
 - **Load demo data** adds what is missing and puts the demo back to calm. Trigger links people set are kept.
-- **Play flood** moves a flood from the head of the forks to Comfort in 24 steps, about two minutes. It can be
+- **Play flood** moves a flood from the head creeks down the river in 24 steps, about two minutes. It can be
   played again. **Stop flood** returns to calm; a flood left on ends by itself after 30 minutes.
 - **Remove demo data** deletes the demo towers, families, areas, alarms and trigger links. The audit log and
   the table history keep the record that they were there.
 
 ## What is in it
 
-600 towers in 20 families of 5 to 180 along the Guadalupe in Kerr County and two side creeks, and 60 River
-Guards in 12 of them. The river is real; every site and name is invented. Every demo row has an id beginning
+600 towers in 20 families of 5 to 180 along the Guadalupe downstream of Comfort and the creeks that join it,
+and 60 River Guards in 12 of them. The river is real; every site and name is invented. Every demo row has an id beginning
 `de300000-`, a name beginning "Demo", and the towers are marked simulated and private.
+
+Load only adds what is missing: it never moves a demo tower or renames a demo family or area already loaded.
+After the plan changes, use **Remove demo data** and then **Load demo data**. Remove also deletes trigger links
+people set on demo families.
 
 ## Rules it keeps
 

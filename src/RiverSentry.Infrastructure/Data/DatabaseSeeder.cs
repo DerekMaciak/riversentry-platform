@@ -13,9 +13,9 @@ namespace RiverSentry.Infrastructure.Data;
 /// changed. A record a person edited or deleted is left as they left it, including on retirement.
 /// Changes are audited as the seed, and saved in one transaction.
 /// <para>
-/// The names and positions in <see cref="SeedData"/> are invented sample values. Only a development system
-/// renames families and towers, or moves towers, that it already has; anywhere else they may be real customer
-/// sites and keep their names and positions.
+/// The names, positions and heights in <see cref="SeedData"/> are invented sample values. Only a development system
+/// renames families and towers, or changes the position or heights of towers, that it already has; anywhere else
+/// they may be real customer sites and keep what they have.
 /// </para>
 /// </summary>
 public static class DatabaseSeeder
@@ -148,11 +148,10 @@ public static class DatabaseSeeder
             }
             else
             {
-                // Outside development the seed keeps giving the position it last wrote, so no tower moves and one
-                // moved by hand still counts as edited. Done after the check above, which needs the new position.
-                if (!developmentSystem)
-                    (seed.Latitude, seed.Longitude) =
-                        run.SeededPosition(key) ?? (existing.Latitude, existing.Longitude);
+                // Outside development the seed keeps giving the position and heights it last wrote, so no tower moves
+                // and one changed by hand still counts as edited. Done after the check above, which needs the new
+                // position.
+                if (!developmentSystem) run.KeepSiteValues(seed, existing, key);
                 run.Update(existing, seed, key, trustWithoutBaseline: true);
             }
         }
@@ -165,12 +164,25 @@ public static class DatabaseSeeder
 
         public bool HasBaseline<T>(string key) => baselines.ContainsKey((typeof(T).Name, key));
 
-        public (double Latitude, double Longitude)? SeededPosition(string key)
+        /// <summary>
+        /// Gives the seed record what was last written for where the tower stands, or what the row has where
+        /// nothing was.
+        /// </summary>
+        public void KeepSiteValues(Device seed, Device existing, string key)
         {
-            if (!baselines.TryGetValue((nameof(Device), key), out var baseline)) return null;
-            var written = JsonSerializer.Deserialize<Dictionary<string, string?>>(baseline.Values)!;
-            return (double.Parse(written[nameof(Device.Latitude)]!, CultureInfo.InvariantCulture),
-                double.Parse(written[nameof(Device.Longitude)]!, CultureInfo.InvariantCulture));
+            var written = baselines.TryGetValue((nameof(Device), key), out var baseline)
+                ? JsonSerializer.Deserialize<Dictionary<string, string?>>(baseline.Values)!
+                : [];
+            double? Kept(string field, double? current) => !written.TryGetValue(field, out var was)
+                ? current
+                : was is null ? null : double.Parse(was, CultureInfo.InvariantCulture);
+
+            seed.Latitude = Kept(nameof(Device.Latitude), existing.Latitude) ?? existing.Latitude;
+            seed.Longitude = Kept(nameof(Device.Longitude), existing.Longitude) ?? existing.Longitude;
+            seed.Altitude = Kept(nameof(Device.Altitude), existing.Altitude);
+            seed.Elevation = Kept(nameof(Device.Elevation), existing.Elevation);
+            seed.WaterElevation = Kept(nameof(Device.WaterElevation), existing.WaterElevation);
+            seed.HeightAboveWater = Kept(nameof(Device.HeightAboveWater), existing.HeightAboveWater);
         }
 
         public void Forget<T>(string key)

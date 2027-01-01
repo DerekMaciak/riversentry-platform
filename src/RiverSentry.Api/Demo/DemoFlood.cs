@@ -6,7 +6,7 @@ using RiverSentry.Api.Notifications;
 namespace RiverSentry.Api.Demo;
 
 /// <summary>
-/// Plays the flood a step at a time, from the head of the river to Comfort, and can be played again. While it
+/// Plays the flood a step at a time, from the head creeks down the river, and can be played again. While it
 /// is in use it also keeps the demo towers current. Nothing runs where demo data is not allowed.
 /// </summary>
 public sealed class DemoFlood(

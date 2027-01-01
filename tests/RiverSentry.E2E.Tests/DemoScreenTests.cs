@@ -49,7 +49,7 @@ public sealed class DemoScreenTests(DemoSiteFixture site, Xunit.Abstractions.ITe
         clock.Restart();
         await page.GetByRole(AriaRole.Button, new() { Name = "Play flood" }).ClickAsync();
         await Expect(page.Locator(".simulation-banner")).ToBeVisibleAsync(new() { Timeout = 60_000 });
-        // The steps end with the front at Comfort.
+        // The steps end with the front at the foot of the river.
         while ((await site.DbAsync(db => Task.FromResult(db.Incidents.Count()))) < 20
                && clock.Elapsed < TimeSpan.FromMinutes(3))
             await Task.Delay(500);

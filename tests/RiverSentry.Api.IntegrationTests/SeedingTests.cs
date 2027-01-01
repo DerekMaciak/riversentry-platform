@@ -80,7 +80,7 @@ public sealed class SeedingTests : IAsyncLifetime
     }
 
     [Fact]
-    public async Task Outside_development_existing_names_and_positions_are_kept_and_other_seed_changes_still_apply()
+    public async Task Outside_development_existing_names_positions_and_heights_are_kept_and_other_seed_changes_still_apply()
     {
         var seed = Seed[0];
         var family = SeedData.GetFamilies()[0];
@@ -91,13 +91,17 @@ public sealed class SeedingTests : IAsyncLifetime
         await _db.SqlAsync($"UPDATE Devices SET Name = {"Before baselines"}, Latitude = 31, Elevation = 1 WHERE Id = {Seed[1].Id}");
         // Untouched since an older seed put it somewhere else: the baseline and the row agree.
         await PretendOlderSeedPosition(Seed[2].Id, 31.5, -98.5);
+        await PretendOlderSeedHeights(Seed[0].Id, 900, 890);
 
         await _db.SeedAsync();
 
         Assert.Equal("Site tower", (await Find(seed.Id))!.Name);
         Assert.Equal("Before baselines", (await Find(Seed[1].Id))!.Name);
         Assert.Equal(31, (await Find(Seed[1].Id))!.Latitude);
-        Assert.Equal(Seed[1].Elevation, (await Find(Seed[1].Id))!.Elevation);
+        Assert.Equal(1, (await Find(Seed[1].Id))!.Elevation);
+        var surveyed = (await Find(Seed[0].Id))!;
+        Assert.Equal((900d, 890d, 10d), (surveyed.Elevation!.Value, surveyed.WaterElevation!.Value, surveyed.HeightAboveWater!.Value));
+        Assert.Null(surveyed.ManuallyEditedAt);
         var placed = (await Find(Seed[2].Id))!;
         Assert.Equal((31.5, -98.5), (placed.Latitude, placed.Longitude));
         Assert.Null(placed.ManuallyEditedAt);
@@ -123,16 +127,49 @@ public sealed class SeedingTests : IAsyncLifetime
 
     private Task PretendOlderSeedPosition(Guid id, double latitude, double longitude) => _db.RunAsync(async db =>
     {
-        var baseline = await db.SeedBaselines.SingleAsync(b => b.EntityKey == id.ToString());
-        var values = System.Text.Json.JsonSerializer.Deserialize<Dictionary<string, string?>>(baseline.Values)!;
-        values["Latitude"] = latitude.ToString("R", System.Globalization.CultureInfo.InvariantCulture);
-        values["Longitude"] = longitude.ToString("R", System.Globalization.CultureInfo.InvariantCulture);
-        baseline.Values = System.Text.Json.JsonSerializer.Serialize(
-            new SortedDictionary<string, string?>(values, StringComparer.Ordinal));
-        await db.SaveChangesAsync();
+        await RewriteBaseline(db, id, new() { ["Latitude"] = latitude, ["Longitude"] = longitude });
         await db.Database.ExecuteSqlAsync(
             $"UPDATE Devices SET Latitude = {latitude}, Longitude = {longitude} WHERE Id = {id}");
     });
+
+    [Fact]
+    public async Task A_development_system_changes_heights_nobody_has_changed()
+    {
+        var untouched = Seed[0];
+        var edited = Seed[1];
+        await PretendOlderSeedHeights(untouched.Id, 900, 890);
+        await _db.SqlAsync($"UPDATE Devices SET Elevation = 901 WHERE Id = {edited.Id}");
+
+        await _db.SeedAsync(developmentSystem: true);
+
+        var changed = (await Find(untouched.Id))!;
+        Assert.Equal((untouched.Elevation, untouched.WaterElevation, untouched.HeightAboveWater),
+            (changed.Elevation, changed.WaterElevation, changed.HeightAboveWater));
+        Assert.Equal(901, (await Find(edited.Id))!.Elevation);
+    }
+
+    private Task PretendOlderSeedHeights(Guid id, double elevation, double water) => _db.RunAsync(async db =>
+    {
+        var height = elevation - water;
+        var altitude = elevation * 0.3048;
+        await RewriteBaseline(db, id, new()
+        {
+            ["Elevation"] = elevation, ["WaterElevation"] = water, ["HeightAboveWater"] = height, ["Altitude"] = altitude
+        });
+        await db.Database.ExecuteSqlAsync(
+            $"UPDATE Devices SET Elevation = {elevation}, WaterElevation = {water}, HeightAboveWater = {height}, Altitude = {altitude} WHERE Id = {id}");
+    });
+
+    private static async Task RewriteBaseline(RiverSentryDbContext db, Guid id, Dictionary<string, double> changes)
+    {
+        var baseline = await db.SeedBaselines.SingleAsync(b => b.EntityKey == id.ToString());
+        var values = System.Text.Json.JsonSerializer.Deserialize<Dictionary<string, string?>>(baseline.Values)!;
+        foreach (var (field, value) in changes)
+            values[field] = value.ToString("R", System.Globalization.CultureInfo.InvariantCulture);
+        baseline.Values = System.Text.Json.JsonSerializer.Serialize(
+            new SortedDictionary<string, string?>(values, StringComparer.Ordinal));
+        await db.SaveChangesAsync();
+    }
 
     [Fact]
     public async Task A_development_system_renames_rows_nobody_has_changed()
