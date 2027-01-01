@@ -86,6 +86,10 @@ and at once by `DELETE /v1/history` (the website calls it before deleting an acc
 down then, they age out). Limits: 6 questions a minute and 100 a day per user. One instance only: a second
 instance would need a shared store.
 
+## Trying it on one machine
+
+Run the API, then `dotnet run --project src/RiverSentry.Assistant` (port 5230, the stand-in that is not an AI), and start the website with `Assistant__Url=http://localhost:5230`.
+
 ## Switching it on in development
 
 The owner has created Azure AI Services account `riversentry-ai-dev` (`rg-riversentry-dev`) with deployment
