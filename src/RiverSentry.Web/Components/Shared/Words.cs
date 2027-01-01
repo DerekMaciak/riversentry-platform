@@ -8,6 +8,12 @@ public static class Words
     /// <summary>"1 tower", "3 towers", "2 families".</summary>
     public static string Count(int n, string one, string? many = null) => $"{n} {(n == 1 ? one : many ?? one + "s")}";
 
+    /// <summary>Towers and River Guards are counted apart, and both are said.</summary>
+    public static string Units(int towers, int guards, string kind = "") =>
+        guards == 0 ? Count(towers, kind + "tower")
+        : towers == 0 ? Count(guards, kind + "River Guard")
+        : $"{Count(towers, kind + "tower")} and {Count(guards, kind + "River Guard")}";
+
     // What an alarm is called, the same on every screen.
     public const string DrillAlarm = "DRILL: not a real alarm";
     public const string FloodAlarm = "FLOOD ALARM";

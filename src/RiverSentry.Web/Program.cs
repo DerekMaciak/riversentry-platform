@@ -50,6 +50,7 @@ builder.Services.AddSingleton<PublicData>();
 builder.Services.AddScoped<PlatformApi>();
 builder.Services.AddScoped<Session>();
 builder.Services.AddScoped<TowerData>();
+builder.Services.AddScoped<TowerBoard>();
 builder.Services.AddScoped<ShellState>();
 builder.Services.AddScoped<ClientClock>();
 builder.Services.AddScoped<PageInfo>();

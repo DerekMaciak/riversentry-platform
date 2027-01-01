@@ -93,14 +93,13 @@ else
 
     private string Summary(IReadOnlyList<Alarm> rows)
     {
-        var towers = rows.SelectMany(a => a.Warned).Distinct().Count();
         var families = rows.SelectMany(a => a.Family is { } f ? [f] : Array.Empty<string>()).Distinct().Count();
         var simulated = rows.FirstOrDefault(a => a.Demo);
         if (simulated is not null) families = Math.Max(families, SimulatedFamilies);
         var since = rows.Min(a => a.Since);
         var unheard = rows.Count(a => a.Unheard);
         var where = families switch { 0 => "", 1 => " in 1 family", _ => $" in {families} families" };
-        return $"{Words.Count(towers, "tower")} warned{where}"
+        return $"{Warned(rows.SelectMany(a => a.Warned).Distinct().ToList())} warned{where}"
             + (since is { } at ? $" since {Clock.When(at)}" : ", start time not reported")
             + (unheard == 0 ? "" : unheard == rows.Count ? ". Current state not known: treat as active"
                 : $". Current state not known for {Words.Count(unheard, "alarm")}");
@@ -110,8 +109,17 @@ else
 
     // How many and since when; where and what is heard of it is in the detail.
     // The simulation's own line already says how many.
-    private string Facts(Alarm alarm) => (alarm.Demo ? "Warned" : $"{Words.Count(alarm.Warned.Count, "tower")} warned")
+    private string Facts(Alarm alarm) => (alarm.Demo ? "Warned" : $"{Warned(alarm.Warned)} warned")
         + (alarm.Since is { } at ? $" since {Clock.When(at)}" : ", start time not reported");
+
+    // "564 towers and 60 River Guards", as the line under the header says it. The store app keeps its words.
+    private string Warned(IReadOnlyCollection<Guid> ids, string kind = "")
+    {
+        var indoor = Shell.IsReleasedApp ? []
+            : Towers.Where(t => t.TypeCode == TowerView.RiverGuard).Select(t => t.Id).ToHashSet();
+        var guards = ids.Count(indoor.Contains);
+        return Words.Units(ids.Count - guards, guards, kind);
+    }
 
     private RenderFragment Row(Alarm alarm) => __builder =>
     {
@@ -230,7 +238,7 @@ else
             .FirstOrDefault();
         SimulatedFamilies = families;
         return new Alarm(true, $"{DemoData.SimulationPrefix}{Words.FloodAlarm}",
-            $"{Words.Count(parts.Count, "demo tower")} sounding in {(families == 1 ? "1 demo family" : $"{families} demo families")}",
+            $"{Warned(parts, "demo ")} sounding in {(families == 1 ? "1 demo family" : $"{families} demo families")}",
             "Made-up towers for a demonstration. Nothing is happening at them.", first?.Id, true)
         {
             Warned = parts.ToList(),

@@ -260,6 +260,7 @@
     [Parameter] public string? View { get; set; }
 
     [Inject] private TowerData Data { get; set; } = default!;
+    [Inject] private TowerBoard Boards { get; set; } = default!;
     [Inject] private IRiverSentryApiClient Open { get; set; } = default!;
 
     private MonitorDto? _data;
@@ -296,10 +297,33 @@
     protected override async Task LoadAsync()
     {
         _signedIn = await Session.IsSignedInAsync();
-        _data = _signedIn ? await Api.GetAsync<MonitorDto>("api/v1/monitor") : await Public.MonitorAsync();
+        var board = await Boards.ReadAsync(TimeSpan.FromSeconds(2));
         _platform = (await Session.MeAsync())?.IsPlatformAdmin == true;
         _recent = await Data.WithUnregisteredAsync(await Open.GetRecentAlertsAsync(20));
-        _events = FloodEvent.From(_data!.Incidents);
+        Take(board);
+    }
+
+    // Read elsewhere on the page, by the line under the header: show the same reading, so the numbers agree.
+    protected override void OnInitialized()
+    {
+        base.OnInitialized();
+        Boards.Changed += OnRead;
+    }
+
+    private void OnRead() => _ = InvokeAsync(() =>
+    {
+        if (_data is null || Boards.Last is not { } board || ReferenceEquals(board, _board)) return;
+        Take(board);
+        StateHasChanged();
+    });
+
+    private Board? _board;
+
+    private void Take(Board board)
+    {
+        _board = board;
+        _data = board.Monitor;
+        _events = FloodEvent.From(_data.Incidents);
 
         var real = RealNow();
         var fresh = real.Except(_real).Any();
@@ -392,6 +416,7 @@
     public override void Dispose()
     {
         _play?.Cancel();
+        Boards.Changed -= OnRead;
         base.Dispose();
     }
 
@@ -448,17 +473,22 @@
     {
         get
         {
+            // The alarm count holds made-up towers too; with a real alarm on, how many is said.
+            var demoText = "";
+            var alarming = Counted.Where(t => Category(t) == "alarm").ToList();
+            if (alarming.Count(t => DemoData.IsDemo(t.Id)) is > 0 and var made && made < alarming.Count)
+                demoText = $". {made} of the {alarming.Count} in alarm are demo towers";
+
             var guards = Filtered.Where(t => t.TypeCode == TowerView.RiverGuard).ToList();
-            if (guards.Count == 0 || _type == TowerView.RiverGuard) return "";
+            if (guards.Count == 0 || _type == TowerView.RiverGuard) return demoText;
             var sounding = guards.Count(t => Category(t) == "alarm");
-            return $". River Guards counted separately: {guards.Count}" + (sounding > 0 ? $", {sounding} in alarm" : "");
+            return $"{demoText}. River Guards counted separately: {guards.Count}" + (sounding > 0 ? $", {sounding} in alarm" : "");
         }
     }
 
-    private static string Category(MonitorTowerDto t) => Condition.Of(t.State, t.Disabled, t.Reports, t.Current, t.Disarmed,
-        t.Health is "fault" or "warning" || t.WaterSensorFault);
+    private string Category(MonitorTowerDto t) => _board!.ConditionOf(t);
 
-    private static int Urgency(MonitorTowerDto t) => Condition.Urgency(Category(t), t.Reports);
+    private int Urgency(MonitorTowerDto t) => Condition.Urgency(Category(t), t.Reports);
 
     private string Heard(MonitorTowerDto t) => !t.Reports ? "Does not report"
         : t.LastHeardAt is null ? "Never reported: state not known"

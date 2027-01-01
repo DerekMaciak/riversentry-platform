@@ -1,7 +1,9 @@
 @page "/towers"
 @page "/devices"
 @inherits RsPage
+@implements IDisposable
 @inject TowerData Data
+@inject TowerBoard Boards
 
 <PageTitle>Towers - River Sentry</PageTitle>
 
@@ -66,7 +68,7 @@
     @foreach (var group in Groups)
     {
         <section class="card" @key="group.Key">
-            <div class="cardhead"><h2>@group.Key</h2><span class="small muted">@Describe(group.ToList())</span></div>
+            <div class="cardhead"><h2>@group.Key</h2><span class="small muted">@(Shell.IsReleasedApp ? Describe(group.ToList()) : Tally(group.ToList()))</span></div>
             <ul class="rows device-grid">
                 @foreach (var tower in group.OrderBy(t => t.Urgency).ThenBy(t => t.Name, TowerView.ByName).Take(Limit(group.Key)))
                 {
@@ -86,6 +88,28 @@
         [("", "All"), ("alarm", "Alarm"), ("drill", "Drill"), ("armed", "Armed"), ("offline", "Offline"), ("disarmed", "Disarmed"), ("disabled-tower", "Disabled"), ("unknown", "Unknown"), ("fault", "Fault")];
 
     private TowerSet _towers = new([], []);
+    private TowerSet _listed = new([], []);
+
+    protected override void OnInitialized()
+    {
+        base.OnInitialized();
+        Boards.Changed += OnRead;
+    }
+
+    private void OnRead() => _ = InvokeAsync(() =>
+    {
+        Apply();
+        StateHasChanged();
+    });
+
+    private void Apply() => _towers = Shell.IsReleasedApp || Boards.Last is not { } board ? _listed
+        : _listed with { All = _listed.All.Select(board.Apply).ToList(), Mine = _listed.Mine.Select(board.Apply).ToList() };
+
+    public override void Dispose()
+    {
+        Boards.Changed -= OnRead;
+        base.Dispose();
+    }
     private IReadOnlyList<AreaDto> _areas = [];
     private string? _search;
     private bool _platform;
@@ -99,7 +123,10 @@
 
     protected override async Task LoadAsync()
     {
-        _towers = await Data.LoadAsync();
+        _listed = await Data.LoadAsync();
+        // The same reading the line under the header and the overview count. The store app keeps its own.
+        if (!Shell.IsReleasedApp) await Boards.ReadAsync(TimeSpan.FromSeconds(2));
+        Apply();
         _triggers = await Api.TriggersAsync(Session);
         var me = await Session.MeAsync();
         _platform = me?.IsPlatformAdmin == true;
@@ -149,6 +176,19 @@
     private readonly Dictionary<string, int> _more = [];
     // The released store app draws this page too, and it is not changed: it gets whole families.
     private int Limit(string family) => Shell.IsShell ? int.MaxValue : _more.GetValueOrDefault(family, 8);
+
+    // A family's line, counted the way the chips are.
+    private static string Tally(IReadOnlyList<TowerView> all)
+    {
+        var towers = all.Where(t => t.TypeCode != TowerView.RiverGuard).ToList();
+        var text = Words.Units(towers.Count, all.Count - towers.Count);
+        foreach (var kind in Condition.All.Where(c => c.Key != "armed"))
+        {
+            var n = towers.Count(t => Condition.Of(t) == kind.Key);
+            if (n > 0) text += $" · {n} {(kind.Key == "alarm" ? "in alarm" : kind.Key == "fault" ? "with a fault" : kind.Word.ToLowerInvariant())}";
+        }
+        return text;
+    }
 
     private static string Describe(IReadOnlyList<TowerView> towers)
     {

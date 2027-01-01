@@ -1,14 +1,10 @@
-@using Microsoft.Extensions.Caching.Memory
 @using RiverSentry.Domain
 @implements IDisposable
-@inject IRiverSentryApiClient Open
-@inject PublicData Public
-@inject PlatformApi Api
+@inject TowerBoard Boards
 @inject Session Session
 @inject ShellState Shell
 @inject NavigationManager Nav
 @inject LiveUpdates Updates
-@inject IMemoryCache Cache
 
 @* The line under the website's header that says an alarm is active, on every page. It never says all is well:
    with nothing to report it is absent, and a failed check is said as such. *@
@@ -22,7 +18,7 @@
         <a href="@Shell.Href("alarms")">
             <Icon Name="@(drill ? "drill" : "alarm")" />
             <span class="grow">
-                @(!drill ? RealHead : demo ? DemoData.SimulationPrefix + Words.FloodAlarm : Words.DrillAlarm) · @(towers.Count == 1 ? towers.Values.First().Name : Words.Count(towers.Count, "tower"))@(_failed ? " · last known" : "")
+                @(!drill ? RealHead : demo ? DemoData.SimulationPrefix + Words.FloodAlarm : Words.DrillAlarm) · @(towers.Count == 1 ? towers.Values.First().Name : Words.Units(towers.Values.Count(t => !t.Guard), towers.Values.Count(t => t.Guard)))@(_failed ? " · last known" : "")
             </span>
             <span class="see">See alarms</span>
         </a>
@@ -41,10 +37,6 @@ else if (_failed)
 @code {
     private static readonly TimeSpan Every = TimeSpan.FromSeconds(15);
 
-    private sealed record PublicAlarms(IReadOnlyList<TowerView> Towers, IReadOnlyList<IncidentDto> Incidents, IReadOnlyList<AlertEventDto> Alerts);
-
-    private sealed record Sounding(string Name, string Head);
-
     private Dictionary<Guid, Sounding> _real = [];
     private Dictionary<Guid, Sounding> _drill = [];
     private Dictionary<Guid, Sounding> _demo = [];
@@ -59,6 +51,7 @@ else if (_failed)
     {
         Nav.LocationChanged += OnNavigated;
         Updates.Changed += OnChanged;
+        Boards.Changed += OnRead;
         _ = RepeatAsync();
     }
 
@@ -81,23 +74,16 @@ else if (_failed)
 
     private void OnChanged()
     {
-        Cache.Remove(typeof(PublicAlarms));
+        Boards.Forget();
         _ = InvokeAsync(ReadAsync);
     }
 
-    /// <summary>What anyone may see is read once for everyone looking, not once per visitor.</summary>
-    private async Task<PublicAlarms> ReadOpenAsync()
+    // Someone else on the page read anew: say the same numbers.
+    private void OnRead() => _ = InvokeAsync(() =>
     {
-        if (Cache.TryGetValue(typeof(PublicAlarms), out PublicAlarms? held)) return held!;
-
-        var live = await Public.LiveAsync();
-        var flags = live.Towers.ToDictionary(f => f.TowerId);
-        var towers = (await Open.GetDevicesAsync()).Select(d => TowerView.From(d).With(flags.GetValueOrDefault(d.Id))).ToList();
-        var alerts = (await Open.GetActiveAlertsAsync()).Where(a => a.IsActive).ToList();
-        var read = new PublicAlarms(towers, live.Incidents, alerts);
-        Cache.Set(typeof(PublicAlarms), read, TimeSpan.FromSeconds(5));
-        return read;
-    }
+        if (_closed.IsCancellationRequested || Boards.Last is not { } board) return;
+        Show(board, failed: false);
+    });
 
     private async Task ReadAsync()
     {
@@ -105,68 +91,22 @@ else if (_failed)
         if (_closed.IsCancellationRequested || !await _reading.WaitAsync(0)) return;
         try
         {
-            var real = new Dictionary<Guid, Sounding>();
-            var drill = new Dictionary<Guid, Sounding>();
-            var names = new Dictionary<Guid, string>();
-            var failed = false;
-
-            void Towers(IEnumerable<TowerView> towers)
-            {
-                foreach (var t in towers)
-                {
-                    names[t.Id] = t.Name;
-                    if (t.IsAlarm)
-                        (t.State == DeviceState.AlarmDrill ? drill : real)[t.Id] =
-                            new(t.Name, t.State == DeviceState.AlarmSilent ? Words.SilentAlarm : Words.FloodAlarm);
-                }
-            }
-
-            void Incidents(IEnumerable<IncidentDto> incidents)
-            {
-                foreach (var incident in incidents.Where(i => i.Active))
-                    foreach (var t in incident.Towers.Where(t => t.Active))
-                        (incident.Drill ? drill : real)[t.TowerId] = new(
-                            names.GetValueOrDefault(t.TowerId) ?? incident.FamilyName ?? "1 tower", incident.Title.ToUpperInvariant());
-            }
-
             try
             {
-                var open = await ReadOpenAsync();
-                Towers(open.Towers);
-                Incidents(open.Incidents);
-                foreach (var alert in open.Alerts.Where(a => !drill.ContainsKey(a.DeviceId)))
-                    real.TryAdd(alert.DeviceId, new(alert.DeviceName, Words.AlarmHead(alert.AlarmType)));
+                Show(await Boards.ReadAsync(TimeSpan.FromSeconds(5)), failed: false);
             }
-            catch (Exception ex) when (ex is ApiProblem or HttpRequestException or TaskCanceledException or System.Text.Json.JsonException)
+            catch (Exception ex) when (Failure(ex))
             {
-                failed = true;
-            }
-
-            try
-            {
-                if (await Session.IsSignedInAsync())
+                Board? open = null;
+                try
                 {
-                    Towers((await Api.GetAsync<List<TowerDto>>("api/v1/towers")).Select(t => TowerView.From(t, null)));
-                    Incidents((await Api.GetAsync<LiveDto>("api/v1/live")).Incidents);
+                    if (await Session.IsSignedInAsync()) open = await Boards.ReadPublicAsync();
                 }
+                catch (Exception again) when (Failure(again))
+                {
+                }
+                Show(open, failed: true);
             }
-            catch (Exception ex) when (ex is ApiProblem or HttpRequestException or TaskCanceledException or System.Text.Json.JsonException)
-            {
-                failed = true;
-            }
-
-            // A check that did not finish must not take an alarm off the screen.
-            if (failed)
-            {
-                foreach (var (id, was) in _real) real.TryAdd(id, was);
-                foreach (var (id, was) in _drill) drill.TryAdd(id, was);
-                foreach (var (id, was) in _demo) real.TryAdd(id, was);
-            }
-            // Demo towers are counted apart, whatever they were listed as.
-            var demo = real.Where(a => DemoData.IsDemo(a.Key)).ToDictionary();
-            foreach (var id in demo.Keys) real.Remove(id);
-            (_real, _drill, _demo, _failed) = (real, drill, demo, failed);
-            StateHasChanged();
         }
         finally
         {
@@ -174,10 +114,33 @@ else if (_failed)
         }
     }
 
+    private static bool Failure(Exception ex) =>
+        ex is ApiProblem or HttpRequestException or TaskCanceledException or System.Text.Json.JsonException;
+
+    private void Show(Board? board, bool failed)
+    {
+        var now = board?.Alarms.Values.ToList() ?? [];
+        var real = now.Where(a => !a.Drill).ToDictionary(a => a.Tower);
+        var drill = now.Where(a => a.Drill).ToDictionary(a => a.Tower);
+
+        // A check that did not finish must not take an alarm off the screen.
+        if (failed)
+        {
+            foreach (var (id, was) in _real.Concat(_demo)) real.TryAdd(id, was);
+            foreach (var (id, was) in _drill) drill.TryAdd(id, was);
+        }
+        // Demo towers are counted apart.
+        var demo = real.Where(a => a.Value.Demo).ToDictionary();
+        foreach (var id in demo.Keys) real.Remove(id);
+        (_real, _drill, _demo, _failed) = (real, drill, demo, failed);
+        StateHasChanged();
+    }
+
     public void Dispose()
     {
         _closed.Cancel();
         Nav.LocationChanged -= OnNavigated;
         Updates.Changed -= OnChanged;
+        Boards.Changed -= OnRead;
     }
 }
