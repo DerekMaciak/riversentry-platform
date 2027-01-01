@@ -1,11 +1,14 @@
 using System.Net;
 using System.Net.Http.Json;
 using Microsoft.AspNetCore.Hosting;
+using Microsoft.AspNetCore.TestHost;
 using Microsoft.EntityFrameworkCore;
 using Microsoft.Extensions.DependencyInjection;
 using RiverSentry.Api.Demo;
+using RiverSentry.Api.Notifications;
 using RiverSentry.Contracts.DTOs;
 using RiverSentry.Contracts.DTOs.V1;
+using RiverSentry.Contracts.Remote;
 using RiverSentry.Domain;
 using RiverSentry.Domain.Entities;
 using RiverSentry.Domain.Enums;
@@ -22,11 +25,22 @@ public sealed class DemoDataTests : IAsyncLifetime
     private readonly AppUser _person = Database.NewUser();
     private readonly Family _realFamily = new() { Id = Guid.NewGuid(), Name = "Real family" };
     private Device _real = null!;
+    private readonly RemoteKeys _keys = new();
+    private readonly Outbox _outbox = new();
     private SignedInHost _host = null!;
 
     public async Task InitializeAsync()
     {
-        _host = new SignedInHost(b => b.UseSetting(DemoGate.Setting, "true"));
+        _host = new SignedInHost(b =>
+        {
+            b.UseSetting(DemoGate.Setting, "true");
+            // Everything that could send something out is switched on, so that a refusal is the demo's own.
+            b.UseSetting("RemoteCommands:CommandKey", _keys.CommandKey);
+            b.UseSetting("RemoteCommands:CommandCertificate", Convert.ToHexString(_keys.CommandCertificate));
+            b.UseSetting("RemoteCommands:Owner", _admin.Id.ToString());
+            b.UseSetting("RemoteCommands:RootPublicKeys:0", Convert.ToHexString(_keys.Root.PublicKey));
+            b.ConfigureTestServices(services => services.AddSingleton<INotificationChannel>(_outbox));
+        });
         await SeedAsync(_host);
     }
 
@@ -70,6 +84,17 @@ public sealed class DemoDataTests : IAsyncLifetime
     [InlineData("riversentry-api", "Development", false)]
     public void Only_a_development_system_counts(string? site, string environment, bool expected) =>
         Assert.Equal(expected, DemoGate.IsDevelopmentSystem(site, new Env(environment)));
+
+    private sealed class Outbox : INotificationChannel
+    {
+        public List<UserNotification> Sent { get; } = [];
+        public string Key => "push";
+        public Task SendAsync(AppUser user, UserNotification notification, CancellationToken ct)
+        {
+            Sent.Add(notification);
+            return Task.CompletedTask;
+        }
+    }
 
     private sealed class Env(string name) : Microsoft.Extensions.Hosting.IHostEnvironment
     {
@@ -169,6 +194,98 @@ public sealed class DemoDataTests : IAsyncLifetime
             if (response.StatusCode == HttpStatusCode.NotFound) continue;
             Assert.DoesNotContain("Demo ", await response.Content.ReadAsStringAsync());
         }
+    }
+
+    [Fact]
+    public async Task A_licensed_client_granted_demo_families_and_areas_gets_nothing_of_the_demo()
+    {
+        await LoadAsync();
+        var made = await SignedInHost.JsonAsync(await Admin.PostAsJsonAsync("api/v1/api-clients", new
+        {
+            name = "Customer",
+            scopes = new[] { "status", "health", "alarms" },
+            familyIds = new[] { _realFamily.Id, DemoPlan.Families[0].Id },
+            areaIds = new[] { DemoPlan.Areas[0].Id },
+            requestsPerMinute = 600
+        }));
+        var client = _host.Anonymous();
+        client.DefaultRequestHeaders.Authorization = new("ApiKey", made.GetProperty("key").GetString()!);
+        await FloodAsync(DemoPlan.LastKm);
+        // A demo tower marked public, and no longer marked simulated, is still a demo tower.
+        var marked = DemoPlan.Towers.First(t => t.Family == 1).Id;
+        await _host.DbAsync(async db =>
+        {
+            var d = await db.Devices.SingleAsync(x => x.Id == marked);
+            (d.PublicVisibility, d.IsSimulated) = (true, false);
+            return await db.SaveChangesAsync();
+        });
+
+        foreach (var url in new[] { "me", "towers", "events?limit=1000" })
+        {
+            var response = await client.GetAsync("api/licensed/v1/" + url);
+            Assert.Equal(HttpStatusCode.OK, response.StatusCode);
+            var text = await response.Content.ReadAsStringAsync();
+            Assert.DoesNotContain("Demo ", text);
+            Assert.DoesNotContain(DemoData.IdPrefix, text);
+        }
+        // The same key does see the real tower, so the empty answers are not a key that sees nothing.
+        Assert.Contains(_real.Id.ToString(), await client.GetStringAsync("api/licensed/v1/towers"));
+        Assert.Equal(HttpStatusCode.NotFound,
+            (await client.GetAsync($"api/licensed/v1/towers/{marked}")).StatusCode);
+    }
+
+    [Fact]
+    public async Task A_demo_alarm_is_in_the_inbox_as_a_simulation_and_is_never_sent()
+    {
+        await LoadAsync();
+        // Every demo family, so that the ones with a made-up fault or a disarmed tower are followed too.
+        foreach (var family in DemoPlan.Families.Select(f => f.Id).Append(_realFamily.Id))
+            Assert.True((await Admin.PutAsJsonAsync("api/v1/follows", new { familyId = family, events = new[] { "alarm", "fault", "disarmed", "connection" } }))
+                .IsSuccessStatusCode);
+        await FloodAsync(DemoPlan.LastKm);
+        await _host.SaveAsync(new AlertEvent
+        {
+            Id = Guid.NewGuid(), DeviceId = _real.Id, AlarmType = AlarmType.HighWaterAlarm, TriggeredAt = DateTime.UtcNow
+        });
+
+        using (var scope = _host.Factory.Services.CreateScope())
+            await scope.ServiceProvider.GetRequiredService<NotificationEvaluator>().RunAsync();
+
+        var inbox = await _host.DbAsync(db => db.UserNotifications.AsNoTracking().ToListAsync());
+        var demo = inbox.Where(n => DemoData.IsDemo(n.DeviceId)).ToList();
+        Assert.NotEmpty(demo);
+        // Fault and state lines as much as alarms: none may read as news of a real tower.
+        Assert.Contains(demo, n => n.Kind is not (NotificationKind.Alarm or NotificationKind.AlarmEnded));
+        Assert.All(demo, n => Assert.StartsWith(DemoData.SimulationPrefix, n.Title));
+        // The real tower's alarm goes out, so the channel works; nothing of the demo does.
+        Assert.Contains(_outbox.Sent, n => n.DeviceId == _real.Id);
+        Assert.DoesNotContain(_outbox.Sent, n => DemoData.IsDemo(n.DeviceId));
+        Assert.DoesNotContain(_outbox.Sent, n => (n.Title + n.Body).Contains(DemoData.NamePrefix));
+    }
+
+    [Theory]
+    [InlineData("alarmOff")]
+    [InlineData("permanent")]
+    [InlineData("disable")]
+    [InlineData("enable")]
+    public async Task A_remote_command_for_a_demo_tower_or_family_is_refused_and_not_kept(string action)
+    {
+        await LoadAsync();
+        await FloodAsync(DemoPlan.LastKm);
+        var tower = DemoPlan.Towers.First(t => t.Family == 1 && t.AtWater);
+        var family = DemoPlan.Families[0];
+
+        foreach (var request in new[]
+                 {
+                     new RemoteRequestDto(action, tower.Id, null, 1, 2, "Trying a demo tower", tower.Name),
+                     new RemoteRequestDto(action, null, family.Id, 1, 2, "Trying a demo family", family.Name)
+                 })
+        {
+            var response = await Admin.PostAsJsonAsync("api/v1/remote/commands", request);
+            Assert.False(response.IsSuccessStatusCode);
+            Assert.Contains("Demo towers take no commands", await response.Content.ReadAsStringAsync());
+        }
+        Assert.Equal(0, await _host.DbAsync(db => db.RemoteCommands.CountAsync()));
     }
 
     [Fact]

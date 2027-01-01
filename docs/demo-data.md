@@ -28,7 +28,7 @@ Guards in 12 of them. The river is real; every site and name is invented. Every 
 ## Rules it keeps
 
 - Nothing demo is in any anonymous answer (`GET /api/devices` is unchanged) or in the licensed API.
-- No webhook, licensed event, push or e-mail. The signed-in inbox may list demo alarms, titled SIMULATION.
+- No webhook, licensed event, push or e-mail. The signed-in inbox may list demo alarms, faults and state changes, every one titled SIMULATION.
 - Demo and real towers cannot be moved into each other's families, follow each other, or be sent commands.
 - A real alarm is shown before the simulation everywhere.
 - The flood follows the trigger links set in the pages: only chosen towers, only when wet, not passed on.

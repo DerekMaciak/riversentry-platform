@@ -148,6 +148,8 @@ public sealed class NotificationEvaluator(
             NotificationKind.Disarmed => ($"Disarmed: {tower}", "It is not watching for water."),
             _ => ($"Armed again: {tower}", "It reported that it is armed.")
         };
+        // A made-up fault or silence is labelled like a made-up alarm.
+        if (DemoData.IsDemo(change.DeviceId)) title = DemoData.SimulationPrefix + title;
         return new UserNotification
         {
             Id = Guid.CreateVersion7(), UserId = user, DeviceId = change.DeviceId, Kind = change.Kind,
