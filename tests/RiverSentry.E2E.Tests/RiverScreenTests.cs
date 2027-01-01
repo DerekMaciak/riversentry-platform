@@ -41,6 +41,12 @@ public sealed class RiverScreenTests(DemoSiteFixture site) : IClassFixture<DemoS
         await Expect(page.Locator(".simulation-banner")).ToBeHiddenAsync();
         await Expect(page.Locator(".rv-replay")).ToHaveCountAsync(0);
 
+        // It says since when and where, and its towers are never dressed as really alarming.
+        await Expect(sim).ToContainTextAsync("since");
+        await Expect(sim).ToContainTextAsync("Where: first warned at Demo ");
+        await Expect(page.Locator(".monitor-row .state-badge.sim-alarm").First).ToContainTextAsync("SIMULATED ALARM");
+        await Expect(page.Locator(".monitor-row", new() { HasText = "Demo " }).Locator(".state-badge.alarm")).ToHaveCountAsync(0);
+
         // The river is drawn from the site's own file: the tests have no map tiles.
         await Expect(page.Locator(".rv-map path.rv-water").First).ToBeAttachedAsync();
         await Expect(page.Locator(".rv-timeline li")).ToHaveCountAsync(20);

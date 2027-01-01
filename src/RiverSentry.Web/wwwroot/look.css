@@ -145,6 +145,8 @@
 :root[data-look] .tower-cluster .chip-word + .chip-word { margin-top: 1px; }
 :root[data-look] .tower-cluster .chip-word.chip-concern { background: #ffd54a; color: #1f2328; border: 1px solid #1f2328; }
 :root[data-look] .tower-cluster .chip-word.chip-unknown { background: #fff; color: #1f2328; border: 2px dashed #1f2328; box-shadow: none; }
+:root[data-look] .tower-cluster.cluster-sim :is(.bubble, .chip-word) { background: #6639ba; color: #fff; border-style: dashed; }
+:root[data-look] .device-marker.marker-sim .shape { background: #6639ba; color: #fff; border: 3px dashed #fff; }
 :root[data-look] .tower-cluster:focus-visible, :root[data-look] .device-marker:focus-visible { outline: 3px solid #0a53be; outline-offset: 1px; border-radius: 8px; box-shadow: 0 0 0 5px #fff; }
 :root[data-look] .map-views { display: flex; flex-wrap: wrap; justify-content: flex-end; gap: var(--space-2); max-width: 270px; font-family: inherit; }
 @media (max-width: 360px) { :root[data-look] .map-views { max-width: 190px; } }

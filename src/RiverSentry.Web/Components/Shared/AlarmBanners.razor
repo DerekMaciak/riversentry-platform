@@ -25,6 +25,7 @@ else if (Panel)
                     <span>@Summary(rows)</span>
                 </div>
             }
+            @Named(rows)
             @foreach (var alarm in rows.Take(Rows))
             {
                 @Row(alarm)
@@ -41,6 +42,36 @@ else if (Panel)
             }
         </section>
     }
+}
+else if (!Shell.IsReleasedApp)
+{
+    <div class="alerts">
+        @foreach (var group in alarms.GroupBy(a => a.Drill).OrderBy(g => g.Key))
+        {
+            var rows = group.ToList();
+            @if (rows.Count > Full)
+            {
+                <div class="card alarm-sum">
+                    <b>@Words.Count(rows.Count, group.Key ? "drill or simulation" : "alarm", group.Key ? "drills and simulations" : null): @Summary(rows)</b>
+                    @Named(rows)
+                </div>
+            }
+            @foreach (var alarm in rows.Take(Full))
+            {
+                @Banner(alarm)
+            }
+            @if (rows.Count > Full)
+            {
+                <details class="alarm-more">
+                    <summary>@Words.Count(rows.Count - Full, "more alarm")</summary>
+                    @foreach (var alarm in rows.Skip(Full))
+                    {
+                        @Banner(alarm)
+                    }
+                </details>
+            }
+        }
+    </div>
 }
 else
 {
@@ -78,6 +109,7 @@ else
     [Inject] private ClientClock Clock { get; set; } = default!;
 
     private const int Rows = 2;
+    private const int Full = 3;
 
     /// <param name="Unheard">No tower of it was heard lately: what it is doing now is not known.</param>
     private sealed record Alarm(bool Drill, string Head, string Text, string Detail, Guid? TowerId, bool Demo = false)
@@ -86,7 +118,48 @@ else
         public DateTime? Since { get; init; }
         public IReadOnlyList<Guid> Warned { get; init; } = [];
         public string? Family { get; init; }
+
+        /// <summary>Where it is, as far as the towers say.</summary>
+        public string? Place { get; init; }
+
+        public IReadOnlyList<string> Families { get; init; } = [];
     }
+
+    // Every family that is named is to be had, however few banners are drawn.
+    private RenderFragment Named(IReadOnlyList<Alarm> rows) => __builder =>
+    {
+        var names = rows.SelectMany(a => a.Families.Count > 0 ? a.Families : a.Family is { } f ? [f] : Array.Empty<string>())
+            .Distinct().OrderBy(n => n, TowerView.ByName).ToList();
+        if (names.Count > 1)
+        {
+            <details class="rv-names">
+                <summary>@(names.Count) families named</summary>
+                <p class="small">@string.Join(", ", names)</p>
+            </details>
+        }
+    };
+
+    private RenderFragment Banner(Alarm alarm) => __builder =>
+    {
+        <section class="alert alarm-banner @(alarm.Drill ? "test" : "real") @(alarm.Demo ? "sim" : "")" role="alert">
+            <Icon Name="@(alarm.Drill ? "drill" : "alarm")" />
+            <div class="body">
+                <strong class="head">@alarm.Head</strong>
+                <b>@alarm.Text</b>
+                @if (alarm.Place is not null)
+                {
+                    <div>Where: @alarm.Place</div>
+                }
+                <div>@Facts(alarm)</div>
+                <div>@alarm.Detail</div>
+                @Open(alarm)
+            </div>
+        </section>
+    };
+
+    private string? PlaceOf(Guid? tower) => Towers.FirstOrDefault(t => t.Id == tower) is { } t
+        ? string.Join(", ", new[] { t.FamilyName, t.Location }.Where(x => !string.IsNullOrWhiteSpace(x))) is { Length: > 0 } s ? s : null
+        : null;
 
     private static bool NotHeard(IReadOnlyCollection<TowerView> towers) =>
         towers.Count > 0 && towers.All(t => t.Reports && !TowerStatus.IsFresh(t.LastReportAt));
@@ -131,6 +204,10 @@ else
             <span class="rv-body">
                 <b>@alarm.Text</b>
                 <span class="small rv-facts">@Facts(alarm)</span>
+                @if (alarm.Demo && alarm.Place is not null)
+                {
+                    <span class="small">Where: @alarm.Place</span>
+                }
                 <span class="small">@alarm.Detail</span>
                 @Open(alarm)
             </span>
@@ -174,7 +251,7 @@ else
                     incident.Cause, detail, incident.OriginTowerId ?? parts.FirstOrDefault()?.TowerId)
                 {
                     Unheard = NotHeard(involved), Since = incident.StartedAt, Warned = parts.Select(p => p.TowerId).ToList(),
-                    Family = incident.FamilyName
+                    Family = incident.FamilyName, Place = PlaceOf(incident.OriginTowerId ?? parts.FirstOrDefault()?.TowerId)
                 });
             }
 
@@ -198,7 +275,8 @@ else
                 list.Add(new Alarm(group.Key.Drill, head, cause,
                     group.Key.FamilyName is null ? heard : $"{group.Key.FamilyName} · {heard}", first.Id)
                 {
-                    Unheard = NotHeard(towers), Warned = towers.Select(t => t.Id).ToList(), Family = group.Key.FamilyName
+                    Unheard = NotHeard(towers), Warned = towers.Select(t => t.Id).ToList(), Family = group.Key.FamilyName,
+                    Place = PlaceOf(first.Id)
                 });
             }
 
@@ -212,7 +290,8 @@ else
                 {
                     // An older kind of alarm: only a recent report of the tower says it is still so.
                     Unheard = NotHeard(Towers.Where(t => t.Id == alert.DeviceId).ToList()), Since = alert.TriggeredAt,
-                    Warned = [alert.DeviceId], Family = alert.FamilyName is { Length: > 0 } f ? f : null
+                    Warned = [alert.DeviceId], Family = alert.FamilyName is { Length: > 0 } f ? f : null,
+                    Place = PlaceOf(alert.DeviceId)
                 });
             }
 
@@ -242,7 +321,12 @@ else
             "Made-up towers for a demonstration. Nothing is happening at them.", first?.Id, true)
         {
             Warned = parts.ToList(),
-            Since = Incidents.Where(i => i.Active && Simulated(i)).Select(i => (DateTime?)i.StartedAt).Min()
+            Since = Incidents.Where(i => i.Active && Simulated(i)).Select(i => (DateTime?)i.StartedAt).Min(),
+            Families = involved.Select(t => t.FamilyName).OfType<string>().Distinct().ToList(),
+            // Where it began: the tower of the first incident.
+            Place = Incidents.Where(i => i.Active && Simulated(i)).OrderBy(i => i.StartedAt).FirstOrDefault() is { } began
+                && PlaceOf(began.OriginTowerId ?? began.Towers.FirstOrDefault()?.TowerId) is { } place
+                ? $"first warned at {place}" : null
         };
     }
 

@@ -201,3 +201,11 @@
 .follow-map-card .map-canvas { height: min(72vh, 720px); }
 @media (max-width: 699px) { .follow-map-card .map-canvas { height: 60vh; } }
 :root[data-look][data-theme="dark"] .follow-map-card .leaflet-tile-pane { filter: invert(1) hue-rotate(180deg) brightness(.85) contrast(.85) saturate(.35); }
+
+/* Made up: the simulation's colour and a dashed edge, never the red of an alarm. */
+.state-badge.sim-alarm { background: var(--drill-tint, transparent); color: var(--text); border: 2px dashed #6639ba; }
+.rv-counts .counts button.count.sim.some { background: var(--surface); color: var(--text); border: 3px dashed #8a63d2; }
+.rv-names p { margin: 4px 14px 8px; }
+.rv-names summary { min-height: 44px; display: flex; align-items: center; padding: 0 14px; cursor: pointer; }
+.alarm-sum { margin: 0; }
+.alarm-more > summary { min-height: 44px; display: flex; align-items: center; cursor: pointer; }

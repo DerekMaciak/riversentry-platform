@@ -13,10 +13,12 @@
         @{ var tower = _tower!; }
         @if (tower.IsAlarm)
         {
-            <div class="alert alarm-banner @(tower.State == DeviceState.AlarmDrill ? "test" : "real")" role="alert">
+            // A made-up alarm never looks like a real one. The store app is not changed.
+            var madeUp = !Shell.IsReleasedApp && tower.Demo;
+            <div class="alert alarm-banner @(tower.State == DeviceState.AlarmDrill || madeUp ? "test" : "real")" role="alert">
                 <Icon Name="@TowerStatus.IconName(tower.State)" />
                 <div class="body">
-                    <strong class="head">@(tower.State == DeviceState.AlarmDrill ? "DRILL: not a real alarm" : tower.State == DeviceState.AlarmSilent ? "SILENT ALARM" : "FLOOD ALARM")</strong>
+                    <strong class="head">@(madeUp ? RiverSentry.Domain.DemoData.SimulationPrefix : "")@(tower.State == DeviceState.AlarmDrill ? "DRILL: not a real alarm" : tower.State == DeviceState.AlarmSilent ? "SILENT ALARM" : "FLOOD ALARM")</strong>
                     @tower.Cause
                     @if (!tower.Current)
                     {

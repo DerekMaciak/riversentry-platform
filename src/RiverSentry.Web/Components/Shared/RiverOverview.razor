@@ -34,10 +34,10 @@
                         @foreach (var tile in Condition.All)
                         {
                             var number = counted.Count(t => Category(t) == tile.Key);
-                            <button type="button" class="count @tile.Css @(number > 0 ? "some" : "")" data-tile="@tile.Key"
+                            <button type="button" class="count @(tile.Key == "alarm" && AllMadeUp ? "sim" : tile.Css) @(number > 0 ? "some" : "")" data-tile="@tile.Key"
                                     aria-pressed="@(_show == tile.Key ? "true" : "false")" @onclick="() => Toggle(tile.Key)">
                                 <b>@number</b>
-                                <span><Icon Name="@tile.Icon" /><em>@tile.Word</em></span>
+                                <span><Icon Name="@tile.Icon" /><em>@(tile.Key == "alarm" && AllMadeUp ? "Simulated" : tile.Word)</em></span>
                                 @if (tile.Key == "armed" && counted.Count(t => !t.Reports && Category(t) == "armed") is > 0 and var quiet)
                                 {
                                     <small>@quiet @(quiet == 1 ? "does" : "do") not report</small>
@@ -184,7 +184,8 @@
                                     }
                                 </span>
                                 <span class="row-end">
-                                    <StateBadge State="tower.State" Disabled="tower.Disabled" Disarmed="tower.Disarmed" />
+                                    <StateBadge State="tower.State" Disabled="tower.Disabled" Disarmed="tower.Disarmed"
+                                                Simulated="DemoData.IsDemo(tower.Id)" />
                                     @if (tower.Disabled && TowerStatus.IsAlarm(tower.State))
                                     {
                                         <span class="badge disabled-tower">DISABLED</span>
@@ -469,6 +470,9 @@
     private List<MonitorTowerDto> Counted =>
         _type == TowerView.RiverGuard ? Filtered : Filtered.Where(t => t.TypeCode != TowerView.RiverGuard).ToList();
 
+    private bool AllMadeUp => Counted.Where(t => Category(t) == "alarm").ToList() is { Count: > 0 } found
+        && found.All(t => DemoData.IsDemo(t.Id));
+
     private string GuardText
     {
         get
@@ -540,16 +544,19 @@
                 : t.WaterSensorFault || t.Health is "fault" or "warning" ? "Fault" : null))
         .ToList();
 
+    // Towers, as the counts are: River Guards are said on their own.
+    private List<MonitorTowerDto> Units => _data!.Towers.Where(t => t.TypeCode != TowerView.RiverGuard).ToList();
+
     // Short: how many were heard, and that nothing is known of the rest.
     private string HeardText
     {
         get
         {
-            var reporting = _data!.Towers.Count(t => t.Reports);
-            var heard = _data.Towers.Count(t => t.Reports && t.Current);
-            var quiet = _data.Towers.Count - reporting;
+            var reporting = Units.Count(t => t.Reports);
+            var heard = Units.Count(t => t.Reports && t.Current);
+            var quiet = Units.Count - reporting;
             var text = reporting == 0 ? "No tower here reports its state."
-                : $"{heard} of {reporting} reporting towers heard in the last {_data.StaleAfterMinutes} min."
+                : $"{heard} of {reporting} reporting towers heard in the last {_data!.StaleAfterMinutes} min."
                     + (heard < reporting ? " The others are not known." : "");
             return quiet == 0 ? text : $"{text} {quiet} {(quiet == 1 ? "does" : "do")} not report.";
         }

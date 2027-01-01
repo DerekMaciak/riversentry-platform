@@ -61,11 +61,13 @@ export function showMarkers(mapId, markers, fit, padding, refocus) {
 
 function pin(tower, concern) {
     const kind = concern ? 'concern' : tower.css.split(' ')[0];
-    const word = concern ?? tower.stateWord;
+    // A made-up alarm is drawn apart from a real one (website only).
+    const madeUp = grouped() && kind === 'alarm' && tower.demo;
+    const word = madeUp ? 'SIMULATED ALARM' : concern ?? tower.stateWord;
     const label = `${tower.name}, ${word}${tower.trigger ? `, ${tower.trigger}` : ''}`;
     const marker = L.marker([tower.lat, tower.lng], {
         icon: L.divIcon({
-            className: `device-marker marker-${kind}`,
+            className: `device-marker marker-${kind}${madeUp ? ' marker-sim' : ''}`,
             html: `<span class="shape"><span>${concern ? '✕' : symbols[kind] ?? '?'}</span></span>`
                 + (tower.trigger ? '<span class="trigger-mark" aria-hidden="true">▲</span>' : ''),
             iconSize: [48, 48],
@@ -213,12 +215,13 @@ function groupMarker(instance, group) {
     const look = levels[most];
     const real = members.some(t => level(t) === worst && !t.demo);
     const named = urgent ? [worst] : counts.map((n, i) => n && levels[i].chip ? i : -1).filter(i => i >= 0);
-    const chips = named.map(i => `${counts[i]} ${levels[i].chip}`);
+    const madeUp = levels[worst].key === 'alarm' && !real;
+    const chips = named.map(i => `${counts[i]} ${madeUp ? 'SIM ' : ''}${levels[i].chip}`);
     // The name begins with the words on the marker, so that saying what is seen finds it.
     const label = `${chips.map(c => `${c}, `).join('')}${describe(members)}. Show these towers.`;
     const marker = L.marker([lead.lat, lead.lng], {
         icon: L.divIcon({
-            className: `tower-cluster cluster-${look.key} worst-${levels[worst].key}`,
+            className: `tower-cluster cluster-${look.key} worst-${levels[worst].key}${madeUp ? ' cluster-sim' : ''}`,
             // The word comes first in the page and is drawn below (look.css).
             // Drawn from the bottom up: the worst is nearest the bubble.
             html: named.map((i, n) => `<span class="chip-word chip-${levels[i].key}">${chips[n]}</span> `).reverse().join('')

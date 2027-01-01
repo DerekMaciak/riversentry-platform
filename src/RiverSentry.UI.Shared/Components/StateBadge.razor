@@ -1,11 +1,20 @@
 @* A tower's state as a word, an icon and a border pattern; never colour alone. Give it the state that may be shown. *@
 @{ var look = TowerStatus.Look(State, Disabled, Disarmed); }
-<span class="badge state-badge @look.CssClass">
-    <Icon Name="@look.IconName" /><span>@look.Word</span>
-</span>
+@if (Simulated && TowerStatus.IsAlarm(State))
+{
+    // A made-up alarm never looks like a real one.
+    <span class="badge state-badge sim-alarm"><Icon Name="drill" /><span>SIMULATED ALARM</span></span>
+}
+else
+{
+    <span class="badge state-badge @look.CssClass">
+        <Icon Name="@look.IconName" /><span>@look.Word</span>
+    </span>
+}
 
 @code {
     [Parameter, EditorRequired] public DeviceState State { get; set; }
     [Parameter] public bool Disabled { get; set; }
     [Parameter] public bool Disarmed { get; set; }
+    [Parameter] public bool Simulated { get; set; }
 }

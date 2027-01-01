@@ -54,7 +54,8 @@ else
             }
         </span>
         <span class="row-end">
-            <StateBadge State="Tower.State" Disabled="Tower.Disabled" Disarmed="Tower.Disarmed" />
+            <StateBadge State="Tower.State" Disabled="Tower.Disabled" Disarmed="Tower.Disarmed"
+                        Simulated="!Shell.IsReleasedApp && Tower.Demo" />
             @if (Tower.Disabled && Tower.IsAlarm)
             {
                 <span class="badge disabled-tower">DISABLED</span>
