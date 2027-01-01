@@ -201,21 +201,27 @@ function draw(instance) {
     }
 }
 
-// A group has the shape, symbol and word of its worst member, and says how many of them are so.
+// An alarm or a drill in a group decides how the group looks. Otherwise it looks like most of its members, so that a
+// few to check do not make a hundred good towers look broken; those to check, and those not known, are named on it.
 function groupMarker(instance, group) {
     const { members, lead } = group;
     const counts = tally(members);
     const worst = counts.findIndex(n => n > 0);
-    const look = levels[worst];
+    const urgent = levels[worst].key === 'alarm' || levels[worst].key === 'drill';
+    // The most common level; of two as common, the worse.
+    const most = urgent ? worst : counts.indexOf(Math.max(...counts));
+    const look = levels[most];
     const real = members.some(t => level(t) === worst && !t.demo);
+    const named = urgent ? [worst] : counts.map((n, i) => n && levels[i].chip ? i : -1).filter(i => i >= 0);
+    const chips = named.map(i => `${counts[i]} ${levels[i].chip}`);
     // The name begins with the words on the marker, so that saying what is seen finds it.
-    const chip = look.chip ? `${counts[worst]} ${look.chip}` : '';
-    const label = `${chip && `${chip}, `}${describe(members)}. Show these towers.`;
+    const label = `${chips.map(c => `${c}, `).join('')}${describe(members)}. Show these towers.`;
     const marker = L.marker([lead.lat, lead.lng], {
         icon: L.divIcon({
-            className: `tower-cluster cluster-${look.key}`,
+            className: `tower-cluster cluster-${look.key} worst-${levels[worst].key}`,
             // The word comes first in the page and is drawn below (look.css).
-            html: (chip && `<span class="chip-word">${chip}</span> `)
+            // Drawn from the bottom up: the worst is nearest the bubble.
+            html: named.map((i, n) => `<span class="chip-word chip-${levels[i].key}">${chips[n]}</span> `).reverse().join('')
                 + `<span class="bubble" data-symbol="${look.symbol}"><b>${members.length}</b></span>`,
             iconSize: [56, 56],
             iconAnchor: [28, 28]

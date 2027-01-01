@@ -116,8 +116,11 @@ public sealed class MapGroupingTests(MapSiteFixture site) : IClassFixture<MapSit
         await Expect(alarmGroup).ToHaveAttributeAsync("aria-label",
             new System.Text.RegularExpressions.Regex(@"towers: 1 in flood alarm, .*Show these towers\."));
         await Expect(alarmGroup.Locator(".chip-word")).ToHaveTextAsync("1 ALARM");
-        // A group with a tower that was not heard is not drawn as well.
-        await Expect(page.Locator(".tower-cluster.cluster-unknown .chip-word").First).ToHaveTextAsync("1 NOT KNOWN");
+        // A group with a tower that was not heard says so, though most of it is armed: it does not look simply fine.
+        var partly = page.Locator(".tower-cluster.cluster-armed.worst-unknown").First;
+        await Expect(partly.Locator(".chip-word")).ToHaveTextAsync("1 NOT KNOWN");
+        await Expect(partly).ToHaveAttributeAsync("aria-label",
+            new System.Text.RegularExpressions.Regex("^1 NOT KNOWN, "));
 
         var pin = page.Locator($".device-marker.marker-alarm[aria-label^='{SiteFixture.AlarmDeviceName}']");
         for (var i = 0; i < 12 && await pin.CountAsync() == 0; i++)
