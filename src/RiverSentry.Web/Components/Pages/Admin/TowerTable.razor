@@ -4,7 +4,7 @@
 <PageTitle>Tower records - River Sentry</PageTitle>
 
 <AdminFrame Heading="Tower records" Phase="Phase" Stale="Stale" LoadedAt="LoadedAt" OnRetry="ReloadAsync">
-    <ActionNote Error="@ActionError" Done="@ActionDone" />
+    <ActionNote Error="@ActionError" Done="@ActionDone" Toast="true" />
     <RsDataGrid T="AdminTowerDto" @ref="_grid" Load="LoadPageAsync" SortOptions="Sorts">
         <Filters>
             <RsChoice Label="Family" Dense="true" Value="@_familyFilter" ValueChanged="v => FilterAsync(() => _familyFilter = v)" Options="FamilyFilterChoices" />

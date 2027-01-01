@@ -14,7 +14,7 @@ public class NavScreenTests(SiteFixture site)
     private static ILocator App(IPage page, string name) => Rail(page).GetByRole(AriaRole.Button, new() { Name = name, Exact = true });
     private static ILocator Pane(IPage page, string app) => page.GetByRole(AriaRole.Group, new() { Name = $"{app} modules" });
     private static ILocator Link(ILocator within, string name) => within.GetByRole(AriaRole.Link, new() { Name = name, Exact = true });
-    private static ILocator Keep(IPage page) => Rail(page).GetByRole(AriaRole.Button, new() { Name = "Keep modules open" });
+    private static ILocator Keep(IPage page) => Rail(page).Locator(".rail-toggle");
     private static ILocator Filter(ILocator within) => within.GetByRole(AriaRole.Textbox, new() { Name = "Filter modules" });
 
     private static async Task OpenAsync(IPage page, string path)
@@ -54,11 +54,24 @@ public class NavScreenTests(SiteFixture site)
         await FitsAsync(page);
         await Accessibility.AssertAsync(page, "docked, dark", ".nav-rail");
 
+        // A layout control, apart: last in the rail, at its foot, below every application.
+        await Expect(Keep(page)).ToHaveAccessibleNameAsync("Collapse menu");
+        Assert.True(await page.EvaluateAsync<bool>("""
+            () => {
+                const t = document.querySelector('.rail-toggle'), r = t.getBoundingClientRect();
+                return t === t.parentElement.lastElementChild && r.height >= 24 && r.bottom >= innerHeight - 2
+                    && [...document.querySelectorAll('.app-button')].every(a => a.getBoundingClientRect().bottom <= r.top);
+            }
+            """));
+        await ShotAsync(page, "rail-expanded");
+
         // Unpinned: the pane goes, the focus stays on the application, and it is still so after a reload.
         await Keep(page).ClickAsync();
         await Expect(Pane(page, "Administration")).ToBeHiddenAsync();
         await Expect(Keep(page)).ToBeFocusedAsync();
-        await Expect(Keep(page)).ToHaveAttributeAsync("aria-pressed", "false");
+        await Expect(Keep(page)).ToHaveAttributeAsync("aria-expanded", "false");
+        await Expect(Keep(page)).ToHaveAccessibleNameAsync("Keep menu open");
+        await ShotAsync(page, "rail-collapsed");
         await OpenAsync(page, "/towers");
         await Expect(App(page, "Towers")).ToHaveAttributeAsync("aria-current", "true");
         await Expect(Pane(page, "Towers")).ToBeHiddenAsync();
@@ -99,7 +112,7 @@ public class NavScreenTests(SiteFixture site)
         // Pinning from the fly-out docks it.
         await App(page, "Notifications").ClickAsync();
         await Keep(page).ClickAsync();
-        await Expect(Keep(page)).ToHaveAttributeAsync("aria-pressed", "true");
+        await Expect(Keep(page)).ToHaveAttributeAsync("aria-expanded", "true");
         await Expect(Pane(page, "Notifications")).ToBeVisibleAsync();
         await browser.AssertHealthyAsync();
     }
@@ -137,16 +150,20 @@ public class NavScreenTests(SiteFixture site)
         await page.AddStyleTagAsync(new() { Content = Verdana });
         await ShotAsync(page, $"rail-wide-font-{width}x{height}");
         Assert.Empty(await page.EvaluateAsync<string[]>(ClippedRailNames));
+        // In a short window too, the dock button lies over no application.
+        Assert.True(await page.EvaluateAsync<bool>(
+            "() => { const t = document.querySelector('.rail-toggle').getBoundingClientRect(); return [...document.querySelectorAll('.app-button')].every(a => a.getBoundingClientRect().bottom <= t.top + 1); }"));
         // The longest name, "Notifications", is tried bold too.
         await page.Locator("#rs-app-notifications-button").EvaluateAsync("b => b.setAttribute('aria-current', 'true')");
         Assert.Empty(await page.EvaluateAsync<string[]>(ClippedRailNames));
         Assert.InRange(await Rail(page).EvaluateAsync<int>("r => r.offsetWidth"), 76, 84);
         // The module list is no wider than its names need, and they are still on one line in it.
         await page.Locator("#rs-app-control-button").ClickAsync();
-        var pane = page.Locator(".app-pane:visible");
+        var pane = page.Locator("#rs-app-control");
+        await Expect(pane).ToBeVisibleAsync();
         Assert.InRange(await pane.EvaluateAsync<int>("p => p.offsetWidth"), 180, 208);
         Assert.Empty(await pane.EvaluateAsync<string[]>(
-            "p => [...p.querySelectorAll('a span, h2')].filter(s => s.getBoundingClientRect().height > 1.6 * parseFloat(getComputedStyle(s).fontSize)).map(s => s.textContent)"));
+            "p => [...p.querySelectorAll('a span, h2')].filter(s => { const c = getComputedStyle(s); return s.getBoundingClientRect().height - parseFloat(c.paddingTop) - parseFloat(c.paddingBottom) > 1.6 * parseFloat(c.fontSize); }).map(s => s.textContent)"));
         await ShotAsync(page, $"pane-wide-font-{width}x{height}");
         await FitsAsync(page);
         await browser.AssertHealthyAsync();
@@ -248,6 +265,45 @@ public class NavScreenTests(SiteFixture site)
         await Expect(page.Locator(".rs-grid thead")).ToBeInViewportAsync();
         await Expect(page.Locator(".rs-grid .mud-table-pagination")).ToBeInViewportAsync();
         Assert.True(await page.EvaluateAsync<bool>("() => { const t = document.querySelector('.rs-tabs'); return t.scrollWidth <= t.clientWidth; }"), "The tabs scroll sideways.");
+        await browser.AssertHealthyAsync();
+    }
+
+    // A success message: in the top bar, over no control or alarm line, held while pointed at, and closable.
+    [Theory]
+    [InlineData("desktop")]
+    [InlineData("phone")]
+    public async Task A_success_message_covers_nothing_waits_while_held_and_closes(string size)
+    {
+        await using var browser = await site.OpenPageAsync(Viewport.Named(size), Role.Admin);
+        var page = browser.Page;
+        await OpenAsync(page, "/events");
+        var export = page.GetByRole(AriaRole.Button, new() { Name = "Export CSV" });
+        var toast = page.Locator(".toast");
+
+        await export.ClickAsync();
+        await Expect(toast).ToHaveTextAsync("Export ready.");
+        await Expect(page.Locator(".toasts")).ToHaveAttributeAsync("aria-live", "polite");
+        Assert.Empty(await page.EvaluateAsync<string[]>("""
+            () => {
+                const t = document.querySelector('.toast').getBoundingClientRect();
+                return [...document.querySelectorAll('.app-header > :not(.toasts), .app-header a, main button, main a')]
+                    .filter(e => { const r = e.getBoundingClientRect(); return r.width && r.left < t.right - 1 && r.right > t.left + 1 && r.top < t.bottom - 1 && r.bottom > t.top + 1; })
+                    .map(e => e.outerHTML.slice(0, 80));
+            }
+            """));
+        await FitsAsync(page);
+        await ShotAsync(page, $"toast-{size}");
+        await Accessibility.AssertAsync(page, "success message", ".app-header");
+
+        await toast.HoverAsync();
+        await page.WaitForTimeoutAsync(9000);
+        await Expect(toast).ToBeVisibleAsync();
+        await page.Mouse.MoveAsync(1, 500);
+        await Expect(toast).ToHaveCountAsync(0, new() { Timeout = 12_000 });
+
+        await export.ClickAsync();
+        await page.GetByRole(AriaRole.Button, new() { Name = "Close message" }).ClickAsync();
+        await Expect(toast).ToHaveCountAsync(0);
         await browser.AssertHealthyAsync();
     }
 

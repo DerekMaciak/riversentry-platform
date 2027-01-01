@@ -59,7 +59,7 @@
                 <div class="actions"><button type="submit" class="btn primary" disabled="@(Saving || _add.Length == 0)">Add to area</button></div>
             </form>
         }
-        <ActionNote Error="@ActionError" Done="@ActionDone" />
+        <ActionNote Error="@ActionError" Done="@ActionDone" Toast="true" />
     </section>
 
     @if (area.Role >= AccessRole.Administrator || _platform)

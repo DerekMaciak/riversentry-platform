@@ -96,7 +96,7 @@
             {
                 <label class="check"><input type="checkbox" @bind="_active" /><span>Active</span></label>
             }
-            <ActionNote Error="@ActionError" Done="@ActionDone" />
+            <ActionNote Error="@ActionError" Done="@ActionDone" Toast="true" />
             <div class="actions"><SaveButton Saving="Saving" /></div>
         </form>
     }

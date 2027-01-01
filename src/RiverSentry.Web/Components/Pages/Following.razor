@@ -8,7 +8,7 @@
         <Actions><a class="btn" href="@Shell.Href("notifications")">Notifications</a></Actions>
     </PageHeader>
     <ChannelNote Channels="_channels!" />
-    <ActionNote Error="@ActionError" Done="@ActionDone" />
+    <ActionNote Error="@ActionError" Done="@ActionDone" Toast="true" />
 
     <form class="card stack" @onsubmit="AddAsync">
         <h2>Follow something</h2>

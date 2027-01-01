@@ -53,6 +53,7 @@ builder.Services.AddScoped<TowerData>();
 builder.Services.AddScoped<ShellState>();
 builder.Services.AddScoped<ClientClock>();
 builder.Services.AddScoped<PageInfo>();
+builder.Services.AddScoped<Toasts>();
 
 // Data maintenance controls (MudBlazor), used by the /admin pages only
 builder.Services.AddRsAdminUi();

@@ -7,7 +7,7 @@ exists, create it under that name rather than writing the markup again.
 |---|---|---|
 | The page's `h1`, with its icon, actions and "Updated" time | `PageHeader` (`Title`, `Count`, `Actions`) | `RiverSentry.Web/Components/Shared/` |
 | Page loading, failed, sign-in, not found, stale | `PageFrame` + `RsPage` base | `RiverSentry.Web/Components/Shared/` |
-| Save or action result | `ActionNote` with `RsPage.ActAsync` | same |
+| Save or action result | `ActionNote` with `RsPage.ActAsync`; `Toast="true"` says a success in the top bar. Never for alarms, faults, errors, long jobs or what a tower has yet to confirm | same |
 | Sign-in prompt | `SignInPrompt` | same |
 | Tower in a list | `TowerRow` | same |
 | Tower picture and type | `DeviceFace`, `TypeImage` | same; `RiverSentry.UI.Shared/Components/` |

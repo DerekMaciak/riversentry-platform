@@ -8,10 +8,6 @@
    flying out, and on phones a drawer with everything. Fly-outs and the drawer are the browser's popovers, so
    Escape and a click outside close them and the Tab order follows from the button into the menu. *@
 <nav class="nav-rail @(_docked ? "docked" : "")" aria-label="Applications">
-    <button type="button" class="rail-toggle" aria-label="Keep modules open" title="@(_docked ? "Hide the module list" : "Keep the module list open")"
-            aria-pressed="@(_docked ? "true" : "false")" @onclick="DockAsync">
-        <NavIcon Name="@(_docked ? "layout-sidebar-left-collapse" : "layout-sidebar-left-expand")" />
-    </button>
     <ul>
         @foreach (var app in _apps)
         {
@@ -44,6 +40,10 @@
             </li>
         }
     </ul>
+    @* How the screen is laid out, not a place to go: at the foot of the rail, apart from the applications. *@
+    <button type="button" class="rail-toggle" aria-label="@DockName" title="@DockName" aria-expanded="@(_docked ? "true" : "false")" @onclick="DockAsync">
+        <NavIcon Name="@(_docked ? "chevrons-left" : "chevrons-right")" />
+    </button>
 </nav>
 
 <div id="rs-drawer" class="drawer" popover="auto" role="dialog" aria-label="Menu">
@@ -86,6 +86,8 @@
     private string Relative => Nav.ToBaseRelativePath(Nav.Uri);
     private NavModule? Module => NavItems.Current(Relative);
     private string? Here => _apps.FirstOrDefault(a => a.Modules.Any(m => m.Path == Module?.Path))?.Key;
+
+    private string DockName => _docked ? "Collapse menu" : "Keep menu open";
 
     // Docked, one application's modules are always showing.
     private string? Shown => _apps.Any(a => a.Key == _chosen) ? _chosen : Here ?? _apps.FirstOrDefault()?.Key;
