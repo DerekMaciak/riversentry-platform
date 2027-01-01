@@ -1,30 +1,43 @@
 @implements IDisposable
 @inject PlatformApi Api
 
-@* The demo buttons on the administrator's page. Absent where demo data is not allowed; the API refuses there too. *@
+@* The demo buttons on the administrator's page. Absent where demo data is not allowed; the API refuses there too.
+   Loading or removing can take longer than a request, so the server runs it on its own and this card follows it.
+   It says done only when the server has said so. *@
 @if (_status is { Enabled: true } status)
 {
+    var working = _job is { Running: true };
     <section class="card stack demo-controls">
         <h2>Demo data</h2>
         <p>Made-up towers along the Guadalupe for showing the platform. Every one is named "Demo", is private and sends nothing to anyone.</p>
-        <p role="status">
-            @(!status.Loaded ? "Not loaded."
-                : $"Loaded: {status.Towers} demo towers and {status.Guards} River Guards in {status.Families} families.")
-            @(status.Sounding > 0 ? $" Flood playing: {status.Sounding} sounding." : status.Step > 0 ? " Flood starting." : "")
-        </p>
+        @if (!working)
+        {
+            <p role="status">
+                @(!status.Loaded ? "Not loaded."
+                    : $"Loaded: {status.Towers} demo towers and {status.Guards} River Guards in {status.Families} families.")
+                @(status.Sounding > 0 ? $" Flood playing: {status.Sounding} sounding." : status.Step > 0 ? " Flood starting." : "")
+            </p>
+        }
         <ActionNote Error="@_error" Done="@_done" />
         <div class="actions">
-            <button type="button" class="btn" disabled="@_busy" @onclick='() => RunAsync(HttpMethod.Post, "load", "Demo data is loaded and calm.")'>Load demo data</button>
+            <button type="button" class="btn" disabled="@(_busy || working)" @onclick="() => RunAsync(DemoJobDto.Load)">Load demo data</button>
             @if (status.Step > 0 || status.Sounding > 0)
             {
-                <button type="button" class="btn primary" disabled="@_busy" @onclick='() => RunAsync(HttpMethod.Delete, "flood", "The flood has ended.")'>Stop flood</button>
+                <button type="button" class="btn primary" disabled="@(_busy || working)" @onclick="() => RunAsync(DemoJobDto.Stop)">Stop flood</button>
             }
-            <button type="button" class="btn" disabled="@(_busy || !status.Loaded)" @onclick='() => RunAsync(HttpMethod.Post, "flood", "The flood is playing. It takes about two minutes.")'>Play flood</button>
-            <button type="button" class="btn danger" disabled="@(_busy || !status.Loaded)" @onclick="() => _confirming = true">Remove demo data</button>
+            <button type="button" class="btn" disabled="@(_busy || working || !status.Loaded)" @onclick="() => RunAsync(DemoJobDto.Play)">Play flood</button>
+            <button type="button" class="btn danger" disabled="@(_busy || working || !status.Loaded)" @onclick="() => _confirming = true">Remove demo data</button>
         </div>
-        @if (_busy)
+        @if (working)
         {
-            <p class="small muted" role="status">Working. Loading or removing takes a little while.</p>
+            <p class="small muted" role="status">
+                Still @Doing(_job!.Kind): @(_job.Stage). @_job.Seconds seconds so far. You may leave this page; it carries on.
+                @(_lost ? "The service is not answering just now, so this may be out of date. Still checking." : "")
+            </p>
+        }
+        else if (_busy)
+        {
+            <p class="small muted" role="status">Asking the service.</p>
         }
     </section>
 
@@ -37,7 +50,8 @@
 
 @code {
     private DemoStatusDto? _status;
-    private bool _busy, _confirming;
+    private DemoJobDto? _job;
+    private bool _busy, _confirming, _lost;
     private string? _error, _done;
     private readonly CancellationTokenSource _closed = new();
 
@@ -47,25 +61,75 @@
         if (_status?.Enabled == true && RendererInfo.IsInteractive) _ = RepeatAsync();
     }
 
+    private static string Doing(string kind) => kind switch
+    {
+        DemoJobDto.Load => "loading demo data",
+        DemoJobDto.Remove => "removing demo data",
+        DemoJobDto.Play => "starting the flood",
+        _ => "ending the flood"
+    };
+
+    private static string DoneText(string kind) => kind switch
+    {
+        DemoJobDto.Load => "Demo data is loaded and calm.",
+        DemoJobDto.Remove => "Demo data is removed.",
+        DemoJobDto.Play => "The flood is playing. It takes about two minutes.",
+        _ => "The flood has ended."
+    };
+
+    /// <summary>Reads what is held, and how the job being followed is going.</summary>
     private async Task ReadAsync()
     {
         try
         {
             _status = await Api.GetAsync<DemoStatusDto>("api/v1/demo");
+            if (_status.Enabled) Follow(await Api.GetOrNothingAsync<DemoJobDto>("api/v1/admin/demo"));
+            _lost = false;
         }
         catch (Exception ex) when (ex is ApiProblem or HttpRequestException or TaskCanceledException or System.Text.Json.JsonException)
         {
+            _lost = true;
         }
     }
 
-    private async Task RunAsync(HttpMethod method, string path, string done)
+    /// <summary>
+    /// A running job is followed, whoever started it here or in another tab. Its end is reported once; a job that
+    /// has vanished (the server restarted) is not reported as anything.
+    /// </summary>
+    private void Follow(DemoJobDto? latest)
     {
-        if (_busy) return;
+        if (_job is { Running: true } followed)
+        {
+            if (latest?.Id != followed.Id)
+                _error = $"It is not known whether {Doing(followed.Kind)} finished: the service restarted or moved on. "
+                    + "The counts here show what is held. It is safe to press the button again.";
+            else if (latest.State == DemoJobDto.Done) _done = DoneText(latest.Kind);
+            else if (latest.State == DemoJobDto.Failed) _error = latest.Error;
+        }
+        _job = latest is { Running: true } ? latest : null;
+    }
+
+    private async Task RunAsync(string kind)
+    {
+        if (_busy || _job is { Running: true }) return;
         (_busy, _error, _done) = (true, null, null);
+        var (method, path) = kind switch
+        {
+            DemoJobDto.Load => (HttpMethod.Post, "api/v1/admin/demo/load"),
+            DemoJobDto.Play => (HttpMethod.Post, "api/v1/admin/demo/flood"),
+            DemoJobDto.Stop => (HttpMethod.Delete, "api/v1/admin/demo/flood"),
+            _ => (HttpMethod.Delete, "api/v1/admin/demo")
+        };
         try
         {
-            await Api.SendAsync(method, path.Length == 0 ? "api/v1/admin/demo" : $"api/v1/admin/demo/{path}");
-            _done = done;
+            // Nothing back means it is done; a job back means it is still running.
+            if (await Api.SendForOptionalAsync<DemoJobDto>(method, path) is { } job) _job = job;
+            else _done = DoneText(kind);
+        }
+        catch (ApiProblem problem) when (problem.Status == System.Net.HttpStatusCode.ServiceUnavailable)
+        {
+            _error = "The service did not answer, so nothing is confirmed. It may still be working: "
+                + "this card shows it if so. It is safe to press the button again.";
         }
         catch (ApiProblem problem)
         {
@@ -74,24 +138,30 @@
         finally
         {
             await ReadAsync();
+            // The job seen after no answer tells more than the note about not answering.
+            if (_job is { Running: true }) _error = null;
             _busy = false;
         }
     }
 
     private async Task RemoveAsync()
     {
-        await RunAsync(HttpMethod.Delete, "", "Demo data is removed.");
         _confirming = false;
+        await RunAsync(DemoJobDto.Remove);
     }
 
     private async Task RepeatAsync()
     {
-        using var timer = new PeriodicTimer(TimeSpan.FromSeconds(5));
+        using var timer = new PeriodicTimer(TimeSpan.FromSeconds(1));
+        var quiet = 0;
         try
         {
             while (await timer.WaitForNextTickAsync(_closed.Token))
                 await InvokeAsync(async () =>
                 {
+                    // Every third second while something runs (the database is busy then), otherwise every five.
+                    if (_busy || ++quiet < (_job is { Running: true } ? 3 : 5)) return;
+                    quiet = 0;
                     await ReadAsync();
                     StateHasChanged();
                 });

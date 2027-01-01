@@ -132,6 +132,8 @@ public class NotificationCenterTests(SiteFixture site)
             await Expect(pinned).ToContainTextAsync("Unverified");
             await Expect(panel.Locator(".feed-items .entry")).ToContainTextAsync("State now not known");
 
+            // The alarm line is read on its own and can arrive after the bell; the panel moves under it then.
+            await Expect(page.Locator(".header-alarm")).ToBeVisibleAsync();
             var box = (await panel.BoundingBoxAsync())!;
             if (viewport == "phone")
             {
