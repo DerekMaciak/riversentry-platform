@@ -9,13 +9,13 @@
         <button type="button" class="btn @(_editing ? "" : "primary")" aria-pressed="@(_editing ? "false" : "true")" @onclick="() => _editing = false">What if this gets wet?</button>
         <button type="button" class="btn @(_editing ? "primary" : "")" aria-pressed="@(_editing ? "true" : "false")" @onclick="() => _editing = true">Edit connections</button>
     </div>
-    <p class="small muted">"What if" shows what is set up. It does not prove the radio gets through: each path shows that separately once tested. No siren sounds.</p>
+    <p class="small muted">Shows what is set up, not that the radio gets through. No siren sounds.</p>
     <ActionNote Error="@ActionError" Done="@ActionDone" />
 
     <div class="follow-layout with-map">
         <section class="card follow-map-card">
             <RiverMapView Towers="Pins()" Families="Homes()" Arrows="Arrows()" OnTower="PickTower" OnFamily="PickFamily" />
-            <p class="small muted">Solid arrow: confirmed by the family's towers. Dashed: a draft, or still waiting. ▲ sets off another family.</p>
+            <p class="small muted">Solid arrow: confirmed. Dashed: draft or waiting. ▲ sets off another family.</p>
         </section>
         <div class="stack">
             <section class="card stack river-pick">
@@ -204,7 +204,11 @@
     private (double Lat, double Lng)? Home(Guid family)
     {
         var own = Located.Where(t => t.FamilyId == family).ToList();
-        return own.Count == 0 ? null : (own.Average(t => t.Latitude), own.Average(t => t.Longitude));
+        if (own.Count == 0) return null;
+        // On the tower nearest the middle, which is on the river; the middle itself may not be.
+        var (lat, lng) = (own.Average(t => t.Latitude), own.Average(t => t.Longitude));
+        var at = own.MinBy(t => Math.Pow(t.Latitude - lat, 2) + Math.Pow(t.Longitude - lng, 2))!;
+        return (at.Latitude, at.Longitude);
     }
 
     private IReadOnlyList<RiverMapView.Family> Homes() => _families.Where(f => Home(f.Id) is not null).Select(f =>

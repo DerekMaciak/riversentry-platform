@@ -1,0 +1,201 @@
+/*
+ * The map page (/ and /monitor): a full-screen map of the river with the counts and alarms over it and the towers in a
+ * side panel, a bottom sheet on a phone. Classes begin rv- or are inside .rv, so no other page is touched.
+ */
+.visually-hidden { position: absolute !important; width: 1px; height: 1px; overflow: hidden; clip-path: inset(50%); white-space: nowrap; }
+
+.app:has(.monitor.rv) .content, .app:has(.monitor.rv):has(.nav-rail.docked) .content { max-width: none; padding: 0; gap: 0; }
+.app:has(.monitor.rv) .app-footer { display: none; }
+.app:has(.monitor.rv) .content > .alert, .app:has(.monitor.rv) .content > .netbanner { margin: 8px 8px 0; }
+.mobile-shell-content:has(.monitor.rv) { padding: 0; max-width: none; gap: 0; }
+
+/* This page says each alarm itself, in full, so the line under the header and the simulation notice would say it
+   twice. They stay whenever the page does not: while it loads, if it fails, and on every other page. */
+.app:has(.rv-alarm.real) .header-alarm.real { display: none; }
+.app:has(.rv-alarm:is(.sim, .drill)) .header-alarm.drill { display: none; }
+.app:has(.rv-alarm.real):not(:has(.header-alarm.unchecked)), .app:has(.rv-alarm:is(.sim, .drill)):not(:has(.header-alarm.real, .header-alarm.unchecked)) { --alarm-h: 0px; }
+.app:has(.rv-alarm.sim) .simulation-banner { display: none; }
+
+.monitor.rv { --rv-panel: 340px; display: grid; grid-template-columns: minmax(0, 1fr) var(--rv-panel); gap: 0; height: calc(100dvh - var(--head, 64px)); min-height: 520px; position: relative; }
+.mobile-shell-content .monitor.rv { height: calc(100dvh - 64px); }
+.rv-main { position: relative; min-width: 0; display: flex; flex-direction: column; isolation: isolate; }
+.rv-stage { flex: 1; min-height: 0; position: relative; }
+.rv-stage .rv-map { position: absolute; inset: 0; height: 100%; border-radius: 0; background: var(--surface2); }
+
+/* Over the map: counts first, then the alarms under them at the left. */
+.rv-over { position: absolute; top: 12px; left: 12px; right: 12px; z-index: 500; display: flex; flex-direction: column; gap: 10px; pointer-events: none; max-height: calc(100% - 130px); }
+.rv-over > * { pointer-events: auto; }
+.rv-counts { order: 1; align-self: stretch; pointer-events: none; }
+.rv-counts .counts { pointer-events: auto; display: flex; flex-wrap: wrap; gap: 6px; }
+.rv-counts .counts button.count { flex: 0 1 auto; min-width: 68px; min-height: 56px; display: grid; grid-template-columns: auto 1fr; align-content: center; align-items: center; column-gap: 5px; row-gap: 0; padding: 5px 9px; box-shadow: 0 2px 10px rgba(0, 0, 0, .28); background: var(--surface); }
+.rv-counts .counts button.count.alarm.some { background: var(--alarm-fill); color: var(--on-fill); }
+/* Icon and number, the word under them: eight states fit one line. */
+.rv-counts .counts button.count span { display: contents; font-size: .75rem; }
+.rv-counts .counts button.count .ic { grid-area: 1 / 1; width: 16px; height: 16px; }
+.rv-counts .counts button.count b { grid-area: 1 / 2; font-size: 1.375rem; line-height: 1.15; font-variant-numeric: tabular-nums; }
+.rv-counts .counts button.count em { grid-column: 1 / -1; font-style: normal; font-size: .75rem; font-weight: 600; line-height: 1.25; white-space: nowrap; }
+.rv-counts .counts button.count small { grid-column: 1 / -1; font-size: .625rem; line-height: 1.2; color: var(--text2); }
+.rv-counts .counts button.count:not(.some) b { color: var(--text2); font-weight: 500; }
+.rv-counts .counts button.count.armed span { color: var(--ok); }
+.rv-note { pointer-events: auto; display: inline-block; margin: 6px 0 0; padding: 3px 10px; border-radius: 999px; background: var(--surface); border: 1px solid var(--line); font-size: .75rem; color: var(--text2); }
+
+.rv-alarms { order: 2; width: min(360px, 100%); min-height: 0; overflow: auto; display: flex; flex-direction: column; gap: 8px; border-radius: 14px; }
+.rv-alarm { flex: none; border-radius: 14px; background: var(--surface); color: var(--text); overflow: hidden; box-shadow: 0 8px 28px rgba(0, 0, 0, .35); border: 2px solid var(--alarm-fill); }
+.rv-alarm.sim, .rv-alarm.drill { border: 2px dashed var(--drill); }
+.rv-sum { display: flex; gap: 10px; align-items: center; padding: 10px 14px; font-weight: 700; font-size: .9375rem; line-height: 1.3; }
+.rv-sum .ic { width: 24px; height: 24px; flex: none; }
+.rv-alarm.real .rv-sum { background: var(--alarm-fill); color: var(--on-fill); }
+.rv-alarm:is(.sim, .drill) .rv-sum { background: var(--drill-tint); color: var(--drill); }
+.rv-alarm .alarm-banner { display: flex; flex-direction: column; overflow-wrap: anywhere; }
+.rv-alarm .alarm-banner + .alarm-banner { border-top: 1px solid var(--line); }
+.rv-head { display: flex; gap: 10px; align-items: center; padding: 8px 14px; }
+.rv-head .ic { width: 24px; height: 24px; flex: none; }
+.rv-head .head { font-size: 1.25rem; line-height: 1.25; letter-spacing: .02em; }
+/* The button beside the words, so that the panel covers as little of the river as it can. */
+.rv-body { display: grid; grid-template-columns: minmax(0, 1fr) auto; column-gap: 10px; padding: 6px 14px 10px; line-height: 1.35; }
+.rv-body > * { grid-column: 1; }
+.rv-body > .btn { grid-column: 2; grid-row: 1 / span 3; align-self: center; margin: 0; max-width: 112px; white-space: normal; overflow-wrap: normal; justify-content: center; text-align: center; }
+.rv-facts { font-variant-numeric: tabular-nums; }
+.rv-alarm .alarm-banner.real .rv-head { background: var(--alarm-fill); color: var(--on-fill); }
+.rv-alarm .alarm-banner.test .rv-head { background: var(--drill-tint); color: var(--drill); }
+.rv-alarm > details > summary { padding: 0 14px; border-top: 1px solid var(--line); }
+/* Last heard alarming, but not heard lately: striped and dashed, not a solid live red, and never anything that
+   reads as safe. */
+.rv-alarm.real.unheard { border-width: 4px; border-style: double; }
+.rv-alarm.real.unheard .rv-sum,
+.rv-alarm .alarm-banner.real.unheard .rv-head { background: repeating-linear-gradient(135deg, var(--alarm-tint) 0 10px, var(--surface) 10px 20px); color: var(--text); }
+.rv-alarm.real.unheard .rv-sum .ic, .rv-alarm .alarm-banner.real.unheard .rv-head .ic { color: var(--alarm); }
+.rv-alarm .alarm-banner.real.unheard { border-left: 6px dashed var(--alarm-fill); }
+
+.rv-quiet { display: flex; gap: 10px; align-items: center; padding: 10px 14px; box-shadow: 0 4px 16px rgba(0, 0, 0, .25); }
+.rv-quiet > span { display: flex; flex-direction: column; }
+.rv-quiet .ic { width: 22px; height: 22px; flex: none; color: var(--text2); }
+.rv-left { margin: 0; padding: 8px 12px; border-radius: 10px; background: var(--surface); border: 2px solid var(--alarm-fill); font-weight: 700; }
+
+/* Replay: a frame round the map and a notice across it, so that the past is not taken for now. */
+.replaying .rv-stage::after { content: ""; position: absolute; inset: 0; border: 6px dashed var(--accent); pointer-events: none; z-index: 450; }
+.rv-replay { display: flex; flex-wrap: wrap; flex: 1 0 100%; justify-content: space-between; align-items: center; gap: 6px 12px; padding: 6px 6px 6px 12px; border-radius: 10px; border: 3px solid var(--accent); }
+
+/* Under the map, so that it never covers the river or the map's credits. */
+.rv-play { flex: none; margin: 0; padding: 8px 12px; border-radius: 0; border-width: 1px 0 0; box-shadow: none; }
+.rv-bar { display: flex; flex-wrap: wrap; align-items: center; gap: 4px 14px; }
+.rv-bar p { margin: 0; }
+.rv-said { display: flex; flex-wrap: wrap; gap: 2px 10px; align-items: baseline; font-size: .875rem; font-variant-numeric: tabular-nums; }
+.rv-event select { min-height: 44px; }
+.rv-steps { display: flex; align-items: center; gap: 6px; flex: 1 1 280px; min-width: 0; }
+.rv-steps .btn { min-width: 48px; justify-content: center; }
+.rv-range { flex: 1; min-width: 60px; min-height: 48px; accent-color: var(--accent); }
+
+.rv-panel { min-height: 0; display: flex; flex-direction: column; background: var(--surface); border-left: 1px solid var(--line); }
+.rv-scroll { overflow: auto; overscroll-behavior: contain; padding: 14px 14px 24px; display: flex; flex-direction: column; gap: 20px; min-height: 0; }
+.rv-scroll .monitor-list .row { flex-wrap: wrap; }
+.rv-scroll .monitor-list .row > .grow { flex-basis: 100%; }
+.rv-scroll .monitor-list .row-end { flex-direction: row; flex-wrap: wrap; justify-content: flex-start; align-items: center; margin: 0; }
+.rv-scroll h2 { font-size: 1.0625rem; margin: 0 0 8px; }
+.rv-scroll .cardhead h2 { margin: 0; }
+.rv-scroll section { min-width: 0; }
+.rv-scroll section > .card { padding: 0; border: 0; box-shadow: none; background: none; }
+.rv-scroll .monitor-filters .filters { display: grid; grid-template-columns: 1fr; }
+.rv-grip { display: none; }
+
+.rv-timeline { list-style: none; margin: 0; padding: 0; }
+.rv-timeline li { position: relative; padding-left: 20px; }
+.rv-timeline li::before { content: ""; position: absolute; left: 5px; top: 0; bottom: 0; width: 2px; background: var(--line); }
+.rv-timeline li::after { content: ""; position: absolute; left: 0; top: 18px; width: 12px; height: 12px; border-radius: 50%; border: 2px solid var(--alarm-fill); background: var(--alarm-fill); box-sizing: border-box; }
+.rv-timeline li.sim::after { border-color: var(--drill); background: var(--drill); border-radius: 2px; }
+.rv-timeline li.yet::after { background: var(--surface); border-color: var(--control); border-radius: 50%; }
+.rv-timeline li .row { width: 100%; min-height: 48px; gap: 12px; text-align: left; }
+.rv-timeline small { display: block; color: var(--text2); font-size: .75rem; }
+.rv-when { width: 96px; white-space: nowrap; flex: none; font-variant-numeric: tabular-nums; }
+.rv-timeline li.yet .row b { font-weight: 500; color: var(--text2); }
+
+/* The map itself. */
+.rv-map .leaflet-top.leaflet-right { top: 104px; }
+:root[data-look] .rv-map .leaflet-tile-pane { filter: invert(1) hue-rotate(180deg) brightness(.85) contrast(.85) saturate(.35); }
+:root[data-look][data-theme="light"] .rv-map .leaflet-tile-pane { filter: saturate(.45) brightness(1.03); }
+.rv-map, .follow-map-card .map-canvas { --rv-water: #4aa8ff; --rv-water-edge: #041528; }
+:root[data-theme="light"] .rv-map, .follow-map-card .map-canvas { --rv-water: #1670c4; --rv-water-edge: #ffffff; }
+.map-canvas path.rv-casing { fill: none; stroke: var(--rv-water-edge); stroke-width: 9px; stroke-opacity: .9; }
+.map-canvas path.rv-casing.rv-creek { stroke-width: 6px; }
+.map-canvas path.rv-water { fill: none; stroke: var(--rv-water); stroke-width: 5px; }
+.map-canvas path.rv-water.rv-creek { stroke-width: 2.5px; }
+.rv-water-name { background: none; border: 0; }
+.rv-water-name span { position: absolute; transform: translate(-50%, 8px); white-space: nowrap; font-size: .75rem; font-style: italic; font-weight: 600; color: var(--rv-water); text-shadow: 0 0 3px var(--rv-water-edge), 0 0 3px var(--rv-water-edge), 0 0 3px var(--rv-water-edge); }
+.rv-label { background: none; border: 0; pointer-events: none; }
+.rv-name { display: inline-flex; flex-direction: column; width: max-content; padding: 2px 8px; border-radius: 8px; background: var(--surface); color: var(--text); border: 1px solid var(--control); box-shadow: 0 2px 6px rgba(0, 0, 0, .3); font-size: .75rem; line-height: 1.25; white-space: nowrap; font-family: system-ui, sans-serif; }
+.rv-name small { font-size: .6875rem; font-weight: 700; letter-spacing: .02em; }
+.rv-name.warned { background: var(--alarm-fill); color: var(--on-fill); border: 2px solid #fff; }
+.rv-name.sim { border: 2px dashed var(--drill); }
+.rv-name.sim small { color: var(--drill); }
+.rv-name.waiting { border-style: dashed; color: var(--text2); box-shadow: none; }
+
+/* The large screen. */
+.app:has(.monitor.wall) .app-header .hamburger { display: none; }
+@media (min-width: 1000px) {
+    .monitor.rv.wall { --rv-panel: 460px; font-size: 1.125rem; }
+    .monitor.rv.wall .rv-counts .counts button.count { min-height: 96px; }
+    .monitor.rv.wall .rv-counts .counts button.count b { font-size: 2.75rem; }
+    .monitor.rv.wall .rv-counts .counts button.count em { font-size: 1rem; }
+    .monitor.rv.wall .rv-counts .counts button.count .ic { width: 28px; height: 28px; }
+    .monitor.rv.wall .rv-alarms { width: min(520px, 100%); }
+    .monitor.rv.wall .rv-head .head, .monitor.rv.wall .rv-sum { font-size: 1.5rem; }
+    .monitor.rv.wall .monitor-filters { display: none; }
+}
+
+@media (min-width: 1000px) and (max-width: 1250px) {
+    .monitor.rv { --rv-panel: 300px; }
+    .rv-map .leaflet-top.leaflet-right { top: 170px; }
+}
+
+/*
+ * A phone or a narrow tablet: alarms, then the counts, then the map, all on the first screen; the towers are in a
+ * sheet fixed to the bottom that comes up when asked. What does not fit scrolls.
+ */
+@media (max-width: 999px) {
+    .monitor.rv, .mobile-shell-content .monitor.rv { display: flex; flex-direction: column; height: auto; min-height: calc(100dvh - var(--head, 64px)); padding-bottom: 60px; }
+    .rv-main { flex: 1; }
+    /* Looking back: the notice that says so comes up above the map. */
+    .replaying .rv-over { order: -2; }
+    .replaying .rv-play { order: -1; border-width: 0; }
+    /* The counts are of now, not of the replay, and the map needs the room. They are back with "Back to live". */
+    .replaying .rv-counts, .replaying .rv-note { display: none; }
+    .rv-over { position: static; max-height: none; padding: 6px 8px 0; gap: 6px; }
+    .rv-alarms { order: 0; width: 100%; overflow: visible; }
+    .rv-counts .counts { display: grid; grid-template-columns: repeat(4, minmax(0, 1fr)); gap: 4px; }
+    .rv-counts .counts button.count { min-width: 0; min-height: 48px; padding: 2px 6px; box-shadow: none; column-gap: 4px; justify-content: start; }
+    .rv-counts .counts button.count .ic { width: 14px; height: 14px; }
+    .rv-counts .counts button.count b { font-size: 1.125rem; }
+    .rv-counts .counts button.count em { font-size: .6875rem; white-space: normal; overflow-wrap: anywhere; }
+    .rv-counts .counts button.count small { font-size: .5625rem; }
+    .rv-note { border: 0; background: none; padding: 0 2px; margin: 2px 0; font-size: .6875rem; }
+    .rv-sum { padding: 5px 10px; font-size: .8125rem; }
+    .rv-head { padding: 4px 10px; gap: 8px; }
+    .rv-head .ic { width: 20px; height: 20px; }
+    .rv-head .head { font-size: 1rem; }
+    .rv-body { padding: 4px 10px 6px; font-size: .875rem; line-height: 1.3; column-gap: 8px; }
+    .rv-body > .btn { font-size: .75rem; padding-left: 8px; padding-right: 8px; max-width: 108px; }
+    .rv-quiet { padding: 6px 10px; }
+    .rv-stage { flex: 1 0 280px; }
+    .rv-map .leaflet-top.leaflet-right { top: 0; }
+    .rv-map .map-views .btn { min-height: 44px; font-size: .75rem; padding: 2px 10px; }
+    .rv-play { padding: 6px 8px; }
+    .rv-said { font-size: .75rem; }
+    .rv-steps { flex-basis: 100%; }
+
+    .rv-panel { position: fixed; left: 0; right: 0; bottom: 0; height: calc(56px + env(safe-area-inset-bottom)); z-index: 600; border-left: 0; border-top: 1px solid var(--control); border-radius: 18px 18px 0 0; box-shadow: 0 -6px 24px rgba(0, 0, 0, .3); }
+    /* The head of an alarm stays in sight above the open sheet. */
+    .rv-panel.open { height: calc(100dvh - var(--head, 64px) - 56px); }
+    .rv-grip { display: flex; justify-content: center; flex: none; min-height: 52px; border: 0; background: none; border-radius: 18px 18px 0 0; }
+    .rv-grip .ic { transform: rotate(90deg); }
+    .rv-panel:not(.open) .rv-scroll { display: none; }
+}
+
+@media (prefers-reduced-motion: reduce) {
+    .monitor.rv * { transition: none !important; animation: none !important; }
+    /* Stepping is by the buttons and the slider, which show the same. */
+    .rv-playbutton { display: none; }
+}
+
+.follow-map-card .map-canvas { height: min(72vh, 720px); }
+@media (max-width: 699px) { .follow-map-card .map-canvas { height: 60vh; } }
+:root[data-look][data-theme="dark"] .follow-map-card .leaflet-tile-pane { filter: invert(1) hue-rotate(180deg) brightness(.85) contrast(.85) saturate(.35); }

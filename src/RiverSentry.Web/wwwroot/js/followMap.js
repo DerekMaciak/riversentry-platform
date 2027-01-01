@@ -1,6 +1,10 @@
 // The map half of the follow-list picker. A marker says by its symbol, not only its colour, whether the tower
 // is chosen (✓), can be chosen (+) or cannot (×). Tapping one that can be chosen toggles it.
+import { drawRiver as drawWater, placeLabels } from './riverLines.js';
+
 const maps = {};
+// Towers that are only scenery are drawn from this zoom in, so that hundreds of them do not pile up.
+const closeUp = 13;
 
 function open(mapId) {
     const element = document.getElementById(mapId);
@@ -57,8 +61,9 @@ function drawRiver(instance) {
     const { towers, families, arrows, page } = instance.river;
     instance.layer.clearLayers();
     // A pin with a word under it takes more room.
+    const near = map.getZoom() >= closeUp;
     const pins = families.map(f => ({ lat: f.lat, lng: f.lng, size: f.sounds ? 52 : 42, family: f }))
-        .concat(towers.map(t => ({ lat: t.lat, lng: t.lng, size: t.kind === 'follow-wet' || t.symbol === '!' ? 52 : t.tag ? 42 : 20, tower: t })));
+        .concat(towers.filter(t => t.tag || near || t.symbol === '!').map(t => ({ lat: t.lat, lng: t.lng, size: t.kind === 'follow-wet' || t.symbol === '!' ? 52 : t.tag ? 42 : 20, tower: t })));
     const places = spread(map, pins);
     const at = {};
     pins.forEach((pin, i) => {
@@ -97,6 +102,13 @@ function drawRiver(instance) {
             .addTo(instance.layer);
         if (page) marker.on('click', () => page.invokeMethodAsync(family ? 'PickFamily' : 'PickTower', item.id));
     }
+    // The family's name beside its square, where there is room; the key below has every one.
+    instance.names ??= L.layerGroup().addTo(map);
+    const names = families.map(f => ({
+        name: f.label.replace(/^SOUNDS: /, ''), lat: at[f.id].lat, lng: at[f.id].lng,
+        kind: f.sounds ? 'warned' : '', word: '', weight: f.sounds ? 2 : 1
+    }));
+    setTimeout(() => placeLabels(map, instance.names, names), 0);
 }
 
 // Towers, families and arrows from a tower to the family it sets off. The pins carry a number or a letter;
@@ -116,13 +128,16 @@ export function showRiver(mapId, towers, families, arrows, page, fit) {
     if (!instance.zooming) {
         instance.zooming = true;
         map.on('zoomend', () => drawRiver(instance));
+        map.on('moveend', () => drawRiver(instance));
     }
     drawRiver(instance);
+    drawWater(map);
 }
 
 export function show(mapId, markers, page, fit, home) {
     const instance = open(mapId);
     if (!instance) return;
+    drawWater(instance.map);
     fit = fit || instance.fresh;
     instance.fresh = false;
     if (home) {
