@@ -59,8 +59,8 @@ internal sealed class Database : IAsyncDisposable
         return await work(scope.ServiceProvider.GetRequiredService<TService>());
     }
 
-    public Task SeedAsync(bool renameExisting = false) =>
-        RunAsync(db => DatabaseSeeder.SeedAsync(db, NullLogger.Instance, renameExisting));
+    public Task SeedAsync(bool developmentSystem = false) =>
+        RunAsync(db => DatabaseSeeder.SeedAsync(db, NullLogger.Instance, developmentSystem));
 
     public Task SaveAsync(params object[] entities) => RunAsync(async db =>
     {

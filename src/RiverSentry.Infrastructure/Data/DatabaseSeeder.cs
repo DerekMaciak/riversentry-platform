@@ -13,14 +13,15 @@ namespace RiverSentry.Infrastructure.Data;
 /// changed. A record a person edited or deleted is left as they left it, including on retirement.
 /// Changes are audited as the seed, and saved in one transaction.
 /// <para>
-/// The names in <see cref="SeedData"/> are invented sample names. Only a development system renames families
-/// and towers it already has; anywhere else they may be real customer sites and keep their names.
+/// The names and positions in <see cref="SeedData"/> are invented sample values. Only a development system
+/// renames families and towers, or moves towers, that it already has; anywhere else they may be real customer
+/// sites and keep their names and positions.
 /// </para>
 /// </summary>
 public static class DatabaseSeeder
 {
     public static async Task SeedAsync(
-        RiverSentryDbContext db, ILogger logger, bool renameExisting = false, CancellationToken ct = default)
+        RiverSentryDbContext db, ILogger logger, bool developmentSystem = false, CancellationToken ct = default)
     {
         db.ActorOverride = new Actor(ActorType.Seed, null, "startup seed");
         try
@@ -62,11 +63,11 @@ public static class DatabaseSeeder
                 seed.Address ??= existing.Address;
                 seed.WebsiteUrl ??= existing.WebsiteUrl;
                 seed.LogoUrl ??= existing.LogoUrl;
-                if (!renameExisting) (seed.Name, seed.Description) = (existing.Name, existing.Description);
+                if (!developmentSystem) (seed.Name, seed.Description) = (existing.Name, existing.Description);
                 run.Update(existing, seed, seed.Id.ToString());
             }
 
-            await SeedDevicesAsync(db, run, familyIds, renameExisting, ct);
+            await SeedDevicesAsync(db, run, familyIds, developmentSystem, ct);
 
             await db.SaveChangesAsync(ct);
         }
@@ -85,7 +86,7 @@ public static class DatabaseSeeder
         });
 
     private static async Task SeedDevicesAsync(
-        RiverSentryDbContext db, Run run, HashSet<Guid> familyIds, bool renameExisting, CancellationToken ct)
+        RiverSentryDbContext db, Run run, HashSet<Guid> familyIds, bool developmentSystem, CancellationToken ct)
     {
         var devices = await db.Devices.ToDictionaryAsync(d => d.Id, ct);
         var macs = devices.Values.ToDictionary(d => d.MacAddress, d => d.Id, StringComparer.OrdinalIgnoreCase);
@@ -134,7 +135,7 @@ public static class DatabaseSeeder
                 continue;
             }
 
-            if (existing is not null && !renameExisting) seed.Name = existing.Name;
+            if (existing is not null && !developmentSystem) seed.Name = existing.Name;
 
             if (existing is null)
             {
@@ -147,6 +148,11 @@ public static class DatabaseSeeder
             }
             else
             {
+                // Outside development the seed keeps giving the position it last wrote, so no tower moves and one
+                // moved by hand still counts as edited. Done after the check above, which needs the new position.
+                if (!developmentSystem)
+                    (seed.Latitude, seed.Longitude) =
+                        run.SeededPosition(key) ?? (existing.Latitude, existing.Longitude);
                 run.Update(existing, seed, key, trustWithoutBaseline: true);
             }
         }
@@ -158,6 +164,14 @@ public static class DatabaseSeeder
         public ILogger Logger => logger;
 
         public bool HasBaseline<T>(string key) => baselines.ContainsKey((typeof(T).Name, key));
+
+        public (double Latitude, double Longitude)? SeededPosition(string key)
+        {
+            if (!baselines.TryGetValue((nameof(Device), key), out var baseline)) return null;
+            var written = JsonSerializer.Deserialize<Dictionary<string, string?>>(baseline.Values)!;
+            return (double.Parse(written[nameof(Device.Latitude)]!, CultureInfo.InvariantCulture),
+                double.Parse(written[nameof(Device.Longitude)]!, CultureInfo.InvariantCulture));
+        }
 
         public void Forget<T>(string key)
         {
