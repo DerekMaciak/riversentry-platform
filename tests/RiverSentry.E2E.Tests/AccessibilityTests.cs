@@ -119,6 +119,36 @@ public class AccessibilityTests(SiteFixture site)
         await Expect(dialog).ToHaveCountAsync(0);
     }
 
+    /// <summary>Revoking a tower's upload key asks first, and saying no leaves the key working.</summary>
+    [Fact]
+    public async Task Revoking_an_upload_key_asks_first()
+    {
+        await using var browser = await site.OpenPageAsync(Viewport.Phone, Role.Admin);
+        var page = browser.Page;
+        await page.GotoAsync($"/device/{site.SilentDeviceId}");
+        await Settled(page);
+        var panel = page.Locator(".tower-keys");
+        await panel.GetByRole(AriaRole.Button, new() { Name = "Issue a key" }).ClickAsync();
+        await panel.GetByRole(AriaRole.Button, new() { Name = "Revoke", Exact = true }).ClickAsync();
+
+        var dialog = page.GetByRole(AriaRole.Alertdialog);
+        await Expect(dialog.GetByRole(AriaRole.Button, new() { Name = "Cancel" })).ToBeFocusedAsync();
+        var findings = new StringBuilder();
+        await Scan(page, "revoke key dialog", findings);
+        Report("revoke-key-dialog", findings);
+
+        await page.Keyboard.PressAsync("Escape");
+        await Expect(dialog).ToHaveCountAsync(0);
+        Assert.Equal(1, await site.DbAsync(db => Task.FromResult(
+            db.TowerKeys.Count(k => k.DeviceId == site.SilentDeviceId && k.RevokedAt == null))));
+
+        await panel.GetByRole(AriaRole.Button, new() { Name = "Revoke", Exact = true }).ClickAsync();
+        await dialog.GetByRole(AriaRole.Button, new() { Name = "Revoke key" }).ClickAsync();
+        await Expect(panel.GetByText("Key revoked.")).ToBeVisibleAsync();
+        Assert.Equal(0, await site.DbAsync(db => Task.FromResult(
+            db.TowerKeys.Count(k => k.DeviceId == site.SilentDeviceId && k.RevokedAt == null))));
+    }
+
     private string Url(string template, Guid me) => template
         .Replace("{tower}", site.DeviceId.ToString()).Replace("{area}", site.AreaId.ToString())
         .Replace("{family}", site.FamilyId.ToString()).Replace("{me}", me.ToString())

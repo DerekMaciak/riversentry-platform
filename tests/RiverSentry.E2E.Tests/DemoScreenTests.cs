@@ -36,6 +36,11 @@ public sealed class DemoScreenTests(DemoSiteFixture site, Xunit.Abstractions.ITe
         await page.GotoAsync("/admin");
         await Expect(page.GetByRole(AriaRole.Heading, new() { Name = "Demo data" })).ToBeVisibleAsync();
 
+        // axe-core on what only the demo shows, which the sweep of every page never sees.
+        async Task Axe(IPage on, string where, string? within = null) => problems.AddRange(
+            (await Accessibility.ViolationsAsync(on, within)).Select(v => $"{where}: {v}"));
+        await Axe(page, "demo buttons, nothing loaded", ".demo-controls");
+
         var clock = Stopwatch.StartNew();
         await page.GetByRole(AriaRole.Button, new() { Name = "Load demo data" }).ClickAsync();
         await Expect(page.GetByText("Demo data is loaded and calm.")).ToBeVisibleAsync(new() { Timeout = 180_000 });
@@ -50,6 +55,24 @@ public sealed class DemoScreenTests(DemoSiteFixture site, Xunit.Abstractions.ITe
             await Task.Delay(500);
         await Task.Delay(5000);
         output.WriteLine($"flood to the end: {clock.Elapsed.TotalSeconds:F1}s (0.1s between steps)");
+
+        await Expect(page.GetByRole(AriaRole.Button, new() { Name = "Stop flood" })).ToBeVisibleAsync();
+        await Axe(page, "demo buttons, flood playing", ".demo-controls");
+        foreach (var scheme in new[] { ColorScheme.Dark, ColorScheme.Light })
+        {
+            await using var during = await site.OpenPageAsync(Viewport.Phone, Role.Admin, scheme: scheme);
+            foreach (var (path, ready) in new[]
+                     {
+                         ("/", ".simulation-banner"), ("/monitor", ".monitor-row"), ("/alarms", ".alarm-banner"),
+                         ("/towers", ".tower-row")
+                     })
+            {
+                await during.Page.GotoAsync(path);
+                await RoleScreenTests.Settled(during.Page);
+                await Expect(during.Page.Locator(ready).First).ToBeVisibleAsync(new() { Timeout = 60_000 });
+                await Axe(during.Page, $"{scheme} {path} during a flood");
+            }
+        }
 
         var opal = DemoData.Id(1, 15);
         var kettle = DemoData.Id(1, 11);
@@ -103,10 +126,13 @@ public sealed class DemoScreenTests(DemoSiteFixture site, Xunit.Abstractions.ITe
         await Expect(page.Locator(".simulation-banner")).ToHaveCountAsync(0, new() { Timeout = 60_000 });
         clock.Restart();
         await page.GetByRole(AriaRole.Button, new() { Name = "Remove demo data" }).ClickAsync();
+        await Expect(page.GetByRole(AriaRole.Alertdialog)).ToBeVisibleAsync();
+        await Axe(page, "remove demo data dialog", "[role=alertdialog]");
         await page.GetByRole(AriaRole.Button, new() { Name = "Remove", Exact = true }).ClickAsync();
         await Expect(page.GetByText("Demo data is removed.")).ToBeVisibleAsync(new() { Timeout = 180_000 });
         output.WriteLine($"remove: {clock.Elapsed.TotalSeconds:F1}s");
 
+        foreach (var problem in problems) output.WriteLine(problem);
         Assert.Empty(problems);
     }
 }
