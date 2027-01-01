@@ -43,7 +43,9 @@ public class PageSmokeTests(SiteFixture site)
         var page = browser.Page;
 
         await page.GotoAsync(Url(path) + "?shell=mobile");
-        await Expect(page.Locator(Ready(path)).First).ToBeVisibleAsync();
+        // The released app keeps the overview it had.
+        var ready = path == "/" ? ".dashboard-grid .install-item" : Ready(path);
+        await Expect(page.Locator(ready).First).ToBeVisibleAsync();
 
         await Expect(page.Locator(".mobile-shell-container")).ToBeVisibleAsync();
         await Expect(page.Locator(".mobile-shell-header img.mobile-logo")).ToBeVisibleAsync();

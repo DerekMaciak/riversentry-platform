@@ -96,6 +96,8 @@ public sealed class DemoScreenTests(DemoSiteFixture site, Xunit.Abstractions.ITe
                 clock.Restart();
                 await shown.GotoAsync(path);
                 await RoleScreenTests.Settled(shown);
+                // On a phone the towers of the map page are in a sheet that is pulled up.
+                if (ready == ".monitor-row") await RoleScreenTests.OpenSheetAsync(shown);
                 await Expect(shown.Locator(ready).First).ToBeVisibleAsync(new() { Timeout = 60_000 });
                 var took = clock.Elapsed;
                 await shown.AddStyleTagAsync(new() { Content = WideFont });

@@ -25,11 +25,11 @@ else if (Panel)
                     <span>@Summary(rows)</span>
                 </div>
             }
-            @Named(rows)
             @foreach (var alarm in rows.Take(Rows))
             {
                 @Row(alarm)
             }
+            @Named(rows)
             @if (rows.Count > Rows)
             {
                 <details>
@@ -208,7 +208,7 @@ else
                 {
                     <span class="small">Where: @alarm.Place</span>
                 }
-                <span class="small">@alarm.Detail</span>
+                <span class="small rv-detail">@alarm.Detail</span>
                 @Open(alarm)
             </span>
         </section>
