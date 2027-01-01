@@ -63,6 +63,7 @@ builder.Services.AddScoped<RiverSentry.Api.FollowLists.FollowDelivery>();
 // Demo data for showing the platform: only on the development system, and only when switched on
 builder.Services.AddSingleton<RiverSentry.Api.Demo.DemoGate>();
 builder.Services.AddSingleton<RiverSentry.Api.Demo.DemoFlood>();
+builder.Services.AddSingleton<RiverSentry.Api.Demo.DemoJobs>();
 builder.Services.AddScoped<RiverSentry.Api.Demo.DemoService>();
 
 // Phone certificates (docs/phone-certificates.md)

@@ -42,8 +42,9 @@ public sealed class DemoService(RiverSentryDbContext db)
     private IQueryable<Device> Towers() => db.Devices.Where(d => TowerIds.Contains(d.Id));
 
     /// <summary>Adds whatever is missing and puts the demo back to calm. Trigger links people set are kept.</summary>
-    public Task LoadAsync(Guid userId, CancellationToken ct) => WriteAsync(async () =>
+    public Task LoadAsync(Guid userId, CancellationToken ct, Action<string>? stage = null) => WriteAsync(async () =>
     {
+        stage?.Invoke("adding families and areas");
         var types = await db.ProductTypes.ToDictionaryAsync(t => t.Code, ct);
         var now = DateTime.UtcNow;
 
@@ -67,6 +68,7 @@ public sealed class DemoService(RiverSentryDbContext db)
 
         var held = (await Towers().Select(d => d.Id).ToListAsync(ct)).ToHashSet();
         var missing = DemoPlan.Towers.Where(t => !held.Contains(t.Id)).ToList();
+        stage?.Invoke($"adding {missing.Count} towers");
         foreach (var t in missing)
         {
             var type = types[t.Type];
@@ -82,7 +84,9 @@ public sealed class DemoService(RiverSentryDbContext db)
         }
         await db.SaveChangesAsync(ct);
 
+        stage?.Invoke("adding trigger links");
         await FollowAsync(added.Select(f => f.Number).ToHashSet(), userId, now, ct);
+        stage?.Invoke("setting every tower to calm");
         await CalmAsync(ct);
     }, ct);
 
@@ -193,7 +197,10 @@ public sealed class DemoService(RiverSentryDbContext db)
     /// Marks the demo towers as heard just now, so that they do not turn Unknown in front of people. The silent
     /// ones stay silent. Nothing is done while they are still current.
     /// </summary>
-    public Task<bool> KeepCurrentAsync(TimeSpan olderThan, CancellationToken ct) => WriteAsync(async () =>
+    public Task<bool> KeepCurrentAsync(TimeSpan olderThan, CancellationToken ct) => Writing.CurrentCount == 0
+        // Someone is writing, which can take a while: a page being read must not wait for it.
+        ? Task.FromResult(false)
+        : WriteAsync(async () =>
     {
         var silent = DemoPlan.Towers.Where(t => t.Fault == DemoPlan.Fault.Silent).Select(t => t.Id).ToHashSet();
         var now = DateTime.UtcNow;
@@ -300,7 +307,7 @@ public sealed class DemoService(RiverSentryDbContext db)
     }, ct);
 
     /// <summary>Removes the demo data and what hangs from it. The audit log keeps the record that it was there.</summary>
-    public async Task<string?> RemoveAsync(CancellationToken ct) => await WriteAsync(async () =>
+    public async Task<string?> RemoveAsync(CancellationToken ct, Action<string>? stage = null) => await WriteAsync(async () =>
     {
         // A real tower that found its way into a demo family would be changed by removing the family.
         var strays = await db.Devices.AsNoTracking()
@@ -309,6 +316,7 @@ public sealed class DemoService(RiverSentryDbContext db)
         if (strays.Count > 0)
             return $"Nothing was removed: {string.Join(", ", strays)} is in a demo family. Move it out first.";
 
+        stage?.Invoke("removing alarms and trigger links");
         db.Incidents.RemoveRange(await db.Incidents.Where(i => FamilyIds.Contains(i.ScopeId)).Include(i => i.Towers)
             .ToListAsync(ct));
         db.FollowEntries.RemoveRange(await db.FollowEntries
@@ -324,8 +332,10 @@ public sealed class DemoService(RiverSentryDbContext db)
             .Where(l => FamilyIds.Contains(l.FamilyId) || AreaIds.Contains(l.AreaId)).ToListAsync(ct));
         await db.SaveChangesAsync(ct);
 
+        stage?.Invoke("removing towers");
         db.Devices.RemoveRange(await Towers().ToListAsync(ct));
         await db.SaveChangesAsync(ct);
+        stage?.Invoke("removing families and areas");
         db.Areas.RemoveRange(await db.Areas.Where(a => AreaIds.Contains(a.Id)).ToListAsync(ct));
         db.Families.RemoveRange(await db.Families.Where(f => FamilyIds.Contains(f.Id)).ToListAsync(ct));
         await db.SaveChangesAsync(ct);

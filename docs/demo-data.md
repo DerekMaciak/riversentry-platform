@@ -19,6 +19,16 @@ On **Data tables** (`/admin`), for River Sentry administrators.
 - **Remove demo data** deletes the demo towers, families, areas, alarms and trigger links. The audit log and
   the table history keep the record that they were there.
 
+### While a button works
+
+Writing 660 towers can take longer than a request may (the website waits 30 seconds, Azure about four minutes),
+especially on a small database. So the API runs each button's work on its own, one at a time. It answers 204 if
+the work is over within five seconds, and otherwise 202 with the job; `GET /api/v1/admin/demo` says how it ends.
+The card says "Still loading demo data" (or removing), with the stage and the seconds, and says it is done only
+when the API has said so. Pressing again while it runs joins the same job, and nothing else can be started on
+top of it. Leaving the page does not stop it. The job is held in memory: if the API restarts, the card says it is
+not known whether the work finished, and the counts show what is held. Each load or removal is one transaction.
+
 ## What is in it
 
 600 towers in 20 families of 5 to 180 along the Guadalupe downstream of Comfort and the creeks that join it,
