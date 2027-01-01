@@ -22,7 +22,7 @@
 .mobile-shell-content .monitor.rv { height: calc(100dvh - 64px); }
 /* The shared page bar, across the map and the panel. */
 .monitor.rv { grid-template-rows: auto minmax(0, 1fr); }
-.monitor.rv > :is(.pagebar, .pagehead, h1) { grid-column: 1 / -1; margin: 0; padding: 2px 12px; min-height: 40px; background: var(--surface); border-bottom: 1px solid var(--line); }
+:root .monitor.rv > :is(.pagebar, .pagehead, h1) { grid-column: 1 / -1; margin: 0; padding: 2px 12px; min-height: 40px; background: var(--surface); border-bottom: 1px solid var(--line); }
 .monitor.rv > :is(.pagebar, .pagehead, h1) :is(h1), .monitor.rv > h1 { font-size: 1.125rem; }
 
 .rv-main { position: relative; min-width: 0; display: flex; flex-direction: column; isolation: isolate; }
@@ -227,4 +227,16 @@
     /* Eight tiles and a wide ninth: two even rows. */
     .rv-counts .counts button.count.unmonitored { grid-column: span 2; }
     .rv-counts .counts button.count.unmonitored em { max-width: none; }
+}
+
+/* Nine counts on one line beside the panel; on a phone no word is broken in two. */
+.rv-counts .counts { gap: 4px; }
+.rv-counts .counts button.count { min-width: 60px; padding-left: 7px; padding-right: 7px; }
+.rv-counts .counts button.count.unmonitored em { max-width: 10ch; }
+@media (max-width: 999px) {
+    .rv-counts .counts button.count { padding-left: 3px; padding-right: 3px; }
+    .rv-counts .counts button.count em { font-size: .65rem; overflow-wrap: normal; }
+    .rv-counts .counts button.count.unmonitored em { max-width: none; }
+    /* With a real alarm above it, a simulation is its head, what it is and its button: the map stays in sight. */
+    .rv-alarms:has(.rv-alarm.real) .rv-alarm.sim .rv-body > .small { display: none; }
 }
