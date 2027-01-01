@@ -1,0 +1,109 @@
+using System.Collections.Concurrent;
+using System.Net;
+using System.Net.Http.Headers;
+
+namespace RiverSentry.Web.Services;
+
+/// <summary>
+/// The parts of a page (header, banner, list, map) read the same things at the same moment. Here one request
+/// answers all of them: the same person asking the same live read while it is on its way, or just after, gets
+/// that answer. It is kept only for a moment, is dropped whenever towers upload or anything is changed through
+/// this website, and a failure is never kept, so no old state is shown as current.
+/// </summary>
+public sealed class ReadCache(TimeSpan? keepFor = null)
+{
+    /// <summary>No longer than the API itself may hold the public live answer, plus a moment.</summary>
+    private readonly TimeSpan _keepFor = keepFor ?? TimeSpan.FromSeconds(3);
+
+    private static readonly HashSet<string> Shared = new(StringComparer.OrdinalIgnoreCase)
+    {
+        "/api/devices", "/api/alerts", "/api/alerts/active", "/api/families", "/api/v1/towers", "/api/v1/live",
+        "/api/v1/live/alarms", "/api/v1/public/live", "/api/v1/public/monitor", "/api/v1/monitor"
+    };
+
+    private sealed record Answer(HttpStatusCode Status, byte[] Body, MediaTypeHeaderValue? Type);
+
+    private sealed class Entry
+    {
+        public required Lazy<Task<Answer>> Read;
+
+        /// <summary>Unset while the request is on its way.</summary>
+        public DateTime? Until;
+    }
+
+    private ConcurrentDictionary<string, Entry> _held = new();
+
+    /// <summary>Something changed: what was read before now answers nobody who asks from now on.</summary>
+    public void Clear() => Interlocked.Exchange(ref _held, new());
+
+    public DelegatingHandler Handler() => new Sharing(this);
+
+    private static string Key(HttpRequestMessage request)
+    {
+        string Header(string name) =>
+            request.Headers.TryGetValues(name, out var values) ? string.Join(",", values) : "";
+        // The person is part of the key: nobody is given what was read for someone else.
+        return string.Join('\n', request.RequestUri!.AbsoluteUri, Header("Authorization"), Header("X-Test-User"),
+            Header("X-Test-Email"));
+    }
+
+    private sealed class Sharing(ReadCache cache) : DelegatingHandler
+    {
+        protected override async Task<HttpResponseMessage> SendAsync(
+            HttpRequestMessage request, CancellationToken cancellationToken)
+        {
+            if (request.Method != HttpMethod.Get)
+            {
+                cache.Clear();
+                try
+                {
+                    return await base.SendAsync(request, cancellationToken);
+                }
+                finally
+                {
+                    // Again: a read made while the change was being written may not show it.
+                    cache.Clear();
+                }
+            }
+
+            if (!Shared.Contains(request.RequestUri!.AbsolutePath))
+                return await base.SendAsync(request, cancellationToken);
+
+            var held = cache._held;
+            var key = Key(request);
+            var now = DateTime.UtcNow;
+            foreach (var old in held.Where(e => e.Value.Until < now).ToList()) held.TryRemove(old);
+
+            var entry = held.GetOrAdd(key, _ => new Entry { Read = new(() => ReadAsync(request)) });
+            Answer answer;
+            try
+            {
+                answer = await entry.Read.Value.WaitAsync(cancellationToken);
+            }
+            catch when (entry.Read.Value.IsFaulted)
+            {
+                held.TryRemove(new KeyValuePair<string, Entry>(key, entry));
+                throw;
+            }
+
+            if (answer.Status != HttpStatusCode.OK) held.TryRemove(new KeyValuePair<string, Entry>(key, entry));
+            else entry.Until ??= DateTime.UtcNow + cache._keepFor;
+
+            var response = new HttpResponseMessage(answer.Status)
+            {
+                Content = new ByteArrayContent(answer.Body), RequestMessage = request
+            };
+            response.Content.Headers.ContentType = answer.Type;
+            return response;
+        }
+
+        // Not cancelled by the first who asked: others may be waiting for the same answer.
+        private async Task<Answer> ReadAsync(HttpRequestMessage request)
+        {
+            using var limit = new CancellationTokenSource(TimeSpan.FromSeconds(30));
+            using var response = await base.SendAsync(request, limit.Token);
+            return new Answer(response.StatusCode, await response.Content.ReadAsByteArrayAsync(limit.Token),
+                response.Content.Headers.ContentType);
+        }
+    }
+}

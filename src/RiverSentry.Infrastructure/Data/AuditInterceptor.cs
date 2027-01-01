@@ -123,7 +123,11 @@ internal sealed class AuditInterceptor : SaveChangesInterceptor
         return entries.Where(e => e.Entity is not (AuditEntry or SeedBaseline or DeviceStatus or TowerEvent
             or TowerLog or TowerReport or Incident or IncidentTower or TowerPhone or LicensedEvent
             or WebhookDelivery or UserNotification or TowerWatch or TowerHistory
-            or RemoteTowerState or RemoteEvent)).ToList();
+            or RemoteTowerState or RemoteEvent)
+            // Nothing of a row with only telemetry changed is written down, so it is not read back either:
+            // one read for each of hundreds of towers heard from would be hundreds of round trips.
+            && !(e.State == EntityState.Modified && e.Properties.All(p =>
+                !p.IsModified || Telemetry.Contains($"{e.Metadata.ClrType.Name}.{p.Metadata.Name}")))).ToList();
     }
 
     private static void Record(RiverSentryDbContext db, Dictionary<EntityEntry, PropertyValues?> changes)

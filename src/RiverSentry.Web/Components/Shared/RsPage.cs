@@ -22,6 +22,7 @@ public abstract class RsPage : ComponentBase, IDisposable
     [Inject] protected NavigationManager Nav { get; set; } = default!;
     [Inject] protected IJSRuntime JS { get; set; } = default!;
     [Inject] private LiveUpdates Updates { get; set; } = default!;
+    [Inject] private LiveCircuit Circuit { get; set; } = default!;
 
     protected LoadPhase Phase { get; private set; } = LoadPhase.Loading;
 
@@ -75,6 +76,7 @@ public abstract class RsPage : ComponentBase, IDisposable
 
     private void OnTowersChanged()
     {
+        if (!Circuit.Connected) return;
         if (Interlocked.Exchange(ref _pending, 1) == 1) return;
         _ = ReadSoonAsync();
     }
@@ -113,6 +115,7 @@ public abstract class RsPage : ComponentBase, IDisposable
         Tell();
         await ReloadAsync();
         if (first && RefreshEvery is { } every) _ = RepeatAsync(every);
+        if (first && (Live || RefreshEvery is not null) && RendererInfo.IsInteractive) Circuit.Reconnected += OnReconnected;
         // Not while prerendering: that copy of the page is never refreshed.
         if (first && Live && !_listening && RendererInfo.IsInteractive)
         {
@@ -174,17 +177,21 @@ public abstract class RsPage : ComponentBase, IDisposable
         StateHasChanged();
     }
 
+    private Task RefreshAsync() => InvokeAsync(async () =>
+    {
+        if (Phase is LoadPhase.Ready or LoadPhase.Failed) await ReloadAsync();
+        StateHasChanged();
+    });
+
+    private void OnReconnected() => _ = RefreshAsync();
+
     private async Task RepeatAsync(TimeSpan every)
     {
         using var timer = new PeriodicTimer(every);
         try
         {
             while (await timer.WaitForNextTickAsync(_closed.Token))
-                await InvokeAsync(async () =>
-                {
-                    if (Phase is LoadPhase.Ready or LoadPhase.Failed) await ReloadAsync();
-                    StateHasChanged();
-                });
+                if (Circuit.Connected) await RefreshAsync();
         }
         catch (Exception ex) when (ex is OperationCanceledException or ObjectDisposedException)
         {
@@ -194,6 +201,7 @@ public abstract class RsPage : ComponentBase, IDisposable
     public virtual void Dispose()
     {
         if (_listening) Updates.Changed -= OnTowersChanged;
+        Circuit.Reconnected -= OnReconnected;
         _closed.Cancel();
         GC.SuppressFinalize(this);
     }
