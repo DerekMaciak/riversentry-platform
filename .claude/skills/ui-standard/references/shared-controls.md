@@ -5,6 +5,7 @@ exists, create it under that name rather than writing the markup again.
 
 | Need | Use | Where |
 |---|---|---|
+| The page's `h1`, with its icon, actions and "Updated" time | `PageHeader` (`Title`, `Count`, `Actions`) | `RiverSentry.Web/Components/Shared/` |
 | Page loading, failed, sign-in, not found, stale | `PageFrame` + `RsPage` base | `RiverSentry.Web/Components/Shared/` |
 | Save or action result | `ActionNote` with `RsPage.ActAsync` | same |
 | Sign-in prompt | `SignInPrompt` | same |
@@ -19,6 +20,7 @@ exists, create it under that name rather than writing the markup again.
 | Admin table, edit, confirm, history | `RsDataGrid`, `RsColumn`, `RsEditDialog`, `RsConfirmDialog`, `RsHistoryDialog` inside `AdminFrame` + `AdminPage` | `RiverSentry.UI.Admin/Components/`, `RiverSentry.Web/Components/Pages/Admin/` |
 | Admin fields | `RsText`, `RsNumber`, `RsDate`, `RsChoice`, `RsCheck`, `RsCheckList` | `RiverSentry.UI.Admin/Components/` |
 | Open a tower (app window or web page) | `ShellState.OpenTowerAsync` | `RiverSentry.Web/Services/PageServices.cs` |
+| Busy mark beside words; a line saying what is being done | `Spinner`, `BusyNote` | `RiverSentry.Web/Components/Shared/` |
 | Form's submit button with "Saving…" | `SaveButton` | `RiverSentry.Web/Components/Shared/` |
 | Nothing in a list | `EmptyState` (not on the pages the released store app shows) | same |
 | "1 tower", "3 families" | `Words.Count` | same |

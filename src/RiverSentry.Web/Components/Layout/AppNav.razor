@@ -20,9 +20,10 @@
             <li @key="app.Key">
                 <button type="button" id="@($"{pane}-button")" class="app-button @(open ? "open" : "")"
                         aria-current="@(app.Key == Here ? "true" : null)" aria-controls="@pane"
+                        aria-label="@(app.RailLabel is null ? null : $"{app.RailLabel} ({app.Label})")"
                         aria-expanded="@(_docked ? (open ? "true" : "false") : null)"
                         popovertarget="@(_docked ? null : pane)" @onclick="() => Choose(app.Key)">
-                    <NavIcon Name="@app.Icon" /><span>@app.Label</span>
+                    <NavIcon Name="@app.Icon" /><span>@(app.RailLabel ?? app.Label)</span>
                 </button>
                 <div id="@pane" class="app-pane @(open ? "open" : "")" popover="@(_docked ? null : "auto")" role="group" aria-label="@($"{app.Label} modules")">
                     <h2>@app.Label</h2>

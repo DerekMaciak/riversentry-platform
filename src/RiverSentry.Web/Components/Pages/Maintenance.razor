@@ -7,7 +7,7 @@
 
 <PageFrame Phase="Phase" Stale="Stale" LoadedAt="LoadedAt" OnRetry="ReloadAsync"
            FailedText="Could not load the maintenance history.">
-    <h1>Maintenance</h1>
+    <PageHeader Title="Maintenance" />
     @if (_signedIn && _towers.Count > 0)
     {
         <div class="chips" role="group" aria-label="Which history">

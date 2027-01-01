@@ -6,13 +6,14 @@
 <PageFrame Phase="Phase" Stale="Stale" LoadedAt="LoadedAt" OnRetry="ReloadAsync" LoadingTitle="Loading event history…"
            FailedText="Could not load the event history. This does not mean nothing happened."
            NotFoundTitle="Nothing to show" BackPath="events" BackText="All events">
-    <div class="pagehead">
-        <h1>Event history</h1>
-        @if (!Shell.IsShell)
-        {
-            <button type="button" class="btn" disabled="@_exporting" @onclick="ExportAsync">@(_exporting ? "Preparing…" : "Export CSV")</button>
-        }
-    </div>
+    <PageHeader Title="Event history">
+        <Actions>
+            @if (!Shell.IsShell)
+            {
+                <button type="button" class="btn" disabled="@_exporting" @onclick="ExportAsync">@if (_exporting) { <Spinner /> }@(_exporting ? "Preparing…" : "Export CSV")</button>
+            }
+        </Actions>
+    </PageHeader>
     <ActionNote Error="@ActionError" Done="@ActionDone" />
 
     <form class="card stack" @onsubmit="ApplyAsync">

@@ -7,7 +7,7 @@
 <PageFrame Phase="Phase" Stale="Stale" LoadedAt="LoadedAt" OnRetry="ReloadAsync" NotFoundTitle="Family not found"
            BackPath="families" BackText="Back to families">
     @{ var family = _family!; }
-    <h1>@family.Name</h1>
+    <PageHeader Title="@family.Name" />
     @if (family.Description is not null)
     {
         <p class="muted">@family.Description</p>

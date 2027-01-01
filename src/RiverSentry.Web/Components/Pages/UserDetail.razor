@@ -6,7 +6,7 @@
 <PageFrame Phase="Phase" Stale="Stale" LoadedAt="LoadedAt" OnRetry="ReloadAsync" NotFoundTitle="Account not found"
            BackPath="users" BackText="Back to users">
     @{ var user = _user!; }
-    <h1>@Name</h1>
+    <PageHeader Title="@Name" />
     <p class="muted">@(user.Email ?? "No verified email") · account since @Clock.Date(user.CreatedAt)</p>
 
     <section class="card stack">

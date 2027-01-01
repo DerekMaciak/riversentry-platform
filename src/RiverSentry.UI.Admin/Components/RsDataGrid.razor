@@ -33,7 +33,7 @@
     }
 
     <MudDataGrid T="T" @ref="_grid" ServerData="LoadAsync" Breakpoint="Breakpoint.Sm" SortMode="SortMode.Single"
-                 Filterable="false" Hideable="false" Hover="true" Elevation="0" Outlined="true">
+                 Filterable="false" Hideable="false" Hover="true" FixedHeader="true" Elevation="0" Outlined="true">
         <Columns>
             @Columns
             @if (RowActions is not null)

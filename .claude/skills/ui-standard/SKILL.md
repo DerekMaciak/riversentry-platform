@@ -27,7 +27,7 @@ state at once and never be told more than we know.
 
 | Kind | Order |
 |---|---|
-| All | `PageFrame`; `.pagehead` (one `h1`, count badge, at most one primary action); content; no footer actions on lists |
+| All | `PageFrame`; `PageHeader` (the one `h1`, count badge, at most one primary action); content; no footer actions on lists |
 | List | search and filter chips, result count, rows or cards, pager; empty state |
 | Detail | identity and state badge, alarm banner if any, tabs or cards of facts (`.kv`), actions; destructive ones last, apart |
 | Form | sections in cards, one column, `.actions` at the end, result in `ActionNote`, unsaved values kept on failure |

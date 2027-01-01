@@ -6,7 +6,7 @@
 <PageFrame Phase="Phase" Stale="Stale" LoadedAt="LoadedAt" OnRetry="ReloadAsync" NotFoundTitle="Tower not found"
            BackPath="tower-keys" BackText="Back to tower keys">
     @{ var tower = _tower!; }
-    <h1>@tower.Name</h1>
+    <PageHeader Title="@tower.Name" />
     <p class="muted">@tower.PermanentId · @tower.TypeCode@(tower.Simulated ? " · SIMULATED" : "")</p>
 
     <ActionNote Error="@ActionError" Done="@ActionDone" />

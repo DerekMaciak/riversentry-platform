@@ -30,7 +30,10 @@
             <div class="identity">
                 <TypeImage Code="@(tower.TypeCode ?? "Tower")" ImageRef="@_type?.ImageRef" />
                 <div class="stack">
-                    <h1>@tower.Name</h1>
+                    @if (Shell.IsShell)
+                    {
+                        <h1>@tower.Name</h1>
+                    }
                     <div>
                         <span class="badge status-badge @tower.Css"><Icon Name="@tower.IconName" /><span>@tower.Word</span></span>
                         @if (tower.Fault)

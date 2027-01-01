@@ -55,7 +55,7 @@ MAUI: 24 / 17 / 16 / 14; nothing under 12.
   for cards (light theme; dark uses a 1px line and no shadow). `--shadow-2` `0 8px 24px rgba(0,0,0,.28)`
   for menus, sheets and dialogs. One dim behind overlays: `rgba(4,10,22,.65)`.
 - Motion: 120ms ease-out for hover and press; 200ms for a sheet or drawer. Only opacity, colour,
-  shadow and transform. Under `prefers-reduced-motion: reduce` use none. Nothing pulses or blinks,
+  shadow and transform. Under `prefers-reduced-motion: reduce` use none. The one thing that turns is the busy ring (`Spinner`). Nothing pulses or blinks,
   alarms included. An alarm appears at once, never after a transition.
 
 ## Components

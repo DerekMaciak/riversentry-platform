@@ -6,7 +6,7 @@
 <PageFrame Phase="Phase" Stale="Stale" LoadedAt="LoadedAt" OnRetry="ReloadAsync" NotFoundTitle="Area not found"
            BackPath="areas" BackText="Back to areas">
     @{ var area = _area!; }
-    <h1>@area.Name</h1>
+    <PageHeader Title="@area.Name" />
     @if (area.Description is not null)
     {
         <p class="muted">@area.Description</p>
