@@ -25,6 +25,22 @@
 @code {
     [Parameter, EditorRequired] public IReadOnlyList<MapTower> Towers { get; set; } = [];
 
+    /// <summary>What deviceMap.js is given for each tower.</summary>
+    public static object[] Markers(IReadOnlyList<MapTower> towers) => towers.Select(t => (object)new
+    {
+        id = t.Id,
+        name = t.Name,
+        lat = t.Latitude,
+        lng = t.Longitude,
+        css = TowerStatus.CssClass(t.State),
+        stateWord = TowerStatus.Word(t.State),
+        age = t.Reports ? TowerStatus.Age(t.LastReportAt) : "Does not report",
+        familyName = t.FamilyName ?? "",
+        trigger = t.Trigger ?? "",
+        demo = t.Demo,
+        concern = t.Concern
+    }).ToArray();
+
     private static readonly DeviceState[] Legend =
         [DeviceState.AlarmWater, DeviceState.AlarmDrill, DeviceState.Armed, DeviceState.Offline, DeviceState.Unknown];
 
@@ -40,20 +56,7 @@
             return;
         }
 
-        var markers = Towers.Select(t => new
-        {
-            id = t.Id,
-            name = t.Name,
-            lat = t.Latitude,
-            lng = t.Longitude,
-            css = TowerStatus.CssClass(t.State),
-            stateWord = TowerStatus.Word(t.State),
-            age = t.Reports ? TowerStatus.Age(t.LastReportAt) : "Does not report",
-            familyName = t.FamilyName ?? "",
-            trigger = t.Trigger ?? "",
-            demo = t.Demo,
-            concern = t.Concern
-        }).ToArray();
+        var markers = Markers(Towers);
 
         // Redrawing closes an open popup, so only when something that is shown has changed.
         var drawn = System.Text.Json.JsonSerializer.Serialize(markers);

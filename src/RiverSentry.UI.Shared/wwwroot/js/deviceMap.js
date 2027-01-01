@@ -14,7 +14,13 @@ function escapeHtml(value) {
 
 const grouped = () => document.documentElement.dataset.look === 'new';
 
-export function showMarkers(mapId, markers, fit) {
+/** The Leaflet map drawn in that element, for a page that adds to it. */
+export function getMap(mapId) {
+    return maps[mapId]?.map;
+}
+
+// padding: { tl: [x, y], br: [x, y] } keeps the opening view clear of what a page lays over the map.
+export function showMarkers(mapId, markers, fit, padding, refocus) {
     const element = document.getElementById(mapId);
     if (!element || !window.L) return;
 
@@ -39,6 +45,8 @@ export function showMarkers(mapId, markers, fit) {
     }
 
     if (instance.grouped) {
+        instance.padding = padding;
+        if (refocus) instance.moved = false;
         showGroups(instance, markers, fit);
         return;
     }
@@ -128,7 +136,9 @@ function setUpGroups(instance) {
 }
 
 function fitTo(instance, towers) {
-    if (towers.length) instance.map.fitBounds(bounds(towers), { paddingTopLeft: [56, 100], paddingBottomRight: [56, 48], maxZoom: 14 });
+    if (towers.length) instance.map.fitBounds(bounds(towers), {
+        paddingTopLeft: instance.padding?.tl ?? [56, 100], paddingBottomRight: instance.padding?.br ?? [56, 48], maxZoom: 14
+    });
 }
 
 function showGroups(instance, towers, fit) {
