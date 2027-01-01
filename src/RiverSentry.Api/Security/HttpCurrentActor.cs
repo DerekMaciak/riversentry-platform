@@ -11,10 +11,15 @@ public sealed class HttpCurrentActor(IHttpContextAccessor http) : ICurrentActor
     /// <summary>Set once a tower's key has been checked.</summary>
     public const string TowerItem = "RiverSentry.Tower";
 
+    /// <summary>Set for work that outlasts the request that asked for it: still that person's doing.</summary>
+    public Actor? ActingFor { get; set; }
+
     public Actor Current
     {
         get
         {
+            if (ActingFor is { } asked) return asked;
+
             var context = http.HttpContext;
             if (context is null) return new Actor(ActorType.System, null, "system");
 

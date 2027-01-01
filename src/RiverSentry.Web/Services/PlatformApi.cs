@@ -30,6 +30,13 @@ public sealed class PlatformApi(
         return response.StatusCode == HttpStatusCode.NoContent ? default : await response.Content.ReadFromJsonAsync<T>();
     }
 
+    /// <summary>For a change that may answer with nothing (204) or with something to follow.</summary>
+    public async Task<T?> SendForOptionalAsync<T>(HttpMethod method, string path)
+    {
+        using var response = await SendRawAsync(method, path, null);
+        return response.StatusCode == HttpStatusCode.NoContent ? default : await response.Content.ReadFromJsonAsync<T>();
+    }
+
     public async Task<string> GetTextAsync(string path)
     {
         using var response = await SendRawAsync(HttpMethod.Get, path, null);

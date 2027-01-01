@@ -34,6 +34,8 @@ public sealed class DemoDataTests : IAsyncLifetime
         _host = new SignedInHost(b =>
         {
             b.UseSetting(DemoGate.Setting, "true");
+            // The buttons answer when they are done, however busy this machine is.
+            b.UseSetting("Demo:AnswerWithinMilliseconds", "120000");
             // Everything that could send something out is switched on, so that a refusal is the demo's own.
             b.UseSetting("RemoteCommands:CommandKey", _keys.CommandKey);
             b.UseSetting("RemoteCommands:CommandCertificate", Convert.ToHexString(_keys.CommandCertificate));
@@ -171,6 +173,85 @@ public sealed class DemoDataTests : IAsyncLifetime
         Assert.Equal(Enumerable.Repeat(5, 8).Concat(Enumerable.Repeat(20, 7)).Concat([60, 60, 60, 60, 180]), sizes);
         Assert.All(demo.Where(d => d.ProductType.Code == DemoData.RiverGuardType),
             d => Assert.Equal((0d, 0d), (d.Latitude, d.Longitude)));
+    }
+
+    [Fact]
+    public async Task A_slow_load_is_answered_at_once_followed_to_its_end_and_safe_to_press_again()
+    {
+        await using var host = new SignedInHost(b =>
+        {
+            b.UseSetting(DemoGate.Setting, "true");
+            b.UseSetting("Demo:AnswerWithinMilliseconds", "0");
+        });
+        var admin = Database.NewUser(admin: true);
+        await host.SaveAsync(admin);
+        var client = host.As(admin);
+        Assert.Equal(HttpStatusCode.NoContent, (await client.GetAsync("api/v1/admin/demo")).StatusCode);
+
+        DemoJobDto first = null!;
+        // Another writer holds the families, so the load cannot finish while this looks at it.
+        await host.DbAsync(async db =>
+        {
+            await using var hold = await db.Database.BeginTransactionAsync();
+            await db.Database.ExecuteSqlRawAsync("SELECT TOP (0) 1 FROM Families WITH (TABLOCKX, HOLDLOCK)");
+
+            var answer = await client.PostAsync("api/v1/admin/demo/load", null);
+            Assert.Equal(HttpStatusCode.Accepted, answer.StatusCode);
+            first = (await answer.Content.ReadFromJsonAsync<DemoJobDto>())!;
+            Assert.Equal((DemoJobDto.Load, DemoJobDto.Working), (first.Kind, first.State));
+
+            // Pressed again: the same load, not a second one.
+            var again = await client.PostAsync("api/v1/admin/demo/load", null);
+            Assert.Equal(HttpStatusCode.Accepted, again.StatusCode);
+            Assert.Equal(first.Id, (await again.Content.ReadFromJsonAsync<DemoJobDto>())!.Id);
+
+            // Nothing else is started on top of it.
+            foreach (var other in new[]
+                     {
+                         await client.DeleteAsync("api/v1/admin/demo"),
+                         await client.PostAsync("api/v1/admin/demo/flood", null),
+                         await client.DeleteAsync("api/v1/admin/demo/flood")
+                     })
+            {
+                Assert.Equal(HttpStatusCode.Conflict, other.StatusCode);
+                Assert.Contains("still loading", await other.Content.ReadAsStringAsync());
+            }
+            Assert.Equal(DemoJobDto.Working, (await client.GetFromJsonAsync<DemoJobDto>("api/v1/admin/demo"))!.State);
+            await hold.RollbackAsync();
+            return 0;
+        });
+
+        var end = await EndOfAsync(client, first.Id);
+        Assert.Equal((DemoJobDto.Done, (string?)null), (end.State, end.Error));
+        var status = (await client.GetFromJsonAsync<DemoStatusDto>("api/v1/demo"))!;
+        Assert.Equal((600, 60), (status.Towers, status.Guards));
+
+        // Written after the request was answered, and still that person's doing.
+        var id = admin.Id.ToString();
+        var tower = DemoPlan.Towers[0].Id.ToString();
+        var entry = await host.DbAsync(db => db.AuditEntries.AsNoTracking()
+            .SingleAsync(a => a.EntityKey == tower && a.Action == "Created" && a.EntityType == nameof(Device)));
+        Assert.Equal((ActorType.User, id, "POST /api/v1/admin/demo/load"), (entry.ActorType, entry.ActorId, entry.Source));
+
+        // Removal is followed the same way.
+        var removal = await client.DeleteAsync("api/v1/admin/demo");
+        Assert.Equal(HttpStatusCode.Accepted, removal.StatusCode);
+        var removed = await EndOfAsync(client, (await removal.Content.ReadFromJsonAsync<DemoJobDto>())!.Id);
+        Assert.Equal((DemoJobDto.Remove, DemoJobDto.Done), (removed.Kind, removed.State));
+        Assert.False((await client.GetFromJsonAsync<DemoStatusDto>("api/v1/demo"))!.Loaded);
+    }
+
+    private static async Task<DemoJobDto> EndOfAsync(HttpClient client, Guid job)
+    {
+        var until = DateTime.UtcNow.AddMinutes(3);
+        while (true)
+        {
+            var now = (await client.GetFromJsonAsync<DemoJobDto>("api/v1/admin/demo"))!;
+            Assert.Equal(job, now.Id);
+            if (!now.Running) return now;
+            Assert.True(DateTime.UtcNow < until, $"Still {now.Stage} after {now.Seconds}s.");
+            await Task.Delay(200);
+        }
     }
 
     [Fact]

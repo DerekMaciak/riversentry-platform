@@ -163,6 +163,17 @@
         });
         document.addEventListener('click', function (e) { if (e.target.id === 'rs-search') e.target.close(); });
         window.rsFocusMain = function () { document.getElementById('main').focus(); };
+        // A confirm dialog that closes hands the keyboard back to what opened it (WCAG 2.4.3), if that is still there.
+        (function () {
+            var opener = null;
+            document.addEventListener('focusin', function (e) { if (!e.target.closest('.overlay')) opener = e.target; });
+            new MutationObserver(function (changes) {
+                var closed = changes.some(function (c) {
+                    return Array.prototype.some.call(c.removedNodes, function (n) { return n.classList && n.classList.contains('overlay'); });
+                });
+                if (closed && opener && opener.isConnected && document.activeElement === document.body) opener.focus();
+            }).observe(document, { childList: true, subtree: true });
+        })();
         window.rsDownload = function (name, text) {
             var url = URL.createObjectURL(new Blob(['\ufeff' + text], { type: 'text/csv' }));
             var link = document.createElement('a');

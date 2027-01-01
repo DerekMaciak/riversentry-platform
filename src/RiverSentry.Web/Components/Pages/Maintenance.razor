@@ -20,12 +20,12 @@
     {
         <section class="card">
             <h2>Public history</h2>
-            @if (_public.Count == 0)
+            @if (Shown.Count == 0)
             {
                 <p class="muted">No maintenance has been recorded.</p>
             }
             <ul class="rows">
-                @foreach (var record in _public.Where(r => Device is null || r.DeviceId == Device))
+                @foreach (var record in Shown)
                 {
                     <li class="row" @key="record.Id">
                         <span class="grow">
@@ -100,7 +100,7 @@
                             }
                         </select>
                     </label>
-                    <label class="field"><span>Date</span><input type="date" @bind="_date" required /></label>
+                    <label class="field"><span>Date</span><input type="date" @bind="_date" max="@Today.ToString("yyyy-MM-dd")" required /></label>
                     <label class="field"><span>Done by</span><input @bind="_by" maxlength="200" placeholder="You, if left empty" /></label>
                     <label class="field"><span>Firmware before</span><input @bind="_before" maxlength="50" /></label>
                     <label class="field"><span>Firmware after</span><input @bind="_after" maxlength="50" /></label>
@@ -134,18 +134,31 @@
     private string _filter = "";
     private string _tower = "";
     private ServiceType _service = ServiceType.Inspection;
-    private DateOnly _date = DateOnly.FromDateTime(DateTime.Today);
+    // Nullable: an emptied box stays empty instead of becoming the year 1.
+    private DateOnly? _date = DateOnly.FromDateTime(DateTime.UtcNow);
     private string _by = "", _before = "", _after = "", _notes = "";
     private double? _latitude, _longitude;
 
     protected override string Title => "Maintenance";
     protected override string Key => Device?.ToString() ?? "";
 
+    private List<PublicMaintenanceDto> Shown => _public.Where(r => Device is null || r.DeviceId == Device).ToList();
     private bool Mine => _signedIn && _towers.Count > 0 && !_showPublic;
     private List<TowerView> Writable => _towers.Where(t => t.Role >= AccessRole.Administrator).ToList();
     private bool CanWrite(Guid device) => Writable.Any(t => t.Id == device);
     private List<MaintenanceRecordDto> Records =>
         _records.Where(r => _filter.Length == 0 || r.DeviceId.ToString() == _filter).ToList();
+
+    // The visitor's own day: the server's is already tomorrow in a Texas evening.
+    private DateOnly Today => DateOnly.FromDateTime(Clock.Local(DateTime.UtcNow));
+
+    protected override async Task OnAfterRenderAsync(bool firstRender)
+    {
+        await base.OnAfterRenderAsync(firstRender);
+        if (!firstRender || _date == Today) return;
+        _date = Today;
+        StateHasChanged();
+    }
 
     protected override async Task LoadAsync()
     {
@@ -164,12 +177,19 @@
 
     private async Task AddAsync()
     {
+        if (_date is not { } day)
+        {
+            ActionError = "Enter the date the work was done.";
+            ActionDone = null;
+            return;
+        }
+
         var relocation = _service == ServiceType.Relocation;
         var request = new CreateMaintenanceRequest
         {
             DeviceId = Guid.Parse(_tower), ServiceType = _service,
             // The day as chosen; midday keeps it that day in every American time zone.
-            PerformedAt = _date.ToDateTime(new TimeOnly(18, 0), DateTimeKind.Utc),
+            PerformedAt = day.ToDateTime(new TimeOnly(18, 0), DateTimeKind.Utc),
             PerformedBy = _by, Notes = string.IsNullOrWhiteSpace(_notes) ? null : _notes,
             FirmwareVersionBefore = string.IsNullOrWhiteSpace(_before) ? null : _before,
             FirmwareVersionAfter = string.IsNullOrWhiteSpace(_after) ? null : _after,

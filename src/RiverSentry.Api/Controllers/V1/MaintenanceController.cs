@@ -62,7 +62,10 @@ public sealed class MaintenanceHistoryController(
         if (await RefuseAsync(permit, "Device", request.DeviceId) is { } refused) return refused;
 
         if (!Enum.IsDefined(request.ServiceType)) return Invalid("Unknown service type.");
-        if (request.PerformedAt == default) return Invalid("performedAt is required.");
+        // An emptied date box arrives as the year 1.
+        if (request.PerformedAt.Year < 2000) return Invalid("Enter the date the work was done.");
+        // The history is public, and a day that has not come yet cannot be work done. The margin covers time zones.
+        if (request.PerformedAt > DateTime.UtcNow.AddDays(2)) return Invalid("The date cannot be in the future.");
         if (request.NewLatitude is < -90 or > 90 || request.NewLongitude is < -180 or > 180
             || request.NewLatitude is null != request.NewLongitude is null)
             return Invalid("A new position needs a valid latitude and longitude.");
