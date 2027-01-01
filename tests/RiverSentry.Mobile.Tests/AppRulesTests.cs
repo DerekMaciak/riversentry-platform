@@ -108,6 +108,19 @@ public class AppRulesTests
         Assert.Equal(DeviceState.Unknown, feed.Shown(DeviceState.Armed, null, later, reports: false));
     }
 
+    // The page is in the app head, which these tests cannot load, so its source is read.
+    [Fact]
+    public void The_warning_can_be_acknowledged_again_after_the_app_is_reopened()
+    {
+        var root = new DirectoryInfo(AppContext.BaseDirectory);
+        while (!File.Exists(Path.Combine(root.FullName, "docs", "platform-app.md"))) root = root.Parent!;
+        var page = File.ReadAllText(Path.Combine(
+            root.FullName, "src", "RiverSentry.Mobile", "Pages", "StartupWarningPage.xaml.cs"));
+
+        Assert.Contains("override void OnAppearing()", page);
+        Assert.Contains("AcknowledgeButton.IsEnabled = true;", page);
+    }
+
     [Fact]
     public void The_map_line_says_what_is_and_is_not_known()
     {
