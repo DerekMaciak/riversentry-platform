@@ -101,6 +101,43 @@ public class NavScreenTests(SiteFixture site)
         await browser.AssertHealthyAsync();
     }
 
+    // The rail names that do not fit whole, on one line: "name: its width > the room for it".
+    private const string ClippedRailNames = """
+        () => {
+            const rail = document.querySelector('.nav-rail');
+            const clipped = [...rail.querySelectorAll('.app-button span')]
+                .map(s => ({ s, wide: s.getBoundingClientRect().width, room: s.parentElement.clientWidth,
+                    lines: s.getClientRects().length && Math.round(s.getBoundingClientRect().height / parseFloat(getComputedStyle(s).lineHeight)) }))
+                .filter(x => x.wide > x.room || x.lines > 1)
+                .map(x => `${x.s.textContent}: ${Math.ceil(x.wide)}px > ${x.room}px, ${x.lines} line(s)`);
+            if (rail.scrollWidth > rail.clientWidth) clipped.push(`rail scrolls sideways by ${rail.scrollWidth - rail.clientWidth}px`);
+            return clipped;
+        }
+        """;
+
+    // The rail names its own fonts, so a font set on the page alone would not reach them: this one wins.
+    private const string Verdana = "*, *::before { font-family: Verdana, 'DejaVu Sans', sans-serif !important; }";
+
+    // Short windows give the rail a scroll bar, which takes from its width.
+    [Theory]
+    [InlineData(1280, 800)]
+    [InlineData(700, 800)]
+    [InlineData(1280, 360)]
+    public async Task Every_rail_name_is_whole_in_a_wide_font(int width, int height)
+    {
+        await using var browser = await site.OpenPageAsync(new Viewport("rail", width, height, false), Role.Admin);
+        var page = browser.Page;
+        // Where you are is bold, so the longest name is tried as the current one.
+        await OpenAsync(page, "/admin");
+        await Expect(App(page, "Administration")).ToHaveAttributeAsync("aria-current", "true");
+        await Expect(Rail(page).Locator(".app-button")).ToHaveCountAsync(5);
+        await page.AddStyleTagAsync(new() { Content = Verdana });
+        await ShotAsync(page, $"rail-wide-font-{width}x{height}");
+        Assert.Empty(await page.EvaluateAsync<string[]>(ClippedRailNames));
+        await FitsAsync(page);
+        await browser.AssertHealthyAsync();
+    }
+
     [Fact]
     public async Task Modules_are_filtered_and_the_rail_names_stay_whole_in_both_themes()
     {
@@ -119,13 +156,7 @@ public class NavScreenTests(SiteFixture site)
         await FitsAsync(page);
         await Accessibility.AssertAsync(page, "rail and pane, dark", ".nav-rail");
 
-        const string Broken =
-            "() => [...document.querySelectorAll('.app-button span')].filter(s => s.scrollWidth > s.parentElement.clientWidth || s.getBoundingClientRect().width > s.parentElement.clientWidth || s.offsetHeight > 20).map(s => s.textContent)";
-        Assert.Empty(await page.EvaluateAsync<string[]>(Broken));
-        // The longest name is widest when it is where you are, in bold.
-        await OpenAsync(page, "/admin");
-        await Expect(App(page, "Administration")).ToHaveAttributeAsync("aria-current", "true");
-        Assert.Empty(await page.EvaluateAsync<string[]>(Broken));
+        Assert.Empty(await page.EvaluateAsync<string[]>(ClippedRailNames));
 
         await page.EmulateMediaAsync(new() { ColorScheme = ColorScheme.Light });
         await page.WaitForFunctionAsync("() => document.documentElement.dataset.theme === 'light'");

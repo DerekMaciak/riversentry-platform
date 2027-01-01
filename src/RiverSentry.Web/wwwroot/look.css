@@ -22,6 +22,12 @@
     --shadow-1: 0 1px 2px rgba(10, 31, 61, .10), 0 1px 3px rgba(10, 31, 61, .08);
 }
 
+/* The application rail: "Administration", bold when it is where you are, whole on one line even in a very wide
+   face (Verdana) and beside a scroll bar. In rem, so larger text widens it too. Wider letter spacing than that wraps
+   the name; it is never cut off. */
+:root[data-look] .app { --rail: 7rem; }
+:root[data-look] .app-button span { max-width: 100%; white-space: normal; overflow-wrap: anywhere; }
+
 /* Type: four levels. */
 :root[data-look] h1 { font-size: 1.5rem; line-height: 1.25; font-weight: 700; letter-spacing: -.01em; }
 :root[data-look] h2 { font-size: 1.0625rem; line-height: 1.3; font-weight: 650; }
