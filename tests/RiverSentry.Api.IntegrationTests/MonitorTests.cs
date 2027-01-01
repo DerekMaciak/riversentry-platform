@@ -554,6 +554,45 @@ public sealed class MonitorTests : IAsyncLifetime
     }
 
     [Fact]
+    public async Task The_short_alarm_read_says_the_same_towers_and_incidents_as_the_full_reads()
+    {
+        Assert.True(await _chain.UploadAsync());
+        _chain.Phone(0, TowerAlarmKind.Drill, true, Cli.DemoPhone(1));
+        Assert.True(await _chain.UploadAsync());
+        await _host.DbAsync(db => db.Devices.Where(d => d.Id == _hidden.Id)
+            .ExecuteUpdateAsync(s => s.SetProperty(d => d.State, DeviceState.AlarmWater)));
+
+        static List<Guid> Ids(IEnumerable<JsonElement> rows, string name) =>
+            rows.Select(r => r.GetProperty(name).GetGuid()).Order().ToList();
+
+        foreach (var user in new[] { _admin, _viewer, _outsider })
+        {
+            var brief = await GetAsync(user, "api/v1/live/alarms");
+            var towers = (await GetAsync(user, "api/v1/towers")).EnumerateArray()
+                .Where(t => t.GetProperty("state").GetString()!.StartsWith("Alarm", StringComparison.Ordinal));
+            Assert.Equal(Ids(towers, "id"), Ids(brief.GetProperty("towers").EnumerateArray(), "id"));
+
+            var full = (await GetAsync(user, "api/v1/live")).GetProperty("incidents").EnumerateArray()
+                .Where(i => i.GetProperty("active").GetBoolean()).ToList();
+            var short_ = brief.GetProperty("incidents").EnumerateArray().ToList();
+            Assert.Equal(full.Select(i => i.GetProperty("title").GetString()),
+                short_.Select(i => i.GetProperty("title").GetString()));
+            Assert.Equal(
+                Ids(full.SelectMany(i => i.GetProperty("towers").EnumerateArray())
+                    .Where(t => t.GetProperty("active").GetBoolean()), "towerId"),
+                Ids(short_.SelectMany(i => i.GetProperty("towers").EnumerateArray()), "id"));
+        }
+
+        // The tower of another family is sounding: the administrator is told, the others are not.
+        Assert.Contains(_hidden.Id,
+            Ids((await GetAsync(_admin, "api/v1/live/alarms")).GetProperty("towers").EnumerateArray(), "id"));
+        Assert.DoesNotContain(_hidden.Id,
+            Ids((await GetAsync(_viewer, "api/v1/live/alarms")).GetProperty("towers").EnumerateArray(), "id"));
+        Assert.Equal(HttpStatusCode.Unauthorized,
+            (await _host.Anonymous().GetAsync("api/v1/live/alarms")).StatusCode);
+    }
+
+    [Fact]
     public async Task Report_history_and_the_record_are_for_those_with_access()
     {
         Assert.True(await _chain.UploadAsync());

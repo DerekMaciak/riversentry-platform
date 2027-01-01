@@ -1,6 +1,7 @@
 @inherits RsPage
 @using RiverSentry.Domain
 @inject PublicData Public
+@inject LiveCircuit Screen
 
 <PageTitle>Overview - River Sentry</PageTitle>
 
@@ -400,6 +401,8 @@
             {
                 await Task.Delay(900, play.Token);
                 if (_at is null || play.IsCancellationRequested) return;
+                // Nobody is watching: wait, and go on from here when the browser is back.
+                if (!Screen.Connected) { i--; continue; }
                 _at = moments[i];
                 StateHasChanged();
             }

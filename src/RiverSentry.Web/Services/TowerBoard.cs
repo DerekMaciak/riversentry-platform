@@ -84,6 +84,9 @@ public sealed class TowerBoard(PlatformApi api, Session session, PublicData publ
     public Board? Last { get; private set; }
     public event Action? Changed;
 
+    /// <summary>The reading a page on screen has just made, if it is that recent.</summary>
+    public Board? Recent(TimeSpan age) => DateTime.UtcNow - _readAt <= age ? Last : null;
+
     /// <summary>Towers have reported: the next read asks again.</summary>
     public void Forget() => _readAt = DateTime.MinValue;
 
@@ -111,7 +114,4 @@ public sealed class TowerBoard(PlatformApi api, Session session, PublicData publ
         if (read) Changed?.Invoke();
         return board;
     }
-
-    /// <summary>What anyone may see, for when the person's own reading cannot be had: public alarms still show.</summary>
-    public async Task<Board> ReadPublicAsync() => new(await publicData.MonitorAsync());
 }

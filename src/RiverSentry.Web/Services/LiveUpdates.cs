@@ -7,7 +7,8 @@ namespace RiverSentry.Web.Services;
 /// no data: each open page reads again with its own permissions. Without the connection the pages still refresh
 /// on their timers.
 /// </summary>
-public sealed class LiveUpdates(IConfiguration configuration, ILogger<LiveUpdates> logger) : BackgroundService
+public sealed class LiveUpdates(IConfiguration configuration, ReadCache reads, ILogger<LiveUpdates> logger)
+    : BackgroundService
 {
     public event Action? Changed;
 
@@ -15,7 +16,12 @@ public sealed class LiveUpdates(IConfiguration configuration, ILogger<LiveUpdate
     {
         var api = new Uri(configuration["Api:BaseUrl"] ?? "http://localhost:5217");
         await using var hub = new HubConnectionBuilder().WithUrl(new Uri(api, "hubs/alerts")).Build();
-        hub.On("TowersChanged", () => Changed?.Invoke());
+        hub.On("TowersChanged", () =>
+        {
+            // Before any page reads again.
+            reads.Clear();
+            Changed?.Invoke();
+        });
 
         while (!stoppingToken.IsCancellationRequested)
         {

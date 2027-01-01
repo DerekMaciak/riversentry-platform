@@ -77,6 +77,35 @@ public sealed class LiveViews(RiverSentryDbContext db, PublicListing listing)
         return new LiveDto(DateTime.UtcNow, incidents, flags);
     }
 
+    public async Task<ActiveAlarmsDto> AlarmsAsync(EffectiveAccess access, CancellationToken ct)
+    {
+        // An alarm is shown as one however old the report, disabled or not: the stored state is enough.
+        var sounding = await db.Devices.AsNoTracking()
+            .Where(d => d.State == DeviceState.AlarmWater || d.State == DeviceState.AlarmUpstream
+                || d.State == DeviceState.AlarmSilent || d.State == DeviceState.AlarmDrill)
+            .Select(d => new { d.Id, d.Name, d.State })
+            .ToListAsync(ct);
+
+        var incidents = await db.Incidents.Where(i => i.Towers.Any(t => t.IsActive)).Select(i => i.Id).AnyAsync(ct)
+            ? await IncidentsForAsync(db.Incidents.Where(i => i.Towers.Any(t => t.IsActive)),
+                access.Devices.Keys.ToHashSet(), access, ct)
+            : [];
+
+        var listed = sounding.Select(d => d.Id).Concat(incidents.SelectMany(i => i.Towers.Select(t => t.TowerId))).ToList();
+        var guards = listed.Count == 0 ? [] : (await db.Devices.AsNoTracking()
+            .Where(d => listed.Contains(d.Id) && d.ProductType.Code == DemoData.RiverGuardType)
+            .Select(d => d.Id)
+            .ToListAsync(ct)).ToHashSet();
+
+        return new ActiveAlarmsDto(
+            sounding.Where(d => access.Devices.ContainsKey(d.Id))
+                .Select(d => new AlarmTowerDto(d.Id, d.Name, d.State, guards.Contains(d.Id))).ToList(),
+            incidents.Where(i => i.Active)
+                .Select(i => new ActiveIncidentDto(i.Title, i.Drill,
+                    i.Towers.Where(t => t.Active).Select(t => new ActiveIncidentTowerDto(t.TowerId, t.Name, guards.Contains(t.TowerId))).ToList()))
+                .ToList());
+    }
+
     public async Task<TowerLiveDto?> TowerAsync(Guid id, EffectiveAccess access, CancellationToken ct)
     {
         var towers = await TowersAsync(ct);
@@ -185,8 +214,10 @@ public sealed class LiveViews(RiverSentryDbContext db, PublicListing listing)
         IQueryable<Incident> query, List<Tower> towers, HashSet<Guid> visible, EffectiveAccess? access,
         CancellationToken ct, int take = 100)
     {
+        // Someone who may see every tower needs no filter, and hundreds of ids make a slow query.
+        var everything = towers.All(t => visible.Contains(t.Id));
         var seen = query.AsNoTracking().Include(i => i.Towers)
-            .Where(i => i.Towers.Any(t => visible.Contains(t.DeviceId)));
+            .Where(i => i.Towers.Any(t => everything || visible.Contains(t.DeviceId)));
         // Real ones are read on their own, so that a simulation can never push one off the list.
         var demo = DemoPlan.Families.Select(f => f.Id).ToList();
         async Task<List<Incident>> Newest(IQueryable<Incident> of) => await of
