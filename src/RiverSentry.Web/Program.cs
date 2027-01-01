@@ -57,6 +57,16 @@ builder.Services.AddScoped<PlatformApi>();
 builder.Services.AddScoped<LiveCircuit>();
 builder.Services.AddScoped<CircuitHandler>(s => s.GetRequiredService<LiveCircuit>());
 builder.Services.AddScoped<Session>();
+builder.Services.AddSingleton<RiverSentry.Help.HelpService>();
+builder.Services.AddScoped<HelpPanelState>();
+// The assistant is a separate service. Without Assistant:Url the site says it is not available.
+builder.Services.AddHttpClient(AssistantClient.ClientName, client =>
+{
+    if (Uri.TryCreate(builder.Configuration["Assistant:Url"]?.TrimEnd('/') + "/", UriKind.Absolute, out var url))
+        client.BaseAddress = url;
+    client.Timeout = TimeSpan.FromSeconds(100);
+});
+builder.Services.AddScoped<AssistantClient>();
 builder.Services.AddScoped<TowerData>();
 builder.Services.AddScoped<ShellState>();
 builder.Services.AddScoped<ClientClock>();

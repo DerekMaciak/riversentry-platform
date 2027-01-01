@@ -21,6 +21,7 @@
                 <b class="crumb">@Info.Title</b>
                 <small class="upd @(Info.Failing ? "failing" : "")">@Info.Updated</small>
             </span>
+            <HelpButtons />
             <NotificationBell />
             <button type="button" class="iconbtn menu-btn" aria-label="Menu" aria-expanded="@(_menuOpen ? "true" : "false")" @onclick="() => _menuOpen = true">
                 <Icon Name="menu" />
@@ -38,6 +39,7 @@
             @* The page says its own name, and how current it is, in the bar under this one. *@
             <ToastHost />
             <ModuleSearch />
+            <HelpButtons />
             <button type="button" class="iconbtn theme-btn" aria-label="Switch between dark and light" title="Dark or light" @onclick='() => JS.InvokeVoidAsync("rsToggleTheme")'>
                 <Icon Name="sun" />
             </button>
@@ -58,6 +60,8 @@
             <footer class="app-footer small muted">&copy; @DateTime.UtcNow.Year River Sentry. River Sentry screens are not a sole warning system.</footer>
         }
     </main>
+
+    <HelpPanel />
 
     @if (_menuOpen)
     {

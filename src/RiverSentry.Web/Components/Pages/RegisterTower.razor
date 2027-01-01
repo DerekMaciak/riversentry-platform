@@ -9,7 +9,8 @@
         <section class="card stack">
         <h2>The tower</h2>
         <label class="field"><span>Name</span><input @bind="_request.Name" maxlength="200" required /></label>
-        <label class="field"><span>MAC address (12 characters, no colons)</span><input @bind="_request.MacAddress" maxlength="12" minlength="12" pattern="[0-9A-Fa-f]{12}" required /></label>
+        <label class="field"><span>MAC address (12 characters, no colons)</span><input @bind="_request.MacAddress" maxlength="12" minlength="12" pattern="[0-9A-Fa-f]{12}" aria-describedby="mac-hint" required /></label>
+        <Hint Id="mac-hint">The tower's own hardware address. It cannot be changed later on this page.</Hint>
         <label class="field">
             <span>Device type</span>
             <select @bind="_request.TypeCode" required>
@@ -22,7 +23,7 @@
         </label>
         <label class="field">
             <span>Family (towers upload for each other only within one)</span>
-            <select @bind="_family">
+            <select @bind="_family" aria-describedby="family-hint">
                 <option value="">None</option>
                 @foreach (var family in _families)
                 {
@@ -30,6 +31,7 @@
                 }
             </select>
         </label>
+        <Hint Id="family-hint">Towers pass on each other's reports only within a family.</Hint>
         </section>
         <section class="card stack">
         <h2>Where it is</h2>

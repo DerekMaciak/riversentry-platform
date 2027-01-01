@@ -1,0 +1,12 @@
+@inject ShellState Shell
+
+@* One line beside a field that is easy to get wrong. The field names it with aria-describedby. *@
+@if (!Shell.IsReleasedApp)
+{
+    <p id="@Id" class="small muted field-hint">@ChildContent</p>
+}
+
+@code {
+    [Parameter, EditorRequired] public string Id { get; set; } = "";
+    [Parameter] public RenderFragment? ChildContent { get; set; }
+}

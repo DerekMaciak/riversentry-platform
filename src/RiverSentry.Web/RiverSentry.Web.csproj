@@ -1,6 +1,7 @@
 <Project Sdk="Microsoft.NET.Sdk.Web">
 
   <ItemGroup>
+    <ProjectReference Include="..\RiverSentry.Help\RiverSentry.Help.csproj" />
     <ProjectReference Include="..\RiverSentry.UI.Shared\RiverSentry.UI.Shared.csproj" />
     <ProjectReference Include="..\RiverSentry.Contracts\RiverSentry.Contracts.csproj" />
     <ProjectReference Include="..\RiverSentry.UI.Admin\RiverSentry.UI.Admin.csproj" />
