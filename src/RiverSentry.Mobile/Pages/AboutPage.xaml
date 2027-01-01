@@ -36,7 +36,8 @@
             <VerticalStackLayout Padding="24" Spacing="24" VerticalOptions="Start">
 
                 <!-- Logo -->
-                <Image Source="logotransparent.png"
+                <Image x:Name="Logo"
+                       Source="logotransparent.png"
                        HeightRequest="120"
                        Aspect="AspectFit"
                        HorizontalOptions="Center"

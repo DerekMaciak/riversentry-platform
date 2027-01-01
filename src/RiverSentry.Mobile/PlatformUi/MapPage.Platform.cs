@@ -9,7 +9,8 @@ namespace RiverSentry.Mobile.Pages;
 
 /// <summary>
 /// The platform app's map reads again every 30 seconds and says how old what it shows is. A tower not
-/// heard from, or read too long ago, is Unknown; an alarm stays.
+/// heard from, or read too long ago, is Unknown; an alarm stays. A tower with no software never
+/// reports and shows what the server says of it while the server is being read.
 /// </summary>
 public partial class MapPage
 {
@@ -105,7 +106,8 @@ public partial class MapPage
     }
 
     private DeviceState PinState(DeviceDto device) => _feed.Shown(
-        device.State, device.LastStatusAt is { } at ? ReportedState.AsUtc(at) : null, DateTime.UtcNow);
+        device.State, device.LastStatusAt is { } at ? ReportedState.AsUtc(at) : null, DateTime.UtcNow,
+        device.ReportsState);
 
     private void DrawIfChanged()
     {

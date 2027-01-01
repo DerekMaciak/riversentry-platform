@@ -22,11 +22,15 @@ public sealed class TowerFeed
 
     public bool IsCurrent(DateTime nowUtc) => LastReadUtc is { } at && nowUtc - at <= CurrentFor;
 
-    /// <summary>The state a pin may show.</summary>
-    public DeviceState Shown(DeviceState state, DateTime? reportedAtUtc, DateTime nowUtc)
+    /// <summary>
+    /// The state a pin may show. A tower with no software never reports, so it has no report to age:
+    /// what the server says of it stands for as long as the server is being read.
+    /// </summary>
+    public DeviceState Shown(DeviceState state, DateTime? reportedAtUtc, DateTime nowUtc, bool reports = true)
     {
         if (ReportedState.IsAlarm(state)) return state;
-        return IsCurrent(nowUtc) ? ReportedState.Shown(state, reportedAtUtc, nowUtc) : DeviceState.Unknown;
+        if (!IsCurrent(nowUtc)) return DeviceState.Unknown;
+        return reports ? ReportedState.Shown(state, reportedAtUtc, nowUtc) : state;
     }
 
     /// <summary>What the line over the map says. Never that everything is well.</summary>

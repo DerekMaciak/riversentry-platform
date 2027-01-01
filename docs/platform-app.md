@@ -42,7 +42,8 @@ the store build, so delete both folders before building one after the other.
   token; the app renews it silently. The website never gets the app's refresh token.
 - **Slow or no connection.** A web view waits for the website's `/health` and says it is waiting. The
   native map reads every 30 seconds and shows when it last did; after 100 seconds without a read, or for a
-  tower not heard from in 30 minutes, the pin is Unknown. An alarm stays.
+  tower not heard from in 30 minutes, the pin is Unknown. An alarm stays. A model with no software (RS-1A)
+  never reports: its pin shows what the server says of it while the server is being read.
 - Alarm sounds and notifications are the same code as the released app.
 
 The rules that need no phone are in `src/RiverSentry.Mobile.Core`, tested by
