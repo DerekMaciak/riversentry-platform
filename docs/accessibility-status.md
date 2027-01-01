@@ -13,7 +13,7 @@ Methods used so far:
 
 ## Website pages
 
-All 44 routes of 2026-12-31, and `/help`, `/report`, `/issues` and `/issues/{id}` added since, pass **axe** (no violations on 2026-12-31) and **reflow**, and a new route fails the test until added. What axe saw is the
+All 44 routes of 2026-12-31, and `/help`, `/report`, `/issues` and `/issues/{id}` added since, pass **axe** (no violations on 2026-12-31; the added ones on 2027-01-01) and **reflow**, and a new route fails the test until added. What axe saw is the
 page as first loaded with the test data: forms, sections and dialogs that open later were not scanned
 (except one confirm dialog), and pages opened with no matching record show only "not found".
 
