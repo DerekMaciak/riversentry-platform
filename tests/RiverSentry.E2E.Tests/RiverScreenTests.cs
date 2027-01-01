@@ -60,6 +60,17 @@ public sealed class RiverScreenTests(DemoSiteFixture site) : IClassFixture<DemoS
         await page.GetByRole(AriaRole.Button, new() { Name = "Back to live" }).ClickAsync();
         await Expect(replay).ToHaveCountAsync(0);
 
+        // The line under the header, the overview and the tower list say the same numbers.
+        await using (var other = await site.OpenPageAsync(Viewport.Desktop, Role.Admin))
+        {
+            await other.Page.GotoAsync("/towers");
+            await RoleScreenTests.Settled(other.Page);
+            await Expect(other.Page.Locator(".header-alarm")).ToContainTextAsync($"{counts["alarm"]} towers and ");
+            foreach (var (word, key) in new[] { ("Alarm", "alarm"), ("Armed", "armed"), ("Fault", "fault"), ("Unknown", "unknown") })
+                await Expect(other.Page.Locator(".chip", new() { HasTextRegex = new Regex($@"^\s*{word} \(") })).ToHaveTextAsync($"{word} ({counts[key]})");
+        }
+        await Expect(sim).ToContainTextAsync($"{counts["alarm"]} demo towers and ");
+
         var slider = page.GetByRole(AriaRole.Slider, new() { Name = "Time in the alarm" });
         await slider.FocusAsync();
         await page.Keyboard.PressAsync("Home");
@@ -92,7 +103,7 @@ public sealed class RiverScreenTests(DemoSiteFixture site) : IClassFixture<DemoS
         await page.GotoAsync("/towers");
         await RoleScreenTests.Settled(page);
         foreach (var (word, key) in new[] { ("Offline", "offline"), ("Disarmed", "disarmed"), ("Disabled", "disabled-tower"), ("Drill", "drill") })
-            await Expect(page.Locator(".chip", new() { HasText = word })).ToHaveTextAsync($"{word} ({counts[key]})");
+            await Expect(page.Locator(".chip", new() { HasTextRegex = new Regex($@"^\s*{word} \(") })).ToHaveTextAsync($"{word} ({counts[key]})");
 
         // With reduced motion nothing plays by itself; the same moments are stepped through.
         await page.EmulateMediaAsync(new() { ReducedMotion = ReducedMotion.Reduce });
