@@ -125,6 +125,17 @@
         window.rsTimeZone = function () { return Intl.DateTimeFormat().resolvedOptions().timeZone; };
         window.rsSignOut = function () { document.getElementById('rs-sign-out').requestSubmit(); };
         // Website menus: the module fly-outs, the phone drawer, the account menu and the module search.
+        // Escape closes the help panel, unless a menu or a dialog is what it should close.
+        document.addEventListener('keydown', function (e) {
+            if (e.key !== 'Escape' || document.querySelector('dialog[open], [popover]:popover-open')) return;
+            var close = document.querySelector('#rs-help:not([hidden]) .help-close');
+            if (close) close.click();
+        });
+        window.rsFocusSelector = function (selector) {
+            var el = document.querySelector(selector);
+            if (el) el.focus();
+        };
+        window.rsIsNarrow = function () { return window.matchMedia('(max-width: 1099px)').matches; };
         window.rsCloseNav = function () {
             document.querySelectorAll('.app-pane[popover]:popover-open, #rs-drawer:popover-open, #rs-account-menu:popover-open')
                 .forEach(function (p) { p.hidePopover(); });

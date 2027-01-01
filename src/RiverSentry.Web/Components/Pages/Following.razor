@@ -13,12 +13,13 @@
         <div class="form-grid">
             <label class="field">
                 <span>What</span>
-                <select id="follow-scope" value="@_scope" @onchange='e => { _scope = e.Value?.ToString() ?? "tower"; _target = ""; }'>
+                <select id="follow-scope" aria-describedby="follow-hint" value="@_scope" @onchange='e => { _scope = e.Value?.ToString() ?? "tower"; _target = ""; }'>
                     <option value="tower">A tower</option>
                     <option value="family">A family</option>
                     <option value="area">An area</option>
                 </select>
             </label>
+            <Hint Id="follow-hint">Following is for your notifications only. It sets off no siren.</Hint>
             <label class="field">
                 <span>Which</span>
                 <select id="follow-target" @bind="_target">

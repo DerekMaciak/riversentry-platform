@@ -23,6 +23,11 @@ state at once and never be told more than we know.
    the store shell, which keeps today's (tokens included: its CSS is the shared file). Read
    `docs/mobile-app-compatibility.md` and `docs/platform-app.md`.
 
+5. **A changed screen updates its help.** Change the topic in `src/RiverSentry.Help/Topics` in the same
+   change: what the screen says and what help says must agree. A new page needs a topic listing its route
+   (`HelpTests` fails without one). Help says only what the code does, and names what is not yet built.
+   A change a person can make from a screen also goes in `ActionInventory` (the assistant's list).
+
 ## Page layouts
 
 | Kind | Order |
@@ -70,6 +75,7 @@ drawer instead of rail, tables become cards. Targets 48px. No sideways page scro
 
 ## Review checklist
 
+- [ ] Help topic for the screen still true (rule 5)
 - [ ] Shared controls used; nothing copied; no new hex or inline style
 - [ ] Looks right in dark and light, at 360px, 1280px and a wall screen
 - [ ] Loading, empty, error, stale and unknown all tried

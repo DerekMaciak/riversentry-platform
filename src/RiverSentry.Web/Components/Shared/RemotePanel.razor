@@ -89,7 +89,8 @@
                 </label>
                 @if (_action == "disable")
                 {
-                    <label class="field"><span>Hours (1 to 72)</span><input id="remote-hours" type="number" min="1" max="72" @bind="_hours" /></label>
+                    <label class="field"><span>Hours (1 to 72)</span><input id="remote-hours" type="number" min="1" max="72" aria-describedby="hours-hint" @bind="_hours" /></label>
+                    <Hint Id="hours-hint">A disabled tower's own sensor raises no alarm during these hours.</Hint>
                 }
                 @if (_action.Length > 0)
                 {

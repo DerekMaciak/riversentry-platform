@@ -19,6 +19,8 @@
   </ItemGroup>
 
   <ItemGroup>
+    <ProjectReference Include="..\..\src\RiverSentry.Help\RiverSentry.Help.csproj" />
+    <ProjectReference Include="..\..\src\RiverSentry.Web\RiverSentry.Web.csproj" />
     <ProjectReference Include="..\..\src\RiverSentry.Application\RiverSentry.Application.csproj" />
     <ProjectReference Include="..\..\src\RiverSentry.Domain\RiverSentry.Domain.csproj" />
     <ProjectReference Include="..\..\src\RiverSentry.Infrastructure\RiverSentry.Infrastructure.csproj" />

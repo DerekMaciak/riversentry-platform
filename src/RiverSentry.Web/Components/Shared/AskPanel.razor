@@ -1,0 +1,195 @@
+@using RiverSentry.Contracts.DTOs.Assistant
+@inject AssistantClient Assistant
+@inject ShellState Shell
+@inject ClientClock Clock
+@inject IJSRuntime JS
+
+<p class="help-note small muted">
+    An AI can be wrong. It is not a warning system and cannot tell you that you are safe. In danger, call 911.
+    Nothing is changed until you press Confirm.
+    @if (_status is not null)
+    {
+        <text>Questions and answers are kept for @_status.RetentionDays days.</text>
+    }
+</p>
+
+@if (!_checked)
+{
+    <p role="status">Checking the assistant…</p>
+}
+else if (_status is not { Available: true })
+{
+    <p role="status">@AssistantClient.Unavailable</p>
+}
+else
+{
+    @if (_status.StandIn)
+    {
+        <p class="help-note"><strong>Stand-in model: not an AI.</strong> For testing only.</p>
+    }
+    <div class="chat" role="log" aria-live="polite" aria-busy="@(_busy ? "true" : "false")">
+        @foreach (var turn in _turns)
+        {
+            <div class="chat-turn @(turn.Mine ? "mine" : "theirs")">
+                <span class="sr-only">@(turn.Mine ? "You:" : "Assistant:")</span>
+                <p>@turn.Text</p>
+                @if (turn.Sources.Count > 0)
+                {
+                    <ul class="chat-sources small" aria-label="Sources">
+                        @foreach (var source in turn.Sources)
+                        {
+                            <li>
+                                <a href="@Shell.Href(source.Link.TrimStart('/'))">@source.Title</a>
+                                @if (source.MeasuredAt is { } at)
+                                {
+                                    <span class="muted">· last report @Clock.When(at)</span>
+                                }
+                                else if (source.Note is not null)
+                                {
+                                    <span class="muted">· @source.Note</span>
+                                }
+                            </li>
+                        }
+                    </ul>
+                }
+                @foreach (var card in turn.Actions)
+                {
+                    <section class="card chat-action" aria-label="@card.Dto.Title">
+                        <h3>@card.Dto.Title</h3>
+                        <dl>
+                            @foreach (var line in card.Dto.Lines)
+                            {
+                                <dt>@line.Label</dt>
+                                <dd>
+                                    @if (line.Old is not null)
+                                    {
+                                        <span class="muted">@line.Old → </span>
+                                    }
+                                    @line.New
+                                </dd>
+                            }
+                        </dl>
+                        @foreach (var warning in card.Dto.Warnings)
+                        {
+                            <p class="chat-warning"><strong>Note:</strong> @warning</p>
+                        }
+                        @if (card.Dto.Status == "pending")
+                        {
+                            @if (card.Dto.TypeToConfirm is { } name)
+                            {
+                                <label class="field"><span>Type @name to confirm</span><input @bind="card.Typed" autocomplete="off" /></label>
+                            }
+                            <div class="chat-buttons">
+                                <button type="button" class="btn primary" disabled="@card.Working" @onclick="() => DecideAsync(card, true)">Confirm</button>
+                                <button type="button" class="btn" disabled="@card.Working" @onclick="() => DecideAsync(card, false)">Cancel</button>
+                            </div>
+                        }
+                        @if (card.Dto.Outcome is not null)
+                        {
+                            <p role="status"><strong>@card.Dto.Status:</strong> @card.Dto.Outcome</p>
+                        }
+                        <a href="@Shell.Href(card.Dto.Link.TrimStart('/'))">Open the page</a>
+                    </section>
+                }
+            </div>
+        }
+    </div>
+    @if (_busy)
+    {
+        <p role="status">Answering…</p>
+    }
+    @if (_error is not null)
+    {
+        <p role="alert">@_error</p>
+    }
+    <form class="chat-form" @onsubmit="SendAsync">
+        <label class="field" for="rs-ask"><span>Your question</span></label>
+        <textarea id="rs-ask" rows="3" maxlength="2000" @bind="_question" @bind:event="oninput"></textarea>
+        <button type="submit" class="btn primary" disabled="@(_busy || string.IsNullOrWhiteSpace(_question))">Send</button>
+    </form>
+}
+
+@code {
+    private sealed class Card(AssistantActionDto dto)
+    {
+        public AssistantActionDto Dto { get; set; } = dto;
+        public string Typed { get; set; } = "";
+        public bool Working { get; set; }
+    }
+
+    private sealed class Turn(bool mine, string text)
+    {
+        public bool Mine { get; } = mine;
+        public string Text { get; set; } = text;
+        public List<AssistantSourceDto> Sources { get; } = [];
+        public List<Card> Actions { get; } = [];
+    }
+
+    private readonly List<Turn> _turns = [];
+    private AssistantStatusDto? _status;
+    private bool _checked;
+    private bool _busy;
+    private string _question = "";
+    private string? _error;
+
+    protected override async Task OnInitializedAsync()
+    {
+        await Clock.LearnAsync(JS);
+        _status = await Assistant.StatusAsync();
+        _checked = true;
+    }
+
+
+    private async Task SendAsync()
+    {
+        var question = _question.Trim();
+        if (_busy || question.Length == 0) return;
+        var history = _turns.Where(t => t.Text.Length > 0)
+            .Select(t => new AssistantTurnDto(t.Mine ? "user" : "assistant", t.Text)).TakeLast(10).ToList();
+        var answer = new Turn(false, "");
+        _turns.Add(new Turn(true, question));
+        _turns.Add(answer);
+        (_question, _busy, _error) = ("", true, null);
+        try
+        {
+            await foreach (var item in Assistant.AskAsync(new(question, history)))
+            {
+                switch (item.Type)
+                {
+                    case "delta": answer.Text += item.Text; break;
+                    case "replace": answer.Text = item.Text ?? ""; break;
+                    case "source": answer.Sources.Add(item.Source!); break;
+                    case "action": answer.Actions.Add(new Card(item.Action!)); break;
+                    case "error": _error = item.Text; break;
+                }
+                StateHasChanged();
+            }
+        }
+        catch (ApiProblem problem)
+        {
+            _error = problem.Message;
+        }
+        finally
+        {
+            _busy = false;
+        }
+    }
+
+    private async Task DecideAsync(Card card, bool confirm)
+    {
+        card.Working = true;
+        _error = null;
+        try
+        {
+            card.Dto = confirm ? await Assistant.ConfirmAsync(card.Dto.Id, card.Typed) : await Assistant.CancelAsync(card.Dto.Id);
+        }
+        catch (ApiProblem problem)
+        {
+            _error = problem.Message + " Check the page before trying again.";
+        }
+        finally
+        {
+            card.Working = false;
+        }
+    }
+}

@@ -30,6 +30,7 @@
     <ProjectReference Include="..\..\src\RiverSentry.Infrastructure\RiverSentry.Infrastructure.csproj" />
     <!-- Built so it can be started as its own process; not referenced, to keep its Program class out. -->
     <ProjectReference Include="..\..\src\RiverSentry.Api\RiverSentry.Api.csproj" ReferenceOutputAssembly="false" Private="false" />
+    <ProjectReference Include="..\..\src\RiverSentry.Assistant\RiverSentry.Assistant.csproj" ReferenceOutputAssembly="false" Private="false" />
   </ItemGroup>
 
 </Project>

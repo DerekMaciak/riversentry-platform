@@ -1,6 +1,7 @@
 @page "/account"
 @inherits RsPage
 @inject SignInMode Mode
+@inject AssistantClient Assistant
 
 <PageTitle>Account - River Sentry</PageTitle>
 
@@ -121,6 +122,8 @@
         ActionError = null;
         try
         {
+            // The assistant keeps its own record: removed first, while the sign-in still works.
+            await Assistant.ForgetAsync();
             await Api.SendAsync(HttpMethod.Delete, "api/v1/me");
         }
         catch (ApiProblem problem)
