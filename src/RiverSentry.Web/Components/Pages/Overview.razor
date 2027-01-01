@@ -3,14 +3,18 @@
 @inject ShellState Shell
 @inject NavigationManager Nav
 
-@* The map page. The app already in the stores keeps the overview it shipped with. *@
-@if (Shell.IsReleasedApp && Nav.ToBaseRelativePath(Nav.Uri).Split('?', '#')[0].Length == 0)
+@* The map page. The app already in the stores keeps the overview and monitor it shipped with. *@
+@if (!Shell.IsReleasedApp)
+{
+    <RiverOverview View="@View" />
+}
+else if (Nav.ToBaseRelativePath(Nav.Uri).Split('?', '#')[0].Length == 0)
 {
     <ReleasedOverview />
 }
 else
 {
-    <RiverOverview View="@View" />
+    <ReleasedMonitor />
 }
 
 @code {
