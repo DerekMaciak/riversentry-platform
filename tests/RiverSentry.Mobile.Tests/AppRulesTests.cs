@@ -95,6 +95,20 @@ public class AppRulesTests
     }
 
     [Fact]
+    public void A_tower_with_no_software_shows_what_the_server_says_while_it_is_read()
+    {
+        var feed = new TowerFeed();
+        Assert.Equal(DeviceState.Unknown, feed.Shown(DeviceState.Armed, null, Now, reports: false));
+
+        feed.Succeeded(Now);
+        Assert.Equal(DeviceState.Armed, feed.Shown(DeviceState.Armed, null, Now, reports: false));
+        Assert.Equal(DeviceState.Offline, feed.Shown(DeviceState.Offline, null, Now, reports: false));
+
+        var later = Now + TowerFeed.CurrentFor + TimeSpan.FromSeconds(1);
+        Assert.Equal(DeviceState.Unknown, feed.Shown(DeviceState.Armed, null, later, reports: false));
+    }
+
+    [Fact]
     public void The_map_line_says_what_is_and_is_not_known()
     {
         static string Time(DateTime t) => t.ToString("HH:mm", System.Globalization.CultureInfo.InvariantCulture);
