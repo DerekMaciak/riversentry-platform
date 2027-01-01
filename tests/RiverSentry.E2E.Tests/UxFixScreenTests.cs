@@ -298,7 +298,8 @@ public class UxFixScreenTests(SiteFixture site)
         var families = Enumerable.Range(0, 40).Select(i => new Family { Id = Guid.NewGuid(), Name = $"Zz paged family {i:00}" }).ToList();
         for (var i = 0; i < towers.Count; i++) towers[i].FamilyId = families[i < 12 ? 0 : i].Id;
         // More towers needing attention in one family than its usual eight rows.
-        foreach (var tower in towers.Take(12)) tower.State = DeviceState.Offline;
+        // A model that reports and has never been heard is Unknown.
+        foreach (var tower in towers.Take(12)) tower.ProductTypeId = 2;
         var keys = towers.Select((t, i) => new TowerIdentityKey
         {
             Id = Guid.NewGuid(), DeviceId = t.Id, Algorithm = 1, PublicKey = Guid.NewGuid().ToByteArray(), SealingPublicKey = Guid.NewGuid().ToByteArray(),
