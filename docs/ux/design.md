@@ -165,10 +165,18 @@ details, or private residential devices (RG-1A).
 
 ### Screen notes
 
-- **Overview.** Order: alarm banners (real first, then drill, one per incident), one-sentence summary,
-  counts by state (each a filter link; counts are exclusive and add up to the total), map, "Needs
-  attention" (alarm, drill, offline, unknown, fault), recent activity. On phones "Needs attention"
-  comes before the map. River Guards are counted separately from towers.
+- **Overview** (`/`, and `/monitor`, which is the same page; `?view=wall` for a large screen). The map
+  fills the screen, with the river and creeks drawn from `wwwroot/data/river.json` (OpenStreetMap, with
+  attribution). Over it: one alarm panel (real first, then drill, then simulation, never merged; where,
+  since when, how many warned) and the counts by state (each a filter; exclusive, in the order of
+  `Condition.All`, the same as the tower list; River Guards counted separately and said so). Beside it,
+  or in a bottom sheet under 1000px: who was warned and when, the towers, following, incidents.
+  An alarm from a tower not heard lately says its current state is not known, and keeps the alarm colour.
+  The released store app (`?shell=mobile` without `appv`) keeps the earlier Overview (`ReleasedOverview`).
+- **Flood playback.** Under the map during an alarm and for past ones still stored: families light up in
+  the order warned. Looking back is framed and labelled "REPLAY ... Not the current state", with "Back
+  to live". A new real alarm ends a replay, and while a real alarm is on only real events can be
+  replayed. With reduced motion there is no Play button; previous, next and the slider give the same.
 - **Tower list.** Grouped by family, alarms first. Table on desktop, stacked rows below 1100px.
   Search, area filter, state chips with counts.
 - **Map.** Marker shape differs by state. Every marker has a text label for screen readers and a

@@ -19,13 +19,12 @@ page as first loaded with the test data: forms, sections and dialogs that open l
 
 | Route | Also checked | Open items |
 |---|---|---|
-| `/` Overview | read (shared parts) | 1, 2, 5 |
+| `/`, `/monitor` Overview | `RiverScreenTests`: sizes, sideways scroll, replay by keyboard, reduced motion; not read with a screen reader | 1, 2, 4, 5 |
 | `/towers`, `/devices` | read (TowerRow, StateBadge) | 5 |
 | `/device/{id}` | | 3 |
 | `/map` | read (DeviceMap) | 4, 5 |
 | `/river-map` | read (RiverMapView) | 4 |
 | `/alerts`, `/alarms` | read (AlarmBanners, sound player) | 1 |
-| `/monitor` | | 1, 4, 5 |
 | `/families/{id}/follow` | read (FollowPickerMap) | 3, 4 |
 | `/account` | confirm dialog: axe, focus, Escape | 3 |
 | `/following`, `/notifications` | | 8 (being changed elsewhere; not read) |
