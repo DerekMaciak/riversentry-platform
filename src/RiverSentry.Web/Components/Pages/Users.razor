@@ -11,7 +11,7 @@
         <ul class="rows">
             @foreach (var scope in _scopes)
             {
-                <li><a class="row" href="@Shell.Href(scope.Path)"><Icon Name="@scope.Icon" /><span class="grow"><b>@scope.Name</b><span class="small muted">@scope.Role</span></span><Icon Name="next" /></a></li>
+                <EntityRow Href="@Shell.Href(scope.Path)" Icon="@scope.Icon" Name="@scope.Name"><span class="small muted">@scope.Role</span></EntityRow>
             }
         </ul>
     </section>

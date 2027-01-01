@@ -111,18 +111,9 @@
                 <li @key="Key(entry)">@Entry(entry)</li>
             }
         </ul>
-        @if (!Compact && (_page > 1 || _feed.More))
+        @if (!Compact)
         {
-            <div class="actions">
-                @if (_page > 1)
-                {
-                    <button type="button" class="btn" @onclick="() => TurnAsync(-1)">Newer</button>
-                }
-                @if (_feed.More)
-                {
-                    <button type="button" class="btn" @onclick="() => TurnAsync(1)">Older</button>
-                }
-            </div>
+            <Pager Page="_page" More="_feed.More" Turn="TurnAsync" />
         }
     }
     <p class="sr-only feed-said" role="status">@_said</p>
@@ -264,7 +255,7 @@
     {
         if (_feed is null || _failed) return;
         var shown = _feed.Items.Count;
-        _said = $"{shown} {(shown == 1 ? "entry" : "entries")} shown"
+        _said = $"{Words.Count(shown, "entry", "entries")} shown"
             + (_feed.Active.Count > 0 ? $", and {_feed.Active.Count} on now above." : ".");
     }
 

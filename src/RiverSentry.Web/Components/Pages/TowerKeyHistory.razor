@@ -13,7 +13,7 @@
 
     @if (tower.Keys.Count == 0)
     {
-        <p class="card">No key has been registered. What this tower reports is shown as unverified.</p>
+        <div class="card"><EmptyState Title="No key has been registered.">What this tower reports is shown as unverified.</EmptyState></div>
     }
     @foreach (var key in tower.Keys)
     {

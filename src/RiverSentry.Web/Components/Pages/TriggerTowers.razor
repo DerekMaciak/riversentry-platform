@@ -42,7 +42,7 @@
                     </section>
                 }
                 <section class="card stack">
-                    <h2>@(_towers.Count == 1 ? "1 tower triggers other families" : $"{_towers.Count} towers trigger other families")</h2>
+                    <h2>@Words.Count(_towers.Count, "tower") @(_towers.Count == 1 ? "triggers" : "trigger") other families</h2>
                     <ul class="rows trigger-list">
                         @foreach (var tower in _towers)
                         {

@@ -106,10 +106,7 @@
             {
                 <section class="card stack picker">
                     <h2>Add towers</h2>
-                    <label class="field">
-                        <span>Search by tower, family or area</span>
-                        <input type="search" @bind="_search" @bind:event="oninput" autocomplete="off" />
-                    </label>
+                    <SearchBox Label="Search by tower, family or area" Value="@_search" ValueChanged="v => _search = v ?? string.Empty" />
                     <p class="small muted">@(_here is null ? "This family has no located tower, so the list is by name." : "Nearest to this family first.")</p>
                     @if (!Choices().Any())
                     {
@@ -215,7 +212,7 @@
             }
             else
             {
-                <p><strong>All @view.Towers.Count @(view.Towers.Count == 1 ? "tower" : "towers") in @view.FamilyName will sound if any one of these gets wet:</strong></p>
+                <p><strong>All @Words.Count(view.Towers.Count, "tower") in @view.FamilyName will sound if any one of these gets wet:</strong></p>
                 <ul>
                     @foreach (var id in _chosen.OrderBy(NameOf, StringComparer.OrdinalIgnoreCase))
                     {

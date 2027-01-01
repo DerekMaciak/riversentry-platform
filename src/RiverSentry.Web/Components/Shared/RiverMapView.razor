@@ -38,7 +38,7 @@
         if (others.Count > 0)
         {
             <details>
-                <summary>@(others.Count == 1 ? "1 other family" : $"{others.Count} other families")</summary>
+                <summary>@Words.Count(others.Count, "other family", "other families")</summary>
                 <ul>
                     @foreach (var (family, tag) in others)
                     {

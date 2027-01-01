@@ -13,16 +13,9 @@
         <ul class="rows">
             @foreach (var area in _areas)
             {
-                <li @key="area.Id">
-                    <a class="row" href="@Shell.Href($"areas/{area.Id}")">
-                        <Icon Name="area" />
-                        <span class="grow">
-                            <b>@area.Name</b>
-                            <span class="small muted">@Words.Count(area.Families.Count, "family", "families")@(area.IsActive ? "" : " · not active")</span>
-                        </span>
-                        <Icon Name="next" />
-                    </a>
-                </li>
+                <EntityRow @key="area.Id" Href="@Shell.Href($"areas/{area.Id}")" Icon="area" Name="@area.Name">
+                    <span class="small muted">@Words.Count(area.Families.Count, "family", "families")@(area.IsActive ? "" : " · not active")</span>
+                </EntityRow>
             }
         </ul>
     </section>

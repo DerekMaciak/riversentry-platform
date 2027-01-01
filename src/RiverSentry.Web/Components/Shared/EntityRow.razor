@@ -1,0 +1,15 @@
+@* A record in a list that opens: icon, name, what is said of it, chevron. *@
+<li>
+    <a class="row" href="@Href">
+        <Icon Name="@Icon" />
+        <span class="grow"><b>@Name</b>@ChildContent</span>
+        <Icon Name="next" />
+    </a>
+</li>
+
+@code {
+    [Parameter, EditorRequired] public string Href { get; set; } = "";
+    [Parameter, EditorRequired] public string Icon { get; set; } = "";
+    [Parameter, EditorRequired] public string Name { get; set; } = "";
+    [Parameter] public RenderFragment? ChildContent { get; set; }
+}

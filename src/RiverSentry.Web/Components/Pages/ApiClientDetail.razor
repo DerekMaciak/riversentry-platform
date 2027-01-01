@@ -101,7 +101,7 @@
                                 <li class="row" @key="delivery.Id">
                                     <span class="grow">
                                         <b>@delivery.Status · @delivery.EventType · @delivery.TowerName</b>
-                                        <span class="small muted">@Clock.When(delivery.CreatedAt) · @delivery.Attempts attempt(s)@(delivery.LastStatusCode is { } code ? $" · HTTP {code}" : "")@(delivery.LastError is { } error ? $" · {error}" : "")</span>
+                                        <span class="small muted">@Clock.When(delivery.CreatedAt) · @Words.Count(delivery.Attempts, "attempt")@(delivery.LastStatusCode is { } code ? $" · HTTP {code}" : "")@(delivery.LastError is { } error ? $" · {error}" : "")</span>
                                     </span>
                                 </li>
                             }

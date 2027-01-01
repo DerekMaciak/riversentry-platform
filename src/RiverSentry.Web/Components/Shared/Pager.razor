@@ -1,0 +1,22 @@
+@* Newer and older pages of a list that is newest first. Nothing is shown when there is only one page. *@
+@if (Page > 1 || More)
+{
+    <nav class="actions" aria-label="Pages">
+        @if (Page > 1)
+        {
+            <button type="button" class="btn" @onclick="() => Turn.InvokeAsync(-1)">Newer</button>
+        }
+        <span class="badge plain">Page @Page</span>
+        @if (More)
+        {
+            <button type="button" class="btn" @onclick="() => Turn.InvokeAsync(1)">Older</button>
+        }
+    </nav>
+}
+
+@code {
+    [Parameter, EditorRequired] public int Page { get; set; }
+    [Parameter, EditorRequired] public bool More { get; set; }
+    /// <summary>-1 for newer, 1 for older.</summary>
+    [Parameter] public EventCallback<int> Turn { get; set; }
+}

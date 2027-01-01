@@ -56,7 +56,7 @@
                                 {
                                     <span class="badge unknown">Unverified</span>
                                 }
-                                <span class="small">@tower.Cause@(tower.Hops > 0 ? $" ({tower.Hops} {(tower.Hops == 1 ? "step" : "steps")} along the chain)" : "")</span>
+                                <span class="small">@tower.Cause@(tower.Hops > 0 ? $" ({Words.Count(tower.Hops, "step")} along the chain)" : "")</span>
                                 <span class="small muted">@(tower.StartedAt is { } started ? $"Started {Clock.When(started)}" : "Start time not known")@(tower.EndedAt is { } ended ? $" · ended {Clock.When(ended)}" : "")@(tower.EndedByReport ? " (from a later report)" : "") · received @Clock.When(tower.ReceivedAt)</span>
                                 @if (tower.Phone is { } phone)
                                 {

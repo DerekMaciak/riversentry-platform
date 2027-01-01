@@ -12,7 +12,7 @@
         <h2>Registered towers</h2>
         @if (list.Towers.Count == 0)
         {
-            <p class="muted">No tower has a key yet. Everything they report is shown as unverified.</p>
+            <EmptyState Title="No tower has a key yet.">Everything they report is shown as unverified.</EmptyState>
         }
         <ul class="rows">
             @foreach (var tower in list.Towers)

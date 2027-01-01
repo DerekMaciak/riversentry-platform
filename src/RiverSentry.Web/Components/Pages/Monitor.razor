@@ -53,10 +53,7 @@
         <details class="monitor-filters card" open="@Wall">
             <summary>Filters@(Active > 0 ? $" ({Active} on)" : "")</summary>
             <div class="filters">
-                <label class="field">
-                    <span>Search</span>
-                    <input type="search" @bind="_search" @bind:event="oninput" placeholder="Name, location or family" />
-                </label>
+                <SearchBox Value="@_search" ValueChanged="v => _search = v ?? string.Empty" Placeholder="Name, location or family" />
                 @if (data.Areas.Count > 0)
                 {
                     <label class="field">

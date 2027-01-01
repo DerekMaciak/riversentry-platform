@@ -62,7 +62,7 @@
     <section class="card">
         @if (_data!.Events.Count == 0)
         {
-            <p class="muted">No events match. River Sentry only holds what reached it: that does not mean nothing happened.</p>
+            <EmptyState Icon="log" Title="No events match.">River Sentry only holds what reached it: that does not mean nothing happened.</EmptyState>
         }
         <ul class="rows events">
             @foreach (var entry in _data.Events)
@@ -98,20 +98,7 @@
             }
         </ul>
     </section>
-    @if (_page > 1 || _data.More)
-    {
-        <div class="actions">
-            @if (_page > 1)
-            {
-                <button type="button" class="btn" @onclick="() => TurnAsync(-1)">Newer</button>
-            }
-            <span class="badge plain">Page @_page</span>
-            @if (_data.More)
-            {
-                <button type="button" class="btn" @onclick="() => TurnAsync(1)">Older</button>
-            }
-        </div>
-    }
+    <Pager Page="_page" More="_data.More" Turn="TurnAsync" />
 </PageFrame>
 
 @code {

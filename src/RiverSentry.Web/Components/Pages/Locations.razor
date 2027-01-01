@@ -38,7 +38,7 @@
                         }
                     }
                     <button type="button" class="btn" aria-expanded="@(_open == location.Id ? "true" : "false")" @onclick="() => Toggle(location.Id)">
-                        @(_open == location.Id ? "Hide" : "Show") @location.DeviceCount @(location.DeviceCount == 1 ? "tower" : "towers")
+                        @(_open == location.Id ? "Hide" : "Show") @Words.Count(location.DeviceCount, "tower")
                     </button>
                     @if (_open == location.Id)
                     {

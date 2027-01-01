@@ -1,0 +1,12 @@
+@* The search box of a list: it filters as you type. *@
+<label class="field">
+    <span>@Label</span>
+    <input type="search" value="@Value" placeholder="@Placeholder" autocomplete="off" @oninput="e => ValueChanged.InvokeAsync(e.Value?.ToString())" />
+</label>
+
+@code {
+    [Parameter] public string Label { get; set; } = "Search";
+    [Parameter] public string? Value { get; set; }
+    [Parameter] public EventCallback<string?> ValueChanged { get; set; }
+    [Parameter] public string? Placeholder { get; set; }
+}

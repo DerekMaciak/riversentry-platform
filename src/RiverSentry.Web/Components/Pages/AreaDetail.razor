@@ -54,7 +54,7 @@
                 </label>
                 @if (_add.Length > 0)
                 {
-                    <p class="small">@_people @(_people == 1 ? "person" : "people") with access to this area will be able to see this family.</p>
+                    <p class="small">@Words.Count(_people, "person", "people") with access to this area will be able to see this family.</p>
                 }
                 <div class="actions"><button type="submit" class="btn primary" disabled="@(Saving || _add.Length == 0)">Add to area</button></div>
             </form>

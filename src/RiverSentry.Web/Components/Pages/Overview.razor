@@ -72,17 +72,13 @@
             <ul class="rows">
                 @foreach (var alert in _recent.Take(5))
                 {
-                    <li class="row">
-                        <span class="grow">
-                            <b>@Clock.When(alert.TriggeredAt) · @alert.DeviceName</b>
-                            @if (_towers.All.Any(t => t.Id == alert.DeviceId && t.AwaitingRegistration))
-                            {
-                                <span class="small">Not registered yet</span>
-                            }
-                            <span class="small muted">@(alert.AlarmType == AlarmType.HighWaterAlarm ? "High water alarm" : "Flood warning")</span>
-                        </span>
-                        <span class="badge @(alert.IsActive ? "alarm" : "plain")">@(alert.IsActive ? "Active" : "Ended")</span>
-                    </li>
+                    <AlertRow Heading="@($"{Clock.When(alert.TriggeredAt)} · {alert.DeviceName}")" Active="alert.IsActive">
+                        @if (_towers.All.Any(t => t.Id == alert.DeviceId && t.AwaitingRegistration))
+                        {
+                            <span class="small">Not registered yet</span>
+                        }
+                        <span class="small muted">@Words.AlarmKind(alert.AlarmType)</span>
+                    </AlertRow>
                 }
             </ul>
         }
@@ -124,7 +120,7 @@
                         <button type="button" class="row family-item" @onclick="() => ShowOnMapAsync(family.Name, null)">
                             <Icon Name="pin" />
                             <span class="grow"><b class="family-name">@family.Name</b></span>
-                            <span class="small muted">@family.DeviceCount @(family.DeviceCount == 1 ? "tower" : "towers")</span>
+                            <span class="small muted">@Words.Count(family.DeviceCount, "tower")</span>
                             <Icon Name="next" />
                         </button>
                     </li>

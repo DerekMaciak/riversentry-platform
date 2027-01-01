@@ -15,10 +15,7 @@
     </div>
 
     <div class="filters">
-        <label class="field">
-            <span>Search</span>
-            <input type="search" value="@_search" @oninput="e => _search = e.Value?.ToString()" placeholder="Name, location or family" />
-        </label>
+        <SearchBox @bind-Value="_search" Placeholder="Name, location or family" />
         @if (_towers.Mine.Count > 0)
         {
             <label class="field">
@@ -144,7 +141,7 @@
 
     private static string Describe(IReadOnlyList<TowerView> towers)
     {
-        var text = towers.Count == 1 ? "1 tower" : $"{towers.Count} towers";
+        var text = Words.Count(towers.Count, "tower");
         var alarm = towers.Count(t => t.Urgency == 0);
         var offline = towers.Count(t => t.State == DeviceState.Offline && !t.Disabled);
         var disabled = towers.Count(t => t.Disabled);
