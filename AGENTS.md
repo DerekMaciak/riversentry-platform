@@ -2,6 +2,9 @@
 
 UI work follows `.claude/skills/ui-standard/SKILL.md`: shared controls, no duplicated UI code (audit: `docs/ui-audit.md`).
 
+Screens must work from a 320px phone to a wide desktop. **No screen change is done until the responsive sweep
+passes and its pictures have been looked at**: [.claude/skills/ui-testing](.claude/skills/ui-testing/SKILL.md).
+
 ## Mobile app compatibility (active constraint)
 
 The mobile app in the App Store / Play Store calls the production API and website directly.

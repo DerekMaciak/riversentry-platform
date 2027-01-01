@@ -42,6 +42,9 @@ public class SiteFixture : IAsyncLifetime
     /// <summary>More settings for the API, for a site of its own.</summary>
     protected virtual IEnumerable<KeyValuePair<string, string>> ApiSettings => [];
 
+    /// <summary>More rows, for a site of its own.</summary>
+    protected virtual Task AddMoreAsync() => Task.CompletedTask;
+
     public async Task InitializeAsync()
     {
         try
@@ -61,6 +64,7 @@ public class SiteFixture : IAsyncLifetime
             });
             await AddTestTowerAsync();
             await AddPeopleAsync();
+            await AddMoreAsync();
 
             _web = await StartWebAsync(_api.BaseUrl);
 
@@ -231,6 +235,16 @@ public class SiteFixture : IAsyncLifetime
         if (role != Role.SignedOut)
             await page.GotoAsync(SignInPath(People[role]));
         return new SitePage(context, page);
+    }
+
+    /// <summary>A page wearing one of Playwright's device descriptions (size, density, touch, browser name).</summary>
+    public async Task<SitePage> OpenDeviceAsync(string device)
+    {
+        var options = new BrowserNewContextOptions(_playwright!.Devices[device]) { BaseURL = WebUrl };
+        var context = await _browser!.NewContextAsync(options);
+        context.SetDefaultTimeout(30_000);
+        await context.RouteAsync(url => !new Uri(url).IsLoopback, route => route.AbortAsync());
+        return new SitePage(context, await context.NewPageAsync());
     }
 
     public async Task DisposeAsync()

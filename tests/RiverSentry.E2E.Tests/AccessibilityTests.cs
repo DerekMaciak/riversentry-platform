@@ -21,7 +21,7 @@ public class AccessibilityTests(SiteFixture site)
     /// How to open each @page route. A new page fails <see cref="Every_routed_page_is_checked"/>
     /// until it is listed here (and in docs/accessibility-status.md).
     /// </summary>
-    private static readonly Dictionary<string, string> Routes = new()
+    internal static readonly Dictionary<string, string> Routes = new()
     {
         ["/"] = "/", ["/account"] = "/account", ["/admin"] = "/admin",
         ["/admin/api-clients"] = "/admin/api-clients", ["/admin/areas"] = "/admin/areas",

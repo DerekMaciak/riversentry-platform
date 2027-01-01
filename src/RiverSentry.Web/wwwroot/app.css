@@ -328,3 +328,16 @@ body.notify-open .top { z-index: 960; }
 @media (max-width: 699px) {
     .app-header .search-button { background: none; border: 0; padding: 0; color: #fff; }
 }
+
+/* Fit (.claude/skills/ui-testing): long names, narrow phones, large text and a phone on its side. The website's
+   look only, so the released store app is unchanged. Here and not in look.css, hence the extra .app. */
+:root[data-look] .app .row { flex-wrap: wrap; }
+:root[data-look] .app .row > .grow { flex: 1 1 min(10rem, 60%); }
+:root[data-look] .app .row > .row-end { margin-left: auto; }
+:root[data-look] .app .badge { max-width: 100%; white-space: normal; overflow-wrap: anywhere; }
+/* Columns measured in the reader's own text size: at large text they become one. */
+:root[data-look] .app .detail-grid { columns: 23.75rem; }
+:root[data-look] .app .card-grid { grid-template-columns: repeat(auto-fit, minmax(min(100%, 18.75rem), 1fr)); }
+:root[data-look] .app .dashboard-grid { grid-template-columns: repeat(auto-fit, minmax(min(100%, 21.25rem), 1fr)); }
+/* A map never fills the screen under the header: there is always page left to scroll it by. */
+:root[data-look] .app .map-canvas { max-height: max(220px, calc(100dvh - var(--head) - 48px)); }

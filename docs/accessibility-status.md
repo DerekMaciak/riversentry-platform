@@ -76,7 +76,11 @@ Sign-in and sign-up pages are Microsoft's (Entra): **not testable here**.
 8. Second pass after the other branches merge: MainLayout, NavItems, NotificationBell, Notifications,
    Following, admin grids.
 
-Not tested at all: NVDA, VoiceOver, TalkBack; hand keyboard walk-through; 200% text; text spacing (1.4.12);
+9. **Text at 200%** (`ResponsiveSweepTests`, sample of pages): on a phone the header alarm line is 48px high
+   whatever the text size and shows only the start of its words (1.4.4). At 1440 wide the header lies over the
+   rail's top button, and one word of the Monitor's counts leaves the screen. Not fixed.
+
+Not tested at all: NVDA, VoiceOver, TalkBack; hand keyboard walk-through; text spacing (1.4.12);
 non-text contrast (1.4.11) of map pins and card edges.
 
 ## Phone app (`src/RiverSentry.Mobile`)
