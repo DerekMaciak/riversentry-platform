@@ -4,6 +4,7 @@
 @inject ShellState Shell
 @inject NavigationManager Nav
 @inject LiveUpdates Updates
+@inject LiveCircuit Circuit
 @inject IJSRuntime JS
 
 @* Unread notifications, and a panel with the latest without leaving the page (the whole screen on a phone).
@@ -79,6 +80,7 @@
         {
             _rendered = true;
             Updates.Changed += OnChanged;
+            Circuit.Reconnected += OnReconnected;
             Nav.LocationChanged += OnNavigated;
             _ = RepeatAsync();
             // The region must be on the page before its words change.
@@ -142,7 +144,12 @@
         StateHasChanged();
     }
 
-    private void OnChanged() => _ = RefreshAsync(TimeSpan.FromSeconds(3));
+    private void OnChanged()
+    {
+        if (Circuit.Connected) _ = RefreshAsync(TimeSpan.FromSeconds(3));
+    }
+
+    private void OnReconnected() => _ = RefreshAsync(TimeSpan.Zero);
 
     private void OnNavigated(object? sender, Microsoft.AspNetCore.Components.Routing.LocationChangedEventArgs e)
     {
@@ -171,7 +178,8 @@
         using var timer = new PeriodicTimer(TimeSpan.FromSeconds(30));
         try
         {
-            while (await timer.WaitForNextTickAsync(_closed.Token)) await RefreshAsync(TimeSpan.Zero);
+            while (await timer.WaitForNextTickAsync(_closed.Token))
+                if (Circuit.Connected) await RefreshAsync(TimeSpan.Zero);
         }
         catch (OperationCanceledException)
         {
@@ -181,6 +189,7 @@
     public async ValueTask DisposeAsync()
     {
         Updates.Changed -= OnChanged;
+        Circuit.Reconnected -= OnReconnected;
         Nav.LocationChanged -= OnNavigated;
         _closed.Cancel();
         if (_module is null) return;

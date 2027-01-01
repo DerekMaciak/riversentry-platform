@@ -118,9 +118,31 @@ public class CustomMapHandler : MapHandler
     {
         if (handler is CustomMapHandler customHandler)
         {
+#if RS_PLATFORM_UI
+            customHandler.QueuePins();
+#else
             customHandler.UpdateCustomPins();
+#endif
         }
     }
+
+#if RS_PLATFORM_UI
+    private bool _pinsQueued;
+
+    // The map page removes and adds its pins one at a time, and each change arrives here. Redrawing
+    // every marker each time is thousands of redraws for a hundred towers: it held the screen for
+    // a long time and left the map with no towers on it. One redraw, after the changes, is enough.
+    private void QueuePins()
+    {
+        if (_pinsQueued || PlatformView is not { } view) return;
+        _pinsQueued = true;
+        view.Post(() =>
+        {
+            _pinsQueued = false;
+            UpdateCustomPins();
+        });
+    }
+#endif
 
     private void UpdateCustomPins()
     {

@@ -462,9 +462,14 @@
         }
 
         // Looked up in the caller's own list, so that looking at a public tower is not recorded as a refusal.
-        var mine = await Session.IsSignedInAsync()
-            ? (await Api.GetAsync<List<TowerDto>>("api/v1/towers")).FirstOrDefault(t => t.Id == DeviceId)
-            : null;
+        TowerDto? mine = null;
+        if (await Session.IsSignedInAsync())
+        {
+            mine = (await Api.GetAsync<List<TowerDto>>("api/v1/towers")).FirstOrDefault(t => t.Id == DeviceId);
+            // A tower registered a moment ago elsewhere is not in a list that was held.
+            mine ??= (await Api.GetFreshAsync<List<TowerDto>>("api/v1/towers")).FirstOrDefault(t => t.Id == DeviceId);
+        }
+
         if (detail is null && mine is null) throw Missing();
 
         var tower = mine is null ? TowerView.From(detail!.Device) : TowerView.From(mine, detail?.Device);

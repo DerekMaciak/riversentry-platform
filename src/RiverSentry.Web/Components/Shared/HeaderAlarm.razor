@@ -8,6 +8,7 @@
 @inject ShellState Shell
 @inject NavigationManager Nav
 @inject LiveUpdates Updates
+@inject LiveCircuit Circuit
 @inject IMemoryCache Cache
 
 @* The line under the website's header that says an alarm is active, on every page. It never says all is well:
@@ -59,6 +60,7 @@ else if (_failed)
     {
         Nav.LocationChanged += OnNavigated;
         Updates.Changed += OnChanged;
+        Circuit.Reconnected += OnReconnected;
         _ = RepeatAsync();
     }
 
@@ -68,7 +70,7 @@ else if (_failed)
         {
             while (!_closed.IsCancellationRequested)
             {
-                await InvokeAsync(ReadAsync);
+                if (Circuit.Connected) await InvokeAsync(ReadAsync);
                 await Task.Delay(Every, _closed.Token);
             }
         }
@@ -82,8 +84,10 @@ else if (_failed)
     private void OnChanged()
     {
         Cache.Remove(typeof(PublicAlarms));
-        _ = InvokeAsync(ReadAsync);
+        if (Circuit.Connected) _ = InvokeAsync(ReadAsync);
     }
+
+    private void OnReconnected() => _ = InvokeAsync(ReadAsync);
 
     /// <summary>What anyone may see is read once for everyone looking, not once per visitor.</summary>
     private async Task<PublicAlarms> ReadOpenAsync()
@@ -146,8 +150,18 @@ else if (_failed)
             {
                 if (await Session.IsSignedInAsync())
                 {
-                    Towers((await Api.GetAsync<List<TowerDto>>("api/v1/towers")).Select(t => TowerView.From(t, null)));
-                    Incidents((await Api.GetAsync<LiveDto>("api/v1/live")).Incidents);
+                    // Only what is sounding: the header is on every page and asks every few seconds.
+                    var own = await Api.GetAsync<ActiveAlarmsDto>("api/v1/live/alarms");
+                    foreach (var t in own.Towers)
+                    {
+                        names[t.Id] = t.Name;
+                        (t.State == DeviceState.AlarmDrill ? drill : real)[t.Id] =
+                            new(t.Name, t.State == DeviceState.AlarmSilent ? Words.SilentAlarm : Words.FloodAlarm);
+                    }
+                    foreach (var incident in own.Incidents)
+                        foreach (var t in incident.Towers)
+                            (incident.Drill ? drill : real)[t.Id] = new(
+                                names.GetValueOrDefault(t.Id) ?? t.Name, incident.Title.ToUpperInvariant());
                 }
             }
             catch (Exception ex) when (ex is ApiProblem or HttpRequestException or TaskCanceledException or System.Text.Json.JsonException)
@@ -179,5 +193,6 @@ else if (_failed)
         _closed.Cancel();
         Nav.LocationChanged -= OnNavigated;
         Updates.Changed -= OnChanged;
+        Circuit.Reconnected -= OnReconnected;
     }
 }

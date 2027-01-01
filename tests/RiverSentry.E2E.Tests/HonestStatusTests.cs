@@ -71,6 +71,8 @@ public class HonestStatusTests(SiteFixture site)
     public async Task The_device_list_says_unknown_for_a_silent_tower()
     {
         await using var browser = await OpenAsync("/devices", ".device-card");
+        // Many towers are drawn a few families at a time, so it is looked for, as a person would.
+        await browser.Page.Locator("input[type=search]").FillAsync(SiteFixture.SilentDeviceName);
         var card = browser.Page.Locator(".device-card", new() { HasText = SiteFixture.SilentDeviceName });
 
         await Expect(card.Locator(".device-state-word")).ToContainTextAsync("Unknown");

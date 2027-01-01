@@ -1,3 +1,4 @@
+using Microsoft.AspNetCore.Components.Server.Circuits;
 using Microsoft.AspNetCore.HttpOverrides;
 using Microsoft.AspNetCore.ResponseCompression;
 using RiverSentry.UI.Admin;
@@ -36,18 +37,25 @@ builder.Services.AddSignalR(options =>
 
 // API clients — the website reaches data only through the River Sentry API
 var apiBaseUrl = new Uri(builder.Configuration["Api:BaseUrl"] ?? "http://localhost:5217");
-builder.Services.AddHttpClient<IRiverSentryApiClient, RiverSentryApiClient>(client => client.BaseAddress = apiBaseUrl);
+// Parts of a page asking the same thing at the same moment share one request (ReadCache).
+var reads = new ReadCache();
+builder.Services.AddSingleton(reads);
+builder.Services.AddHttpClient<IRiverSentryApiClient, RiverSentryApiClient>(client => client.BaseAddress = apiBaseUrl)
+    .AddHttpMessageHandler(reads.Handler);
 builder.Services.AddHttpClient(PlatformApi.ClientName, client =>
 {
     client.BaseAddress = apiBaseUrl;
     client.Timeout = TimeSpan.FromSeconds(30);
-});
+}).AddHttpMessageHandler(reads.Handler);
 
 builder.Services.AddMemoryCache();
 builder.Services.AddSingleton<LiveUpdates>();
 builder.Services.AddHostedService(s => s.GetRequiredService<LiveUpdates>());
 builder.Services.AddSingleton<PublicData>();
 builder.Services.AddScoped<PlatformApi>();
+// Pages whose browser has gone stop reading until it is back.
+builder.Services.AddScoped<LiveCircuit>();
+builder.Services.AddScoped<CircuitHandler>(s => s.GetRequiredService<LiveCircuit>());
 builder.Services.AddScoped<Session>();
 builder.Services.AddScoped<TowerData>();
 builder.Services.AddScoped<ShellState>();
