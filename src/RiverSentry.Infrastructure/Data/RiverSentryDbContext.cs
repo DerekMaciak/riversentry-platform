@@ -26,6 +26,10 @@ public class RiverSentryDbContext : DbContext
     public DbSet<Device> Devices => Set<Device>();
     public DbSet<AdminNotice> AdminNotices => Set<AdminNotice>();
     public DbSet<AdminNoticeAcknowledgement> AdminNoticeAcknowledgements => Set<AdminNoticeAcknowledgement>();
+    public DbSet<Issue> Issues => Set<Issue>();
+    public DbSet<IssueOccurrence> IssueOccurrences => Set<IssueOccurrence>();
+    public DbSet<IssueEntry> IssueEntries => Set<IssueEntry>();
+    public DbSet<UserReport> UserReports => Set<UserReport>();
     public DbSet<DeviceStatus> DeviceStatuses => Set<DeviceStatus>();
     public DbSet<MaintenanceRecord> MaintenanceRecords => Set<MaintenanceRecord>();
     public DbSet<AlertEvent> AlertEvents => Set<AlertEvent>();
@@ -433,6 +437,48 @@ public class RiverSentryDbContext : DbContext
                 .HasFilter($"[Status] = {(int)IdentityKeyStatus.Active}");
             e.HasOne(k => k.Device).WithMany().HasForeignKey(k => k.DeviceId).OnDelete(DeleteBehavior.Cascade);
         });
+        modelBuilder.Entity<Issue>(e =>
+        {
+            e.HasKey(i => i.Id);
+            e.HasIndex(i => i.Fingerprint).IsUnique();
+            e.HasIndex(i => new { i.Status, i.Severity, i.LastSeenAt });
+            e.Property(i => i.Fingerprint).HasMaxLength(32).IsRequired();
+            e.Property(i => i.App).HasMaxLength(30).IsRequired();
+            e.Property(i => i.ExceptionType).HasMaxLength(100).IsRequired();
+            e.Property(i => i.Message).HasMaxLength(1100).IsRequired();
+            e.Property(i => i.Operation).HasMaxLength(250).IsRequired();
+            e.Property(i => i.Stack).HasMaxLength(8100);
+            e.Property(i => i.FirstVersion).HasMaxLength(50);
+            e.Property(i => i.LastVersion).HasMaxLength(50);
+        });
+        modelBuilder.Entity<IssueOccurrence>(e =>
+        {
+            e.HasKey(o => o.Id);
+            e.HasIndex(o => new { o.IssueId, o.At });
+            e.HasIndex(o => o.Reference);
+            e.Property(o => o.Reference).HasMaxLength(32);
+            e.Property(o => o.Version).HasMaxLength(50);
+            e.HasOne<Issue>().WithMany().HasForeignKey(o => o.IssueId).OnDelete(DeleteBehavior.Cascade);
+        });
+        modelBuilder.Entity<IssueEntry>(e =>
+        {
+            e.HasKey(h => h.Id);
+            e.HasIndex(h => new { h.IssueId, h.At });
+            e.Property(h => h.Kind).HasMaxLength(20).IsRequired();
+            e.Property(h => h.Text).HasMaxLength(2000).IsRequired();
+            e.HasOne<Issue>().WithMany().HasForeignKey(h => h.IssueId).OnDelete(DeleteBehavior.Cascade);
+        });
+        modelBuilder.Entity<UserReport>(e =>
+        {
+            e.HasKey(r => r.Id);
+            e.HasIndex(r => new { r.UserId, r.CreatedAt });
+            e.HasIndex(r => new { r.Status, r.CreatedAt });
+            e.Property(r => r.Text).HasMaxLength(2000).IsRequired();
+            e.Property(r => r.Reply).HasMaxLength(2000);
+            e.Property(r => r.Page).HasMaxLength(200);
+            e.Property(r => r.Reference).HasMaxLength(32);
+        });
+
         modelBuilder.Entity<AdminNotice>(e =>
         {
             e.HasKey(n => n.Id);

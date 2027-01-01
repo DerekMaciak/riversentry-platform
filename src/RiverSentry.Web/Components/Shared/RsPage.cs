@@ -1,6 +1,7 @@
 using System.Net;
 using System.Text.Json;
 using Microsoft.AspNetCore.Components;
+using RiverSentry.Diagnostics;
 using Microsoft.JSInterop;
 using RiverSentry.Web.Services;
 
@@ -22,6 +23,8 @@ public abstract class RsPage : ComponentBase, IDisposable
     [Inject] protected NavigationManager Nav { get; set; } = default!;
     [Inject] protected IJSRuntime JS { get; set; } = default!;
     [Inject] private LiveUpdates Updates { get; set; } = default!;
+    [Inject] private LastFailure Failure { get; set; } = default!;
+    [Inject] private ILoggerFactory Loggers { get; set; } = default!;
 
     protected LoadPhase Phase { get; private set; } = LoadPhase.Loading;
 
@@ -136,6 +139,7 @@ public abstract class RsPage : ComponentBase, IDisposable
             if (Phase != LoadPhase.NotFound || LoadedAt is not null) Phase = LoadPhase.Ready;
             LoadedAt = DateTime.UtcNow;
             Stale = false;
+            Failure.Reference = null;
         }
         catch (ApiProblem problem) when (problem.Status == HttpStatusCode.Unauthorized) { Phase = LoadPhase.SignIn; }
         catch (ApiProblem problem) when (problem.Status == HttpStatusCode.Forbidden) { Phase = LoadPhase.Refused; }
@@ -143,14 +147,27 @@ public abstract class RsPage : ComponentBase, IDisposable
         catch (Exception ex) when (ex is ApiProblem or HttpRequestException or TaskCanceledException or JsonException)
         {
             if (ex is HttpRequestException { StatusCode: HttpStatusCode.NotFound }) Phase = LoadPhase.NotFound;
-            else if (LoadedAt is null) Phase = LoadPhase.Failed;
-            else Stale = true;
+            else
+            {
+                if (LoadedAt is null) Phase = LoadPhase.Failed;
+                else Stale = true;
+                Failure.Reference = Reported(ex);
+            }
         }
         finally
         {
             _loading.Release();
             Tell();
         }
+    }
+
+    // The API's own errors arrive with their reference; what failed on the way is recorded here under a new one.
+    private string Reported(Exception ex)
+    {
+        if (ex is ApiProblem { Reference: { } held }) return held;
+        var reference = ErrorReference.New();
+        Loggers.CreateLogger(GetType()).LogError(ex, "The page could not load. Reference {Reference}", reference);
+        return reference;
     }
 
     /// <summary>Called from <see cref="LoadAsync"/> when what was asked for does not exist for this person.</summary>

@@ -33,7 +33,8 @@ public class AccessibilityTests(SiteFixture site)
         ["/device-types"] = "/device-types", ["/device/{DeviceId:guid}"] = "/device/{tower}",
         ["/devices"] = "/devices", ["/Error"] = "/Error", ["/events"] = "/events", ["/families"] = "/families",
         ["/families/{Id:guid}"] = "/families/{family}", ["/families/{Id:guid}/follow"] = "/families/{family}/follow",
-        ["/following"] = "/following", ["/locations"] = "/locations", ["/maintenance"] = "/maintenance",
+        ["/following"] = "/following", ["/issues"] = "/issues", ["/issues/{Id:guid}"] = "/issues/{none}",
+        ["/report"] = "/report", ["/locations"] = "/locations", ["/maintenance"] = "/maintenance",
         ["/map"] = "/map", ["/monitor"] = "/monitor", ["/more"] = "/more", ["/not-found"] = "/not-found",
         ["/notifications"] = "/notifications", ["/phone-credentials"] = "/phone-credentials",
         ["/remote"] = "/remote", ["/river-map"] = "/river-map", ["/tower-keys"] = "/tower-keys",
@@ -167,7 +168,7 @@ public class AccessibilityTests(SiteFixture site)
         await page.WaitForTimeoutAsync(400);
     }
 
-    private static async Task Scan(IPage page, string name, StringBuilder findings)
+    internal static async Task Scan(IPage page, string name, StringBuilder findings)
     {
         var result = await page.RunAxe(new AxeRunOptions
         {

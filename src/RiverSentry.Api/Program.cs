@@ -3,12 +3,14 @@ using Microsoft.AspNetCore.HttpOverrides;
 using Microsoft.EntityFrameworkCore;
 using RiverSentry.Api.Demo;
 using RiverSentry.Api.Hubs;
+using RiverSentry.Api.Issues;
 using RiverSentry.Api.Licensing;
 using RiverSentry.Api.Monitoring;
 using RiverSentry.Api.Notifications;
 using RiverSentry.Api.Security;
 using RiverSentry.Api.Services;
 using RiverSentry.Application.Interfaces;
+using RiverSentry.Diagnostics;
 using RiverSentry.Infrastructure;
 using RiverSentry.Infrastructure.Data;
 
@@ -18,6 +20,11 @@ var builder = WebApplication.CreateBuilder(args);
 var connectionString = builder.Configuration.GetConnectionString("DefaultConnection")
     ?? "Server=(localdb)\\mssqllocaldb;Database=RiverSentry;Trusted_Connection=True;";
 builder.Services.AddInfrastructure(connectionString);
+
+// Self-reporting: errors become issues, and telemetry goes to Application Insights (docs/self-reporting.md)
+builder.AddRiverSentryDiagnostics("api");
+builder.Services.AddScoped<IssueStore>();
+builder.Services.AddSingleton<IErrorSink, DatabaseErrorSink>();
 
 // Who made a change, for the audit log
 builder.Services.AddHttpContextAccessor();
@@ -114,6 +121,10 @@ if (app.Environment.IsDevelopment())
 {
     app.MapOpenApi();
 }
+
+// Outermost: every answer carries a reference, and an unhandled exception is recorded and answered plainly.
+app.UseRiverSentryRequestReporting((context, reference) => context.Response.WriteAsJsonAsync(
+    new { error = "Something went wrong. Nothing was confirmed." }));
 
 // App Service puts the caller's address in X-Forwarded-For; rate limits need it. Elsewhere the header
 // is whatever the caller says it is, so it is ignored.

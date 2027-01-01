@@ -180,6 +180,10 @@
             document.body.appendChild(link); link.click(); link.remove();
             setTimeout(function () { URL.revokeObjectURL(url); }, 60000);
         };
+        // False when the browser does not allow it: the text stays selectable.
+        window.rsCopy = function (text) {
+            return navigator.clipboard ? navigator.clipboard.writeText(text).then(() => true, () => false) : false;
+        };
         window.rsScrollTo = function (id) { document.getElementById(id)?.scrollIntoView({ block: 'start' }); };
         // app:// addresses are taken over by the River Sentry app.
         window.rsBridge = function (url) { window.location.href = url; };

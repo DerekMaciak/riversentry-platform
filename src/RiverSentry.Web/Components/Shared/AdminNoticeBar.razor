@@ -11,6 +11,18 @@
     <section class="stack admin-notices" role="alert" aria-label="Notices for administrators">
         @foreach (var notice in _notices)
         {
+            @if (notice.Kind.StartsWith("issue", StringComparison.Ordinal))
+            {
+                <div class="card stack admin-notice" @key="notice.Id">
+                    <strong>@(notice.Reason) software issue@(notice.Kind == "issueReopened" ? " happened again" : "")</strong>
+                    <span class="small">@Clock.When(notice.At) · @notice.TowerName</span>
+                    <div class="actions">
+                        <a class="btn" href="@Shell.Href($"issues/{notice.TowerId}")">Open the issue</a>
+                        <button type="button" class="btn" @onclick="() => AcknowledgeAsync(notice.Id)">I have seen this</button>
+                    </div>
+                </div>
+                continue;
+            }
             @if (notice.Kind.StartsWith("remote", StringComparison.Ordinal))
             {
                 <div class="card stack admin-notice" @key="notice.Id">

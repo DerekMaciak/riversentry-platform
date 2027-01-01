@@ -328,3 +328,6 @@ body.notify-open .top { z-index: 960; }
 @media (max-width: 699px) {
     .app-header .search-button { background: none; border: 0; padding: 0; color: #fff; }
 }
+
+/* What a person wrote: its line breaks are kept and long words wrap. */
+.prose { display: block; white-space: pre-wrap; overflow-wrap: anywhere; }

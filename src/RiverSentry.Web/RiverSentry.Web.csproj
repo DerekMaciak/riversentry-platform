@@ -3,6 +3,7 @@
   <ItemGroup>
     <ProjectReference Include="..\RiverSentry.UI.Shared\RiverSentry.UI.Shared.csproj" />
     <ProjectReference Include="..\RiverSentry.Contracts\RiverSentry.Contracts.csproj" />
+    <ProjectReference Include="..\RiverSentry.Diagnostics\RiverSentry.Diagnostics.csproj" />
     <ProjectReference Include="..\RiverSentry.UI.Admin\RiverSentry.UI.Admin.csproj" />
   </ItemGroup>
 

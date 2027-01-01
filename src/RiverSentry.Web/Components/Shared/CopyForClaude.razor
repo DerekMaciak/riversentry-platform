@@ -1,0 +1,44 @@
+@inject PlatformApi Api
+@inject IJSRuntime JS
+
+@* Fetches a scrubbed description and copies it; it is also shown, for browsers that do not allow copying. *@
+<div class="stack">
+    <div class="actions">
+        <button type="button" class="btn" disabled="@_busy" @onclick="CopyAsync">Copy for Claude</button>
+    </div>
+    <ActionNote Error="@_error" Done="@_done" />
+    @if (_text is not null)
+    {
+        <label class="field">
+            <span>Copied text (personal data and secrets removed)</span>
+            <textarea readonly rows="8" @bind="_text"></textarea>
+        </label>
+    }
+</div>
+
+@code {
+    /// <summary>The API route that answers with the description.</summary>
+    [Parameter, EditorRequired] public string Path { get; set; } = "";
+
+    private string? _text, _error, _done;
+    private bool _busy;
+
+    private async Task CopyAsync()
+    {
+        _busy = true;
+        _error = _done = null;
+        try
+        {
+            _text = (await Api.GetAsync<IssueBundleDto>(Path)).Text;
+            _done = await JS.InvokeAsync<bool>("rsCopy", _text) ? "Copied." : "Select the text below and copy it.";
+        }
+        catch (ApiProblem problem)
+        {
+            _error = problem.Message;
+        }
+        finally
+        {
+            _busy = false;
+        }
+    }
+}

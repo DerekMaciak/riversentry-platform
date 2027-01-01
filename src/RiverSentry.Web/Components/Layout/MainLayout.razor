@@ -5,6 +5,7 @@
 @inject ShellState Shell
 @inject PageInfo Info
 @inject Session Session
+@inject CircuitReference Visit
 
 <div class="app @(Shell.IsShell ? "shell mobile-shell-container" : "") @(Shell.IsShell && Relative.StartsWith("device/") ? "in-modal" : "")">
     <button type="button" class="skip btn" @onclick='() => JS.InvokeVoidAsync("rsFocusMain")'>Skip to content</button>
@@ -54,7 +55,14 @@
     <main id="main" class="@(Shell.IsShell ? "mobile-shell-content" : "content")" tabindex="-1">
         <AdminNoticeBar />
         <SimulationBanner />
-        @Body
+        @if (Shell.IsReleasedApp)
+        {
+            @Body
+        }
+        else
+        {
+            <PageBoundary>@Body</PageBoundary>
+        }
         @if (!Shell.IsShell)
         {
             <footer class="app-footer small muted">&copy; @DateTime.UtcNow.Year River Sentry. River Sentry screens are not a sole warning system.</footer>
@@ -81,6 +89,11 @@
 <div id="blazor-error-ui" data-nosnippet role="alert">
     Something went wrong on this page. What is shown may be out of date.
     <a href="@Shell.Href("")" class="reload">Reload</a>
+    @if (!Shell.IsReleasedApp)
+    {
+        <span>Reference @Visit.Value.</span>
+        <a href="@Shell.Href(ReportLinks.For(Relative, Visit.Value))">Report a problem</a>
+    }
     <button type="button" class="dismiss" aria-label="Dismiss">✕</button>
 </div>
 

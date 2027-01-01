@@ -1,5 +1,7 @@
+using Microsoft.AspNetCore.Components.Server.Circuits;
 using Microsoft.AspNetCore.HttpOverrides;
 using Microsoft.AspNetCore.ResponseCompression;
+using RiverSentry.Diagnostics;
 using RiverSentry.UI.Admin;
 using RiverSentry.UI.Shared.Services;
 using RiverSentry.Web.Components;
@@ -10,6 +12,13 @@ var builder = WebApplication.CreateBuilder(args);
 
 // A built (not published) site serves the shared library's files only when asked to; tests run as Testing.
 if (builder.Environment.IsEnvironment("Testing")) builder.WebHost.UseStaticWebAssets();
+
+// Self-reporting: errors go to the API's Issues list and telemetry to Application Insights (docs/self-reporting.md)
+builder.AddRiverSentryDiagnostics("web");
+builder.Services.AddSingleton<IErrorSink, ApiErrorSink>();
+builder.Services.AddScoped<CircuitReference>();
+builder.Services.AddScoped<CircuitHandler>(s => s.GetRequiredService<CircuitReference>());
+builder.Services.AddScoped<LastFailure>();
 
 // Entra sign-in (or the Testing-only identity), tokens and the sign-in routes.
 builder.AddRiverSentrySignIn();
@@ -37,6 +46,11 @@ builder.Services.AddSignalR(options =>
 // API clients — the website reaches data only through the River Sentry API
 var apiBaseUrl = new Uri(builder.Configuration["Api:BaseUrl"] ?? "http://localhost:5217");
 builder.Services.AddHttpClient<IRiverSentryApiClient, RiverSentryApiClient>(client => client.BaseAddress = apiBaseUrl);
+builder.Services.AddHttpClient(ApiErrorSink.ClientName, client =>
+{
+    client.BaseAddress = apiBaseUrl;
+    client.Timeout = TimeSpan.FromSeconds(10);
+});
 builder.Services.AddHttpClient(PlatformApi.ClientName, client =>
 {
     client.BaseAddress = apiBaseUrl;
@@ -99,11 +113,9 @@ app.Use((context, next) =>
     return next(context);
 });
 
-if (!app.Environment.IsDevelopment())
-{
-    app.UseExceptionHandler("/Error", createScopeForErrors: true);
-    app.UseHsts();
-}
+// Every answer carries a reference; an unhandled exception is recorded and answered with a plain page.
+app.UseRiverSentryRequestReporting(app.Environment.IsDevelopment() ? null : ErrorPage.WriteAsync);
+if (!app.Environment.IsDevelopment()) app.UseHsts();
 
 app.UseStatusCodePagesWithReExecute("/not-found", createScopeForStatusCodePages: true);
 app.UseHttpsRedirection();
