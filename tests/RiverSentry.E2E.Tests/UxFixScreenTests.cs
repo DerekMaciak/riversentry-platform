@@ -296,7 +296,9 @@ public class UxFixScreenTests(SiteFixture site)
             Latitude = 30.08, Longitude = -99.38, State = DeviceState.Armed, CreatedAt = now, PublicVisibility = false
         }).ToList();
         var families = Enumerable.Range(0, 40).Select(i => new Family { Id = Guid.NewGuid(), Name = $"Zz paged family {i:00}" }).ToList();
-        for (var i = 0; i < towers.Count; i++) towers[i].FamilyId = families[i].Id;
+        for (var i = 0; i < towers.Count; i++) towers[i].FamilyId = families[i < 12 ? 0 : i].Id;
+        // More towers needing attention in one family than its usual eight rows.
+        foreach (var tower in towers.Take(12)) tower.State = DeviceState.Offline;
         var keys = towers.Select((t, i) => new TowerIdentityKey
         {
             Id = Guid.NewGuid(), DeviceId = t.Id, Algorithm = 1, PublicKey = Guid.NewGuid().ToByteArray(), SealingPublicKey = Guid.NewGuid().ToByteArray(),
@@ -325,6 +327,8 @@ public class UxFixScreenTests(SiteFixture site)
             var groups = page.Locator("main .device-grid");
             await Expect(page.GetByRole(AriaRole.Button, new() { NameRegex = new("more families") })).ToBeVisibleAsync();
             var first = await groups.CountAsync();
+            await Expect(page.Locator("main section.card").Filter(new() { HasText = "Zz paged family 00" }).Locator(".device-grid li"))
+                .ToHaveCountAsync(12);
             await ShotAsync(page, $"towers-{viewport}");
             await page.GetByRole(AriaRole.Button, new() { NameRegex = new("more families") }).ClickAsync();
             await Expect(groups).Not.ToHaveCountAsync(first);

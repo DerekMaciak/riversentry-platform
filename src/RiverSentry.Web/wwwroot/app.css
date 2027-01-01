@@ -27,10 +27,13 @@ html:has(.app-header) { scroll-padding-top: 112px; }
 .brand-shield { display: none; height: 30px; width: auto; }
 .hamburger { display: none; }
 
-.nav-rail { position: fixed; top: var(--head); bottom: 0; left: 0; width: var(--rail); background: var(--surface); border-right: 1px solid var(--line); overflow-y: auto; z-index: 400; }
-.nav-rail > ul { list-style: none; margin: 0; padding: 4px 0 8px; display: flex; flex-direction: column; gap: 2px; }
-.rail-toggle { display: flex; align-items: center; justify-content: center; width: 100%; min-height: 44px; margin-top: 2px; padding: 0; background: none; border: 0; border-radius: 6px; color: var(--text2); cursor: pointer; }
-.rail-toggle .ic { width: 20px; height: 20px; }
+.nav-rail { position: fixed; top: var(--head); bottom: 0; left: 0; width: var(--rail); background: var(--surface); border-right: 1px solid var(--line); overflow-y: auto; z-index: 400; display: flex; flex-direction: column; }
+.nav-rail > ul { flex: none; list-style: none; margin: 0; padding: 4px 0 8px; display: flex; flex-direction: column; gap: 2px; }
+/* Opens or closes the module list: at the foot of the rail, divided off, small and muted, never marked as where you
+   are. In a short window it follows the applications and does not lie over them. */
+.rail-toggle { flex: none; display: flex; align-items: center; justify-content: center; width: 100%; min-height: 44px; margin-top: auto; padding: 0; background: none; border: 0; border-top: 1px solid var(--line); color: var(--text2); cursor: pointer; }
+.rail-toggle .ic { width: 16px; height: 16px; }
+.rail-toggle:focus-visible { outline-offset: -3px; }
 .nav-rail li { padding: 0 2px; }
 .app-button { position: relative; display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 3px; width: 100%; min-height: 52px; padding: 5px 0; background: none; border: 0; border-radius: 10px; color: var(--text2); font: inherit; font-size: .6875rem; line-height: 1.2; text-align: center; white-space: nowrap; cursor: pointer; }
 .app-button .ic { width: 22px; height: 22px; }
@@ -328,3 +331,34 @@ body.notify-open .top { z-index: 960; }
 @media (max-width: 699px) {
     .app-header .search-button { background: none; border: 0; padding: 0; color: #fff; }
 }
+
+/* Help and assistant panel: one panel on the right, below the top bar so that its alarm line stays in sight.
+   Wide screens make room beside it; narrower ones get a sheet, with room to scroll the page above it. */
+.help-toggle { flex: none; }
+.help-panel { position: fixed; top: var(--head, 64px); right: 0; bottom: 0; width: 24rem; z-index: 480; display: flex; flex-direction: column; background: var(--surface); color: var(--text); border-left: 1px solid var(--line); }
+.help-panel[hidden], .help-body[hidden] { display: none; }
+.help-head { display: flex; align-items: center; justify-content: space-between; gap: 12px; padding: 8px 16px; border-bottom: 1px solid var(--line); }
+.help-head h2 { margin: 0; }
+.help-body { flex: 1; overflow: auto; padding: 8px 16px calc(24px + env(safe-area-inset-bottom)); overflow-wrap: anywhere; }
+.help-body details { border-top: 1px solid var(--line); }
+.help-body summary { min-height: 48px; display: flex; align-items: center; cursor: pointer; }
+.help-list { padding-left: 1.25rem; }
+.help-list a, .help-body a, .help-topic > a { display: inline-block; min-height: 24px; padding: 8px 0; }
+.help-topic { max-width: 44rem; }
+.chat-turn { margin: 0 0 12px; }
+.chat-turn p { white-space: pre-wrap; margin: 4px 0; }
+.chat-turn.mine { border-left: 3px solid var(--accent); padding-left: 8px; }
+.chat-action dl { margin: 0; }
+.chat-action dt { font-weight: 700; }
+.chat-action dd { margin: 0 0 8px; }
+.chat-buttons { display: flex; gap: 12px; margin: 8px 0; }
+.chat-form { display: flex; flex-direction: column; gap: 8px; }
+.chat-form textarea { width: 100%; font: inherit; }
+@media (min-width: 1100px) {
+    .app:has(> .help-panel:not([hidden])) > .content, .app:has(> .help-panel:not([hidden])) > .mobile-shell-content { margin-right: 24rem; }
+}
+@media (max-width: 1099px) {
+    .help-panel { top: auto; left: 0; width: auto; height: min(70dvh, calc(100dvh - var(--head, 64px))); border-left: 0; border-top: 2px solid var(--line); }
+    .app:has(> .help-panel:not([hidden])) > main { padding-bottom: 72dvh; }
+}
+.field-hint { margin: -4px 0 0; flex-basis: 100%; }

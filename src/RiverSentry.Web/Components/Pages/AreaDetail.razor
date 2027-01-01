@@ -6,7 +6,7 @@
 <PageFrame Phase="Phase" Stale="Stale" LoadedAt="LoadedAt" OnRetry="ReloadAsync" NotFoundTitle="Area not found"
            BackPath="areas" BackText="Back to areas">
     @{ var area = _area!; }
-    <h1>@area.Name</h1>
+    <PageHeader Title="@area.Name" />
     @if (area.Description is not null)
     {
         <p class="muted">@area.Description</p>
@@ -59,7 +59,7 @@
                 <div class="actions"><button type="submit" class="btn primary" disabled="@(Saving || _add.Length == 0)">Add to area</button></div>
             </form>
         }
-        <ActionNote Error="@ActionError" Done="@ActionDone" />
+        <ActionNote Error="@ActionError" Done="@ActionDone" Toast="true" />
     </section>
 
     @if (area.Role >= AccessRole.Administrator || _platform)

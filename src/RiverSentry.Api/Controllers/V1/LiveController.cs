@@ -31,6 +31,13 @@ public sealed class LiveController(
     [HttpGet("live")]
     public async Task<LiveDto> Mine(CancellationToken ct) => await views.LiveAsync(await AccessAsync(), ct);
 
+    /// <summary>
+    /// What is sounding now among the caller's towers. The same towers and incidents as /towers and /live say,
+    /// without the rest: the website asks this every few seconds on every page.
+    /// </summary>
+    [HttpGet("live/alarms")]
+    public async Task<ActiveAlarmsDto> Alarms(CancellationToken ct) => await views.AlarmsAsync(await AccessAsync(), ct);
+
     [HttpGet("towers/{id:guid}/live")]
     public async Task<ActionResult<TowerLiveDto>> Tower(Guid id, CancellationToken ct)
     {

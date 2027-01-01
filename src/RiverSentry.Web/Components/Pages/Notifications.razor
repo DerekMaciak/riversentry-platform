@@ -4,12 +4,13 @@
 <PageTitle>Notifications - River Sentry</PageTitle>
 
 <PageFrame Phase="Phase" Stale="Stale" LoadedAt="LoadedAt" OnRetry="ReloadAsync" LoadingTitle="Loading notifications…">
-    <div class="pagehead">
-        <h1>Notifications</h1>
-        <div class="actions">
-            <a class="btn" href="@Shell.Href("following")">What I follow</a>
-        </div>
-    </div>
+    <PageHeader Title="Notifications">
+        <Actions>
+            <div class="actions">
+                <a class="btn" href="@Shell.Href("following")">What I follow</a>
+            </div>
+        </Actions>
+    </PageHeader>
     <ChannelNote Channels="_channels!" />
     <section class="card">
         <NotificationFeed />

@@ -28,6 +28,15 @@ public sealed class DemoFlood(
 
     public int Step { get; private set; }
 
+    /// <summary>
+    /// True from the moment play is answered. Writing the first step can take many seconds on a small database,
+    /// and the flood must be stoppable all that time.
+    /// </summary>
+    public bool Playing
+    {
+        get { lock (_state) return _playing is not null && !_run.IsCompleted; }
+    }
+
     private TimeSpan Every =>
         TimeSpan.FromMilliseconds(Math.Clamp(configuration.GetValue("Demo:FloodStepMilliseconds", 5000), 0, 60_000));
 

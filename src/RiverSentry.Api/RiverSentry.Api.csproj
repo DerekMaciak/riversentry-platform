@@ -18,6 +18,7 @@
 
   <ItemGroup>
     <ProjectReference Include="..\RiverSentry.Application\RiverSentry.Application.csproj" />
+    <ProjectReference Include="..\RiverSentry.Help\RiverSentry.Help.csproj" />
     <ProjectReference Include="..\RiverSentry.Infrastructure\RiverSentry.Infrastructure.csproj" />
     <ProjectReference Include="..\RiverSentry.Contracts\RiverSentry.Contracts.csproj" />
   </ItemGroup>

@@ -1,0 +1,31 @@
+@implements IDisposable
+@inject HelpPanelState Panel
+@inject ShellState Shell
+@inject Session Session
+
+@if (!Shell.IsReleasedApp)
+{
+    <button type="button" class="btn help-toggle" data-help-tab="help" aria-controls="rs-help"
+            aria-expanded="@(Panel.Tab == HelpPanelState.Help ? "true" : "false")"
+            @onclick="() => Panel.Toggle(HelpPanelState.Help)">Help</button>
+    @if (_signedIn)
+    {
+        <button type="button" class="btn help-toggle" data-help-tab="ask" aria-controls="rs-help"
+                aria-expanded="@(Panel.Tab == HelpPanelState.Ask ? "true" : "false")"
+                @onclick="() => Panel.Toggle(HelpPanelState.Ask)">Ask</button>
+    }
+}
+
+@code {
+    private bool _signedIn;
+
+    protected override async Task OnInitializedAsync()
+    {
+        Panel.Changed += OnChanged;
+        _signedIn = await Session.IsSignedInAsync();
+    }
+
+    private void OnChanged() => _ = InvokeAsync(StateHasChanged);
+
+    public void Dispose() => Panel.Changed -= OnChanged;
+}

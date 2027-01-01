@@ -7,7 +7,7 @@
 
 <PageFrame Phase="Phase" Stale="Stale" LoadedAt="LoadedAt" OnRetry="ReloadAsync"
            FailedText="Could not load the maintenance history.">
-    <h1>Maintenance</h1>
+    <PageHeader Title="Maintenance" />
     @if (_signedIn && _towers.Count > 0)
     {
         <div class="chips" role="group" aria-label="Which history">
@@ -40,7 +40,7 @@
     else
     {
         <SearchSelect Id="maintenance-filter" Label="Tower" None="All my towers" Options="Options(_towers)" @bind-Value="_filter" />
-        <ActionNote Error="@ActionError" Done="@ActionDone" />
+        <ActionNote Error="@ActionError" Done="@ActionDone" Toast="true" />
         <section class="card">
             @if (Records.Count == 0)
             {

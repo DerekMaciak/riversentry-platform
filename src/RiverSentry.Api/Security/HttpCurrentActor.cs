@@ -25,7 +25,10 @@ public sealed class HttpCurrentActor(IHttpContextAccessor http) : ICurrentActor
 
             // The path only: query strings can carry values that must not be logged.
             var source = $"{context.Request.Method} {context.Request.Path}";
-            if (source.Length > 300) source = source[..300];
+            if (source.Length > 280) source = source[..280];
+            // A label the assistant service puts on what it does for a person. It gives nothing: the request is
+            // still that person's, with their token and their permissions.
+            if (context.Request.Headers["X-RiverSentry-Via"] == "assistant") source += " via assistant";
 
             if (SignedInUserMiddleware.UserIdOf(context) is { } user)
                 return new Actor(ActorType.User, user.ToString(), source);

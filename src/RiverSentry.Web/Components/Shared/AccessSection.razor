@@ -10,7 +10,7 @@
     }
     else if (_grants is null)
     {
-        <p class="muted" role="status">Loading…</p>
+        <BusyNote>Loading…</BusyNote>
     }
     else
     {
@@ -59,7 +59,7 @@
             <div class="actions"><SaveButton Saving="_saving" Text="Give access" /></div>
         </form>
     }
-    <ActionNote Error="@_error" Done="@_done" />
+    <ActionNote Error="@_error" Done="@_done" Toast="true" />
 </section>
 
 <ConfirmDialog Open="_removing is not null" Title="Remove access?" ConfirmLabel="Remove access"

@@ -7,11 +7,14 @@ namespace RiverSentry.E2E.Tests;
 [Collection(SiteCollection.Name)]
 public class NavScreenTests(SiteFixture site)
 {
+    // The rail shows "Admin"; its accessible name holds that and the full name (WCAG 2.5.3).
+    private const string Admin = "Admin (Administration)";
+
     private static ILocator Rail(IPage page) => page.GetByRole(AriaRole.Navigation, new() { Name = "Applications" });
     private static ILocator App(IPage page, string name) => Rail(page).GetByRole(AriaRole.Button, new() { Name = name, Exact = true });
     private static ILocator Pane(IPage page, string app) => page.GetByRole(AriaRole.Group, new() { Name = $"{app} modules" });
     private static ILocator Link(ILocator within, string name) => within.GetByRole(AriaRole.Link, new() { Name = name, Exact = true });
-    private static ILocator Keep(IPage page) => Rail(page).GetByRole(AriaRole.Button, new() { Name = "Keep modules open" });
+    private static ILocator Keep(IPage page) => Rail(page).Locator(".rail-toggle");
     private static ILocator Filter(ILocator within) => within.GetByRole(AriaRole.Textbox, new() { Name = "Filter modules" });
 
     private static async Task OpenAsync(IPage page, string path)
@@ -44,18 +47,31 @@ public class NavScreenTests(SiteFixture site)
         await Expect(App(page, "Towers")).ToHaveAttributeAsync("aria-current", "true");
         await Expect(App(page, "Towers")).ToHaveAttributeAsync("aria-expanded", "true");
         await Expect(Link(Pane(page, "Towers"), "Towers")).ToHaveAttributeAsync("aria-current", "page");
-        await App(page, "Administration").ClickAsync();
+        await App(page, Admin).ClickAsync();
         await Expect(Link(Pane(page, "Administration"), "Audit log")).ToBeVisibleAsync();
         await Expect(Pane(page, "Towers")).ToBeHiddenAsync();
         await ShotAsync(page, "docked");
         await FitsAsync(page);
         await Accessibility.AssertAsync(page, "docked, dark", ".nav-rail");
 
+        // A layout control, apart: last in the rail, at its foot, below every application.
+        await Expect(Keep(page)).ToHaveAccessibleNameAsync("Collapse menu");
+        Assert.True(await page.EvaluateAsync<bool>("""
+            () => {
+                const t = document.querySelector('.rail-toggle'), r = t.getBoundingClientRect();
+                return t === t.parentElement.lastElementChild && r.height >= 24 && r.bottom >= innerHeight - 2
+                    && [...document.querySelectorAll('.app-button')].every(a => a.getBoundingClientRect().bottom <= r.top);
+            }
+            """));
+        await ShotAsync(page, "rail-expanded");
+
         // Unpinned: the pane goes, the focus stays on the application, and it is still so after a reload.
         await Keep(page).ClickAsync();
         await Expect(Pane(page, "Administration")).ToBeHiddenAsync();
         await Expect(Keep(page)).ToBeFocusedAsync();
-        await Expect(Keep(page)).ToHaveAttributeAsync("aria-pressed", "false");
+        await Expect(Keep(page)).ToHaveAttributeAsync("aria-expanded", "false");
+        await Expect(Keep(page)).ToHaveAccessibleNameAsync("Keep menu open");
+        await ShotAsync(page, "rail-collapsed");
         await OpenAsync(page, "/towers");
         await Expect(App(page, "Towers")).ToHaveAttributeAsync("aria-current", "true");
         await Expect(Pane(page, "Towers")).ToBeHiddenAsync();
@@ -96,7 +112,7 @@ public class NavScreenTests(SiteFixture site)
         // Pinning from the fly-out docks it.
         await App(page, "Notifications").ClickAsync();
         await Keep(page).ClickAsync();
-        await Expect(Keep(page)).ToHaveAttributeAsync("aria-pressed", "true");
+        await Expect(Keep(page)).ToHaveAttributeAsync("aria-expanded", "true");
         await Expect(Pane(page, "Notifications")).ToBeVisibleAsync();
         await browser.AssertHealthyAsync();
     }
@@ -127,13 +143,28 @@ public class NavScreenTests(SiteFixture site)
     {
         await using var browser = await site.OpenPageAsync(new Viewport("rail", width, height, false), Role.Admin);
         var page = browser.Page;
-        // Where you are is bold, so the longest name is tried as the current one.
+        // Where you are is bold, and so wider.
         await OpenAsync(page, "/admin");
-        await Expect(App(page, "Administration")).ToHaveAttributeAsync("aria-current", "true");
+        await Expect(App(page, Admin)).ToHaveAttributeAsync("aria-current", "true");
         await Expect(Rail(page).Locator(".app-button")).ToHaveCountAsync(5);
         await page.AddStyleTagAsync(new() { Content = Verdana });
         await ShotAsync(page, $"rail-wide-font-{width}x{height}");
         Assert.Empty(await page.EvaluateAsync<string[]>(ClippedRailNames));
+        // In a short window too, the dock button lies over no application.
+        Assert.True(await page.EvaluateAsync<bool>(
+            "() => { const t = document.querySelector('.rail-toggle').getBoundingClientRect(); return [...document.querySelectorAll('.app-button')].every(a => a.getBoundingClientRect().bottom <= t.top + 1); }"));
+        // The longest name, "Notifications", is tried bold too.
+        await page.Locator("#rs-app-notifications-button").EvaluateAsync("b => b.setAttribute('aria-current', 'true')");
+        Assert.Empty(await page.EvaluateAsync<string[]>(ClippedRailNames));
+        Assert.InRange(await Rail(page).EvaluateAsync<int>("r => r.offsetWidth"), 76, 84);
+        // The module list is no wider than its names need, and they are still on one line in it.
+        await page.Locator("#rs-app-control-button").ClickAsync();
+        var pane = page.Locator("#rs-app-control");
+        await Expect(pane).ToBeVisibleAsync();
+        Assert.InRange(await pane.EvaluateAsync<int>("p => p.offsetWidth"), 180, 208);
+        Assert.Empty(await pane.EvaluateAsync<string[]>(
+            "p => [...p.querySelectorAll('a span, h2')].filter(s => { const c = getComputedStyle(s); return s.getBoundingClientRect().height - parseFloat(c.paddingTop) - parseFloat(c.paddingBottom) > 1.6 * parseFloat(c.fontSize); }).map(s => s.textContent)"));
+        await ShotAsync(page, $"pane-wide-font-{width}x{height}");
         await FitsAsync(page);
         await browser.AssertHealthyAsync();
     }
@@ -165,6 +196,117 @@ public class NavScreenTests(SiteFixture site)
         await browser.AssertHealthyAsync();
     }
 
+    // Sizes: a desktop, a phone, and a desktop at 200% zoom.
+    [Theory]
+    [InlineData(1280, 900)]
+    [InlineData(390, 844)]
+    [InlineData(640, 450)]
+    public async Task The_copyright_line_is_at_the_bottom_and_covers_nothing(int width, int height)
+    {
+        await using var browser = await site.OpenPageAsync(new Viewport("footer", width, height, false), Role.Admin);
+        var page = browser.Page;
+        const string Place = """
+            () => {
+                const footer = document.querySelector('.app-footer');
+                const f = footer.getBoundingClientRect();
+                const before = footer.previousElementSibling.getBoundingClientRect();
+                return [Math.round(f.bottom + scrollY), document.documentElement.scrollHeight, innerHeight,
+                    Math.round(f.top - before.bottom)];
+            }
+            """;
+        // A short page and a long one.
+        foreach (var path in new[] { "/following", "/towers" })
+        {
+            await OpenAsync(page, path);
+            var at = await page.EvaluateAsync<int[]>(Place);
+            // Only the page's own bottom padding is below it, whether or not the page scrolls.
+            Assert.InRange(at[1] - at[0], 0, 40);
+            Assert.True(at[1] >= at[2]);
+            Assert.True(at[3] >= 0, "The copyright line covers what is above it.");
+            await ShotAsync(page, $"footer-{width}x{height}-{path[1..]}");
+        }
+    }
+
+    [Theory]
+    [InlineData("desktop")]
+    [InlineData("phone")]
+    public async Task Every_page_names_itself_once_with_its_icon_and_how_current_it_is(string size)
+    {
+        await using var browser = await site.OpenPageAsync(Viewport.Named(size), Role.Admin);
+        var page = browser.Page;
+        foreach (var path in new[] { "/", "/towers", "/map", "/events", "/following", "/admin/towers" })
+        {
+            await OpenAsync(page, path);
+            await Expect(page.Locator("h1")).ToHaveCountAsync(1);
+            await Expect(page.Locator(".pagebar > .ic")).ToBeVisibleAsync();
+            await Expect(page.Locator(".pagebar .upd")).ToContainTextAsync("Updated");
+            // The top bar does not repeat it.
+            await Expect(page.Locator(".app-header .crumb")).ToHaveCountAsync(0);
+            await FitsAsync(page);
+        }
+        await ShotAsync(page, $"pagebar-{size}");
+    }
+
+    // A data table takes the height that is left: the window does not scroll, and headings and pager stay in sight.
+    [Theory]
+    [InlineData(962, 1142)]
+    [InlineData(1440, 900)]
+    public async Task A_data_table_fills_the_window(int width, int height)
+    {
+        await using var browser = await site.OpenPageAsync(new Viewport("table", width, height, false), Role.Admin);
+        var page = browser.Page;
+        await OpenAsync(page, "/admin/towers");
+        await Expect(page.Locator("[data-testid=total]")).ToContainTextAsync("record");
+        await ShotAsync(page, $"table-{width}x{height}");
+        Assert.True(await page.EvaluateAsync<bool>("() => document.documentElement.scrollHeight <= innerHeight + 1"), "The window scrolls.");
+        Assert.True(await page.EvaluateAsync<bool>("() => { const c = document.querySelector('.content'); return c.scrollHeight <= c.clientHeight + 1; }"), "Two scroll bars.");
+        var table = page.Locator(".rs-grid .mud-table-container");
+        await table.EvaluateAsync("t => t.scrollTop = t.scrollHeight");
+        await Expect(page.Locator(".rs-grid thead")).ToBeInViewportAsync();
+        await Expect(page.Locator(".rs-grid .mud-table-pagination")).ToBeInViewportAsync();
+        Assert.True(await page.EvaluateAsync<bool>("() => { const t = document.querySelector('.rs-tabs'); return t.scrollWidth <= t.clientWidth; }"), "The tabs scroll sideways.");
+        await browser.AssertHealthyAsync();
+    }
+
+    // A success message: in the top bar, over no control or alarm line, held while pointed at, and closable.
+    [Theory]
+    [InlineData("desktop")]
+    [InlineData("phone")]
+    public async Task A_success_message_covers_nothing_waits_while_held_and_closes(string size)
+    {
+        await using var browser = await site.OpenPageAsync(Viewport.Named(size), Role.Admin);
+        var page = browser.Page;
+        await OpenAsync(page, "/events");
+        var export = page.GetByRole(AriaRole.Button, new() { Name = "Export CSV" });
+        var toast = page.Locator(".toast");
+
+        await export.ClickAsync();
+        await Expect(toast).ToHaveTextAsync("Export ready.");
+        await Expect(page.Locator(".toasts")).ToHaveAttributeAsync("aria-live", "polite");
+        Assert.Empty(await page.EvaluateAsync<string[]>("""
+            () => {
+                const t = document.querySelector('.toast').getBoundingClientRect();
+                return [...document.querySelectorAll('.app-header > :not(.toasts), .app-header a, main button, main a')]
+                    .filter(e => { const r = e.getBoundingClientRect(); return r.width && r.left < t.right - 1 && r.right > t.left + 1 && r.top < t.bottom - 1 && r.bottom > t.top + 1; })
+                    .map(e => e.outerHTML.slice(0, 80));
+            }
+            """));
+        await FitsAsync(page);
+        await ShotAsync(page, $"toast-{size}");
+        await Accessibility.AssertAsync(page, "success message", ".app-header");
+
+        await toast.HoverAsync();
+        await page.WaitForTimeoutAsync(9000);
+        await Expect(toast).ToBeVisibleAsync();
+        await page.Mouse.MoveAsync(1, 500);
+        await Expect(toast).ToHaveCountAsync(0, new() { Timeout = 12_000 });
+
+        await export.ClickAsync();
+        await page.GetByRole(AriaRole.Button, new() { Name = "Close message" }).ClickAsync();
+        await Expect(toast).ToHaveCountAsync(0);
+        await browser.AssertHealthyAsync();
+    }
+
     [Fact]
     public async Task The_phone_drawer_filters_too()
     {
@@ -185,7 +327,7 @@ public class NavScreenTests(SiteFixture site)
     [Theory]
     [InlineData(Role.SignedOut, "Monitoring,Towers")]
     [InlineData(Role.Viewer, "Monitoring,Towers,Notifications")]
-    [InlineData(Role.Admin, "Monitoring,Towers,Control,Notifications,Administration")]
+    [InlineData(Role.Admin, "Monitoring,Towers,Control,Notifications,Admin")]
     public async Task Only_applications_with_something_in_them_are_shown(Role role, string apps)
     {
         await using var browser = await site.OpenPageAsync(Viewport.Named("desktop"), role);

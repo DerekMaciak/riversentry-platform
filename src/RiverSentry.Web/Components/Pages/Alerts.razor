@@ -8,7 +8,7 @@
 <PageTitle>Alarms - River Sentry</PageTitle>
 
 @* This is the store app's Alerts tab: the test sounds stay usable whatever else fails. *@
-<h1>Alarms</h1>
+<PageHeader Title="Alarms" />
 
 <AlarmBanners Towers="_towers" Active="_active" Incidents="_incidents" />
 
@@ -18,7 +18,7 @@
     <div class="body">
         @if (Phase == LoadPhase.Loading)
         {
-            <text>Checking for alerts…</text>
+            <text><Spinner />Checking for alerts…</text>
         }
         else if (Phase == LoadPhase.Failed || Stale)
         {

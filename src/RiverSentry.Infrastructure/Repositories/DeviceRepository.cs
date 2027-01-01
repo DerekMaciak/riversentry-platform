@@ -1,3 +1,4 @@
+using System.Linq.Expressions;
 using Microsoft.EntityFrameworkCore;
 using RiverSentry.Application.Interfaces;
 using RiverSentry.Domain.Entities;
@@ -16,6 +17,16 @@ public class DeviceRepository : IDeviceRepository
             .AsNoTracking()
             .Include(d => d.ProductType)
             .Include(d => d.Family)
+            .OrderBy(d => d.Name)
+            .ToListAsync(ct);
+
+    public async Task<IReadOnlyList<Device>> GetListedAsync(
+        Expression<Func<Device, bool>> listed, CancellationToken ct = default)
+        => await _db.Devices
+            .AsNoTracking()
+            .Include(d => d.ProductType)
+            .Include(d => d.Family)
+            .Where(listed)
             .OrderBy(d => d.Name)
             .ToListAsync(ct);
 

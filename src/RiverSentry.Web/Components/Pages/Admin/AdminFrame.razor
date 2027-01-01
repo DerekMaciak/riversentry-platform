@@ -2,7 +2,7 @@
 @inject NavigationManager Nav
 
 <PageFrame Phase="Phase" Stale="Stale" LoadedAt="LoadedAt" OnRetry="OnRetry">
-    <h1>@Heading</h1>
+    <PageHeader Title="@Heading" />
     <RsAdminSurface>
         <nav class="rs-tabs" aria-label="Data tables">
             @foreach (var (path, word) in Sections)

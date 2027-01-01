@@ -4,21 +4,24 @@
 <PageTitle>Following - River Sentry</PageTitle>
 
 <PageFrame Phase="Phase" Stale="Stale" LoadedAt="LoadedAt" OnRetry="ReloadAsync" LoadingTitle="Loading what you follow…">
-    <div class="pagehead"><h1>Following</h1><a class="btn" href="@Shell.Href("notifications")">Notifications</a></div>
+    <PageHeader Title="Following">
+        <Actions><a class="btn" href="@Shell.Href("notifications")">Notifications</a></Actions>
+    </PageHeader>
     <ChannelNote Channels="_channels!" />
-    <ActionNote Error="@ActionError" Done="@ActionDone" />
+    <ActionNote Error="@ActionError" Done="@ActionDone" Toast="true" />
 
     <form class="card stack" @onsubmit="AddAsync">
         <h2>Follow something</h2>
         <div class="form-grid">
             <label class="field">
                 <span>What</span>
-                <select id="follow-scope" value="@_scope" @onchange='e => { _scope = e.Value?.ToString() ?? "tower"; _target = ""; }'>
+                <select id="follow-scope" aria-describedby="follow-hint" value="@_scope" @onchange='e => { _scope = e.Value?.ToString() ?? "tower"; _target = ""; }'>
                     <option value="tower">A tower</option>
                     <option value="family">A family</option>
                     <option value="area">An area</option>
                 </select>
             </label>
+            <Hint Id="follow-hint">Following is for your notifications only. It sets off no siren.</Hint>
             <SearchSelect @key="_scope" Id="follow-target" Label="Which" Options="Choices" @bind-Value="_target" />
         </div>
         <div class="actions"><button type="submit" class="btn primary" disabled="@(Saving || _target.Length == 0)">Follow</button></div>

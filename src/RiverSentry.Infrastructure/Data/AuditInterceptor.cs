@@ -70,13 +70,39 @@ internal sealed class AuditInterceptor : SaveChangesInterceptor
         if (eventData.Context is RiverSentryDbContext db)
         {
             var stored = new Dictionary<EntityEntry, PropertyValues?>();
-            foreach (var entry in Changes(db))
-                stored[entry] = entry.State == EntityState.Added
-                    ? null
+            var changes = Changes(db);
+            var towers = await StoredTowersAsync(db, changes, cancellationToken);
+            foreach (var entry in changes)
+                stored[entry] = entry.State == EntityState.Added ? null
+                    : entry.Entity is Device device && towers is not null ? towers.GetValueOrDefault(device.Id)
                     : await entry.GetDatabaseValuesAsync(cancellationToken);
             Record(db, stored);
         }
         return result;
+    }
+
+    /// <summary>
+    /// What is stored of the towers about to change, in one read: hundreds can change at once, and one read for
+    /// each takes minutes on the small database. Null when there is at most one, which is read as any other row.
+    /// </summary>
+    private static async Task<Dictionary<Guid, PropertyValues>?> StoredTowersAsync(
+        RiverSentryDbContext db, List<EntityEntry> changes, CancellationToken ct)
+    {
+        var entries = changes.Where(e => e.Entity is Device && e.State != EntityState.Added).ToList();
+        if (entries.Count < 2) return null;
+
+        var ids = entries.Select(e => ((Device)e.Entity).Id).ToList();
+        var rows = await db.Devices.AsNoTracking().Where(d => ids.Contains(d.Id)).ToDictionaryAsync(d => d.Id, ct);
+        var stored = new Dictionary<Guid, PropertyValues>();
+        foreach (var entry in entries)
+        {
+            var id = ((Device)entry.Entity).Id;
+            if (!rows.TryGetValue(id, out var row)) continue;
+            var values = entry.CurrentValues.Clone();
+            values.SetValues(row);
+            stored[id] = values;
+        }
+        return stored;
     }
 
     public override int SavedChanges(SaveChangesCompletedEventData eventData, int result)
@@ -123,7 +149,11 @@ internal sealed class AuditInterceptor : SaveChangesInterceptor
         return entries.Where(e => e.Entity is not (AuditEntry or SeedBaseline or DeviceStatus or TowerEvent
             or TowerLog or TowerReport or Incident or IncidentTower or TowerPhone or LicensedEvent
             or WebhookDelivery or UserNotification or TowerWatch or TowerHistory
-            or RemoteTowerState or RemoteEvent)).ToList();
+            or RemoteTowerState or RemoteEvent)
+            // Nothing of a row with only telemetry changed is written down, so it is not read back either:
+            // one read for each of hundreds of towers heard from would be hundreds of round trips.
+            && !(e.State == EntityState.Modified && e.Properties.All(p =>
+                !p.IsModified || Telemetry.Contains($"{e.Metadata.ClrType.Name}.{p.Metadata.Name}")))).ToList();
     }
 
     private static void Record(RiverSentryDbContext db, Dictionary<EntityEntry, PropertyValues?> changes)

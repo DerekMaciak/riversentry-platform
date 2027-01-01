@@ -6,7 +6,7 @@
 
 <AdminFrame Heading="Device types" Phase="Phase" Stale="Stale" LoadedAt="LoadedAt" OnRetry="ReloadAsync">
     <p class="small muted">Types are not deleted: mark one as not in use. A safety function a type has cannot be turned off.</p>
-    <ActionNote Error="@ActionError" Done="@ActionDone" />
+    <ActionNote Error="@ActionError" Done="@ActionDone" Toast="true" />
     <RsDataGrid T="AdminDeviceTypeDto" @ref="_grid" Load="LoadPageAsync" SortOptions="Sorts">
         <Actions><MudButton Variant="Variant.Filled" Color="Color.Primary" OnClick="New">Add device type</MudButton></Actions>
         <Columns>

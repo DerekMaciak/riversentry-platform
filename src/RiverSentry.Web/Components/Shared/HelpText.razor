@@ -1,0 +1,50 @@
+@using RiverSentry.Help
+
+@* A help topic's words. Everything is written as text, never as HTML. *@
+@foreach (var block in Topic.Blocks)
+{
+    @switch (block.Kind)
+    {
+        case HelpBlockKind.Heading:
+            <h3>@block.Items[0]</h3>
+            break;
+        case HelpBlockKind.Paragraph:
+            <p>@Rich(block.Items[0])</p>
+            break;
+        case HelpBlockKind.Bullets:
+            <ul>
+                @foreach (var item in block.Items)
+                {
+                    <li>@Rich(item)</li>
+                }
+            </ul>
+            break;
+        default:
+            <ol>
+                @foreach (var item in block.Items)
+                {
+                    <li>@Rich(item)</li>
+                }
+            </ol>
+            break;
+    }
+}
+
+@code {
+    [Parameter, EditorRequired] public HelpTopic Topic { get; set; } = default!;
+
+    private static RenderFragment Rich(string text) => builder =>
+    {
+        var parts = text.Split("**");
+        for (var i = 0; i < parts.Length; i++)
+        {
+            if (i % 2 == 0) builder.AddContent(i * 2, parts[i]);
+            else
+            {
+                builder.OpenElement(i * 2, "strong");
+                builder.AddContent(i * 2 + 1, parts[i]);
+                builder.CloseElement();
+            }
+        }
+    };
+}
