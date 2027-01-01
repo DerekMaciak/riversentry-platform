@@ -6,6 +6,11 @@ public partial class AboutPage : ContentPage
     {
         InitializeComponent();
 
+#if RS_PLATFORM_UI
+        // The logo's lettering is white; on the light theme it needs the dark ground it was drawn for.
+        Logo.BackgroundColor = Color.FromArgb("#0d1117");
+#endif
+
         // Get app version from assembly
         var version = AppInfo.Current.VersionString;
         var build = AppInfo.Current.BuildString;
