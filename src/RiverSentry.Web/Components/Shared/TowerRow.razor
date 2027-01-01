@@ -38,7 +38,7 @@ else
             {
                 <span class="small">@cause</span>
             }
-            <span class="small muted device-state-word">@Tower.Word · @Tower.Heard</span>
+            <span class="small muted device-state-word">@(!Shell.IsReleasedApp && !Tower.Reports && Tower.Css == "armed" ? TowerStatus.UnmonitoredWord : Tower.Word) · @Tower.Heard</span>
             @if (Trigger is not null)
             {
                 <span><span class="badge trigger">▲ @Triggers.Badge(Trigger)</span></span>
@@ -55,7 +55,8 @@ else
         </span>
         <span class="row-end">
             <StateBadge State="Tower.State" Disabled="Tower.Disabled" Disarmed="Tower.Disarmed"
-                        Simulated="!Shell.IsReleasedApp && Tower.Demo" />
+                        Simulated="!Shell.IsReleasedApp && Tower.Demo"
+                        Unmonitored="!Shell.IsReleasedApp && !Tower.Reports" />
             @if (Tower.Disabled && Tower.IsAlarm)
             {
                 <span class="badge disabled-tower">DISABLED</span>

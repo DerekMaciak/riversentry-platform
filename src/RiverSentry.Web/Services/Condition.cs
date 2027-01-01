@@ -21,17 +21,18 @@ public static class Condition
         new("disabled-tower", "Disabled", "offline", "disabled-tower"),
         new("offline", "Offline", "offline", "offline"),
         new("unknown", "Unknown", "unknown", "unknown"),
-        new("armed", "Armed", "ok", "armed")
+        new("armed", "Armed", "ok", "armed"),
+        new("unmonitored", TowerStatus.UnmonitoredWord, "none", "unmonitored")
     ];
 
     /// <summary>
-    /// A model without software is Armed, its only state; one that reports counts as armed only when heard lately.
+    /// "Armed" is confirmed: heard lately and saying so. A model without software is "Armed, not monitored".
     /// </summary>
     public static string Of(DeviceState state, bool disabled, bool reports, bool current, bool disarmed, bool fault) =>
         state == DeviceState.AlarmDrill ? "drill"
         : TowerStatus.IsAlarm(state) ? "alarm"
         : disabled ? "disabled-tower"
-        : !reports ? "armed"
+        : !reports ? "unmonitored"
         : state == DeviceState.Offline ? "offline"
         : !current ? "unknown"
         : disarmed ? "disarmed"

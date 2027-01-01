@@ -7,6 +7,7 @@ export const levels = [
     { key: 'drill', word: 'drill', chip: 'DRILL', symbol: 'D', said: 'in a drill, not a real alarm' },
     { key: 'concern', word: 'check', chip: 'CHECK', symbol: '✕', said: 'disabled, disarmed or with a fault' },
     { key: 'unknown', word: 'not known', chip: 'NOT KNOWN', symbol: '?', said: 'offline or state not known' },
+    { key: 'unmonitored', word: 'armed, not monitored', chip: 'NOT MONITORED', symbol: '–', said: 'armed but not monitored' },
     { key: 'armed', word: 'armed', chip: '', symbol: '✓', said: 'armed' }
 ];
 
@@ -14,7 +15,7 @@ export function level(tower) {
     const kind = tower.css.split(' ')[0];
     if (kind === 'alarm' || kind === 'drill') return kind === 'alarm' ? 0 : 1;
     if (tower.concern) return 2;
-    return kind === 'armed' ? 4 : 3;
+    return kind !== 'armed' ? 3 : tower.unmonitored ? 4 : 5;
 }
 
 // Order of drawing and of importance: by level, and a real tower before a made-up one.

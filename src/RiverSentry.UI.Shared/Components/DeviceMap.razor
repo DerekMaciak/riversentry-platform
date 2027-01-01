@@ -16,6 +16,10 @@
     {
         <StateBadge State="state" />
     }
+    @if (SayUnmonitored && Towers.Any(t => !t.Reports))
+    {
+        <StateBadge State="DeviceState.Armed" Unmonitored="true" />
+    }
     @if (Towers.Any(t => t.Concern is not null))
     {
         <span class="badge disarmed concern-key">✕ Disabled, disarmed or fault</span>
@@ -24,6 +28,9 @@
 
 @code {
     [Parameter, EditorRequired] public IReadOnlyList<MapTower> Towers { get; set; } = [];
+
+    /// <summary>Show towers that do not report as "Armed, not monitored" in the key. Not in the store app.</summary>
+    [Parameter] public bool SayUnmonitored { get; set; }
 
     /// <summary>What deviceMap.js is given for each tower.</summary>
     public static object[] Markers(IReadOnlyList<MapTower> towers) => towers.Select(t => (object)new
@@ -38,7 +45,8 @@
         familyName = t.FamilyName ?? "",
         trigger = t.Trigger ?? "",
         demo = t.Demo,
-        concern = t.Concern
+        concern = t.Concern,
+        unmonitored = !t.Reports
     }).ToArray();
 
     private static readonly DeviceState[] Legend =

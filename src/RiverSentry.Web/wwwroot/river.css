@@ -209,3 +209,14 @@
 .rv-names summary { min-height: 44px; display: flex; align-items: center; padding: 0 14px; cursor: pointer; }
 .alarm-sum { margin: 0; }
 .alarm-more > summary { min-height: 44px; display: flex; align-items: center; cursor: pointer; }
+
+/* Armed, not monitored: grey, never the green of a tower that said it is armed. */
+.state-badge.unmonitored { background: transparent; color: var(--text2); border: 1px solid var(--control); }
+.rv-counts .counts button.count.unmonitored em { white-space: normal; max-width: 12ch; color: var(--text2); }
+.monitor.rv.wall .rv-counts .counts button.count.unmonitored em { max-width: none; }
+@media (max-width: 999px) {
+    .rv-counts .counts { grid-template-columns: repeat(5, minmax(0, 1fr)); }
+    /* Eight tiles and a wide ninth: two even rows. */
+    .rv-counts .counts button.count.unmonitored { grid-column: span 2; }
+    .rv-counts .counts button.count.unmonitored em { max-width: none; }
+}

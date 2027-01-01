@@ -38,10 +38,6 @@
                                     aria-pressed="@(_show == tile.Key ? "true" : "false")" @onclick="() => Toggle(tile.Key)">
                                 <b>@number</b>
                                 <span><Icon Name="@tile.Icon" /><em>@(tile.Key == "alarm" && AllMadeUp ? "Simulated" : tile.Word)</em></span>
-                                @if (tile.Key == "armed" && counted.Count(t => !t.Reports && Category(t) == "armed") is > 0 and var quiet)
-                                {
-                                    <small>@quiet @(quiet == 1 ? "does" : "do") not report</small>
-                                }
                             </button>
                         }
                     </div>
@@ -185,7 +181,7 @@
                                 </span>
                                 <span class="row-end">
                                     <StateBadge State="tower.State" Disabled="tower.Disabled" Disarmed="tower.Disarmed"
-                                                Simulated="DemoData.IsDemo(tower.Id)" />
+                                                Simulated="DemoData.IsDemo(tower.Id)" Unmonitored="!tower.Reports" />
                                     @if (tower.Disabled && TowerStatus.IsAlarm(tower.State))
                                     {
                                         <span class="badge disabled-tower">DISABLED</span>
@@ -555,10 +551,10 @@
             var reporting = Units.Count(t => t.Reports);
             var heard = Units.Count(t => t.Reports && t.Current);
             var quiet = Units.Count - reporting;
-            var text = reporting == 0 ? "No tower here reports its state."
+            var text = reporting == 0 ? "No tower here is monitored."
                 : $"{heard} of {reporting} reporting towers heard in the last {_data!.StaleAfterMinutes} min."
                     + (heard < reporting ? " The others are not known." : "");
-            return quiet == 0 ? text : $"{text} {quiet} {(quiet == 1 ? "does" : "do")} not report.";
+            return quiet == 0 ? text : $"{text} {quiet} {(quiet == 1 ? "is" : "are")} armed, not monitored.";
         }
     }
 

@@ -5,6 +5,10 @@
     // A made-up alarm never looks like a real one.
     <span class="badge state-badge sim-alarm"><Icon Name="drill" /><span>SIMULATED ALARM</span></span>
 }
+else if (Unmonitored && look.CssClass == "armed")
+{
+    <span class="badge state-badge unmonitored"><Icon Name="none" /><span>@TowerStatus.UnmonitoredWord</span></span>
+}
 else
 {
     <span class="badge state-badge @look.CssClass">
@@ -17,4 +21,7 @@ else
     [Parameter] public bool Disabled { get; set; }
     [Parameter] public bool Disarmed { get; set; }
     [Parameter] public bool Simulated { get; set; }
+
+    /// <summary>The model does not report; see <see cref="TowerStatus.UnmonitoredWord"/>.</summary>
+    [Parameter] public bool Unmonitored { get; set; }
 }

@@ -5,7 +5,7 @@ import { levels, level, rank, cluster, tally, describe, opening } from './mapClu
 
 const maps = {};
 
-const symbols = { alarm: '!', drill: 'D', armed: '✓', offline: '', unknown: '?' };
+const symbols = { alarm: '!', drill: 'D', armed: '✓', offline: '', unknown: '?', unmonitored: '–' };
 
 // Names are typed by people: never let one become markup.
 function escapeHtml(value) {
@@ -60,10 +60,13 @@ export function showMarkers(mapId, markers, fit, padding, refocus) {
 }
 
 function pin(tower, concern) {
-    const kind = concern ? 'concern' : tower.css.split(' ')[0];
+    let kind = concern ? 'concern' : tower.css.split(' ')[0];
+    // A model that does not report is not drawn as confirmed armed (website only).
+    const silent = grouped() && kind === 'armed' && tower.unmonitored;
+    if (silent) kind = 'unmonitored';
     // A made-up alarm is drawn apart from a real one (website only).
     const madeUp = grouped() && kind === 'alarm' && tower.demo;
-    const word = madeUp ? 'SIMULATED ALARM' : concern ?? tower.stateWord;
+    const word = madeUp ? 'SIMULATED ALARM' : silent ? 'Armed, not monitored' : concern ?? tower.stateWord;
     const label = `${tower.name}, ${word}${tower.trigger ? `, ${tower.trigger}` : ''}`;
     const marker = L.marker([tower.lat, tower.lng], {
         icon: L.divIcon({
@@ -231,7 +234,7 @@ function groupMarker(instance, group) {
         }),
         title: label,
         alt: label,
-        zIndexOffset: worst === 0 ? (real ? 4000 : 2000) : worst === 1 ? 1200 : (4 - worst) * 100
+        zIndexOffset: worst === 0 ? (real ? 4000 : 2000) : worst === 1 ? 1200 : (5 - worst) * 100
     });
     marker.on('click', () => expand(instance, group, false));
     marker.on('keydown', e => {

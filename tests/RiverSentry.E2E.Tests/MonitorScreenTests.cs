@@ -37,12 +37,14 @@ public class MonitorScreenTests(SiteFixture site)
         await Expect(silent).Not.ToContainTextAsync("Health ok");
         await Expect(page.Locator(".monitor-row", new() { HasText = SiteFixture.PrivateDeviceName }))
             .ToContainTextAsync("Private");
-        // A model without software is Armed, with a note that it does not report.
+        // A model without software is "Armed, not monitored": never counted or drawn as confirmed armed.
         var plain = page.Locator(".monitor-row", new() { HasText = "Plumtree Acres" });
-        await Expect(plain.Locator(".state-badge")).ToHaveTextAsync("Armed");
+        await Expect(plain.Locator(".state-badge")).ToHaveTextAsync("Armed, not monitored");
+        await Expect(plain.Locator(".state-badge.armed")).ToHaveCountAsync(0);
         await Expect(plain).ToContainTextAsync("Does not report");
         await Expect(plain).Not.ToContainTextAsync("Health");
-        await Expect(page.Locator("[data-tile=armed]")).ToContainTextAsync("not report");
+        await Expect(page.Locator("[data-tile=unmonitored]")).ToContainTextAsync("Armed, not monitored");
+        await Expect(page.Locator("[data-tile=unmonitored] b")).Not.ToHaveTextAsync("0");
         await ShotAsync(page, $"monitor-{viewport}");
 
         // On a phone the towers are in the sheet at the bottom.

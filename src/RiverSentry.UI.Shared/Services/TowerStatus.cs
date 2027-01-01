@@ -55,6 +55,12 @@ public static class TowerStatus
         _ => "unknown"
     };
 
+    /// <summary>
+    /// A model with no software: armed by how it is built, and never heard from. Drawn grey, and not counted with
+    /// the towers that are confirmed armed.
+    /// </summary>
+    public const string UnmonitoredWord = "Armed, not monitored";
+
     public const string DisabledWord = "Disabled: not protecting";
 
     /// <summary>

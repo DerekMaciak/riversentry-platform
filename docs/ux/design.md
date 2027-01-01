@@ -177,6 +177,8 @@ details, or private residential devices (RG-1A).
   per visitor (`TowerBoard`), by the same rule, so they cannot differ: towers and River Guards counted
   apart and both said; an alarm counts as alarm however it was reported. The released store app keeps
   its own counting.
+- **Armed, not monitored.** A model that does not report is grey with that wording (`TowerStatus`,
+  `StateBadge`), has its own count and map marker, and is never counted or coloured as confirmed Armed.
 - **Flood playback.** Under the map during an alarm and for past ones still stored: families light up in
   the order warned. Looking back is framed and labelled "REPLAY ... Not the current state", with "Back
   to live". A new real alarm ends a replay, and while a real alarm is on only real events can be
