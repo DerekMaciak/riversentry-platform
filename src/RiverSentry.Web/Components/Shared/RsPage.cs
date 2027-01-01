@@ -70,34 +70,19 @@ public abstract class RsPage : ComponentBase, IDisposable
     /// <summary>Read again as soon as towers upload something.</summary>
     protected virtual bool Live => false;
 
-    private const int LiveGapMilliseconds = 3000; // uploads come in bursts
     private bool _listening;
-    private int _pending;
+    private ReloadPacer? _pacer;
 
     private void OnTowersChanged()
     {
-        if (!Circuit.Connected) return;
-        if (Interlocked.Exchange(ref _pending, 1) == 1) return;
-        _ = ReadSoonAsync();
+        if (Circuit.Connected) _pacer?.Changed();
     }
 
-    private async Task ReadSoonAsync()
+    private Task ReadChangedAsync() => InvokeAsync(async () =>
     {
-        try
-        {
-            await Task.Delay(LiveGapMilliseconds / 3, _closed.Token);
-            await InvokeAsync(async () =>
-            {
-                Interlocked.Exchange(ref _pending, 0);
-                if (Phase is LoadPhase.Ready or LoadPhase.Failed) await ReloadAsync();
-                StateHasChanged();
-            });
-            await Task.Delay(LiveGapMilliseconds, _closed.Token);
-        }
-        catch (Exception ex) when (ex is OperationCanceledException or ObjectDisposedException)
-        {
-        }
-    }
+        if (Phase is LoadPhase.Ready or LoadPhase.Failed) await ReloadAsync();
+        StateHasChanged();
+    });
 
     /// <summary>What the page is showing; a change loads it again from the start.</summary>
     protected virtual string Key => "";
@@ -119,6 +104,7 @@ public abstract class RsPage : ComponentBase, IDisposable
         // Not while prerendering: that copy of the page is never refreshed.
         if (first && Live && !_listening && RendererInfo.IsInteractive)
         {
+            _pacer = new ReloadPacer(ReadChangedAsync, _closed.Token);
             Updates.Changed += OnTowersChanged;
             _listening = true;
         }

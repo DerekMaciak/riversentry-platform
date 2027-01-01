@@ -117,8 +117,8 @@ public class ReadCacheTests
         var api = new Api();
         var client = Client(new ReadCache(), api);
 
-        await ReadAsync(client, "api/v1/me", "ann");
-        await ReadAsync(client, "api/v1/me", "ann");
+        await ReadAsync(client, "api/v1/follows", "ann");
+        await ReadAsync(client, "api/v1/follows", "ann");
         Assert.Equal(2, api.Calls);
     }
 }

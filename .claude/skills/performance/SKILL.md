@@ -72,6 +72,8 @@ number just inside budget is not good enough there.
   `env "Logging__LogLevel__Microsoft.EntityFrameworkCore.Database.Command=Information" dotnet run ...`.
 - Measure demo Load, flood and calm too: a few seconds here is minutes on a 5 DTU database.
 - Long lists are drawn a part at a time (`ShowMore`); say what is held back, and say it loudly if it is in alarm.
+- Measure with a demo flood playing, and with the default rate limits: 300 calls a minute per signed-in person,
+  across all their tabs. Page reloads on uploads go through `ReloadPacer` (rests longer after a slow read).
 - Time pages with a Release build: a Debug build on a busy PC reads several times slower than it is.
 
 **Leaflet maps (~700 towers)**

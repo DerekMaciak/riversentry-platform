@@ -18,7 +18,10 @@ public sealed class ReadCache(TimeSpan? keepFor = null)
     private static readonly HashSet<string> Shared = new(StringComparer.OrdinalIgnoreCase)
     {
         "/api/devices", "/api/alerts", "/api/alerts/active", "/api/families", "/api/v1/towers", "/api/v1/live",
-        "/api/v1/live/alarms", "/api/v1/public/live", "/api/v1/public/monitor", "/api/v1/monitor"
+        "/api/v1/live/alarms", "/api/v1/public/live", "/api/v1/public/monitor", "/api/v1/monitor",
+        // Asked by the frame around every page: tabs of one person share them, which also spares their allowance.
+        "/api/v1/me", "/api/v1/demo", "/api/v1/notifications/unread", "/api/v1/follow-lists/triggers", "/api/v1/areas",
+        "/api/v1/towers/unregistered-alerts", "/api/v1/admin-notices"
     };
 
     private sealed record Answer(HttpStatusCode Status, byte[] Body, MediaTypeHeaderValue? Type);
