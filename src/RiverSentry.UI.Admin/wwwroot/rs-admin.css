@@ -60,7 +60,11 @@
 .rs-mud .rs-wide { grid-column: 1 / -1; }
 .rs-mud .rs-checks { border: 1px solid var(--line); border-radius: 8px; padding: 4px 12px; margin: 0; max-height: 240px; overflow: auto; min-width: 0; }
 .rs-mud .rs-check { display: flex; align-items: center; gap: 10px; min-height: 48px; overflow-wrap: anywhere; }
-.rs-mud .rs-date input { width: 100%; }
+/* A native date field, drawn like the outlined fields beside it. */
+.rs-mud .rs-date { display: flex; flex-direction: column; gap: 4px; }
+.rs-mud .rs-date input { width: 100%; min-height: 48px; padding: 0 12px; border: 1px solid var(--control); border-radius: 4px; background: var(--surface); color: var(--text); font: inherit; }
+.rs-mud .rs-tools > .rs-date { flex: 0 1 200px; }
+.rs-mud .rs-tools .mud-input-outlined input.mud-input-root-margin-dense { padding-top: 0; padding-bottom: 0; }
 
 .rs-mud .rs-history { list-style: none; margin: 0; padding: 0; }
 .rs-mud .rs-history > li { border-top: 1px solid var(--line); padding: 10px 0; overflow-wrap: anywhere; }

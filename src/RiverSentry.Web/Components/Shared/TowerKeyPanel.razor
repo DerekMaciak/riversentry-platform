@@ -19,7 +19,7 @@
                     </span>
                     @if (key.RevokedAt is null)
                     {
-                        <button type="button" class="btn danger" disabled="@_busy" @onclick="() => RevokeAsync(key.Id)">@(_confirm == key.Id ? "Confirm revoke" : "Revoke")</button>
+                        <button type="button" class="btn danger" disabled="@_busy" @onclick="() => _revoking = key">Revoke</button>
                     }
                 </li>
             }
@@ -34,10 +34,22 @@
         <button type="button" class="btn" disabled="@_busy" @onclick="IssueAsync">Issue a key</button>
         @if (Simulated)
         {
-            <button type="button" class="btn danger" disabled="@_busy" @onclick="DeleteAsync">@(_confirmDelete ? "Confirm: delete this simulated tower" : "Delete simulated tower")</button>
+            <button type="button" class="btn danger" disabled="@_busy" @onclick="() => _deleting = true">Delete simulated tower</button>
         }
     </div>
 </section>
+
+<ConfirmDialog Open="_revoking is not null" Title="Revoke this upload key?" ConfirmLabel="Revoke key" OnConfirm="RevokeAsync"
+               OnCancel="() => _revoking = null">
+    @if (_revoking is not null)
+    {
+        <p>The key issued @Clock.Date(_revoking.CreatedAt) stops working at once: the tower that holds it can no longer send reports.</p>
+    }
+</ConfirmDialog>
+<ConfirmDialog Open="_deleting" Title="Delete this simulated tower?" ConfirmLabel="Delete tower" Error="@_deleteError"
+               OnConfirm="DeleteAsync" OnCancel="() => (_deleting, _deleteError) = (false, null)">
+    <p>The simulated tower and its test data are removed. No real tower is touched.</p>
+</ConfirmDialog>
 
 @code {
     [Parameter, EditorRequired] public Guid TowerId { get; set; }
@@ -45,8 +57,9 @@
 
     private IReadOnlyList<TowerKeyDto> _keys = [];
     private IssuedTowerKeyDto? _issued;
-    private Guid? _confirm;
-    private bool _confirmDelete;
+    private TowerKeyDto? _revoking;
+    private bool _deleting;
+    private string? _deleteError;
     private bool _busy;
     private string? _error;
     private string? _done;
@@ -63,25 +76,16 @@
     private Task IssueAsync() => DoAsync(async () =>
         _issued = await Api.PostForAsync<IssuedTowerKeyDto>($"api/v1/towers/{TowerId}/keys"), "Key issued.");
 
-    private Task RevokeAsync(Guid id)
+    private async Task RevokeAsync()
     {
-        if (_confirm != id)
-        {
-            _confirm = id;
-            return Task.CompletedTask;
-        }
-        _confirm = null;
+        if (_revoking is not { Id: var id }) return;
         _issued = null;
-        return DoAsync(() => Api.SendAsync(HttpMethod.Delete, $"api/v1/towers/{TowerId}/keys/{id}"), "Key revoked.");
+        await DoAsync(() => Api.SendAsync(HttpMethod.Delete, $"api/v1/towers/{TowerId}/keys/{id}"), "Key revoked.");
+        _revoking = null;
     }
 
     private async Task DeleteAsync()
     {
-        if (!_confirmDelete)
-        {
-            _confirmDelete = true;
-            return;
-        }
         try
         {
             await Api.SendAsync(HttpMethod.Delete, $"api/v1/towers/{TowerId}");
@@ -89,7 +93,7 @@
         }
         catch (Exception ex) when (ex is ApiProblem or HttpRequestException)
         {
-            _error = ex is ApiProblem ? ex.Message : "Could not delete the tower.";
+            _deleteError = ex is ApiProblem ? ex.Message : "Could not delete the tower.";
         }
     }
 

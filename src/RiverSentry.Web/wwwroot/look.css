@@ -145,3 +145,10 @@
 :root[data-look] .map-outside:empty { display: block; width: 0; height: 0; padding: 0; border: 0; }
 :root[data-look] .map-outside.alarm { background: #c4161c; color: #fff; border-color: #fff; font-weight: 700; }
 :root[data-look] .leaflet-popup-content .map-popup .btn { min-height: 44px; }
+
+/* Tower page: cards flow down columns, so a short card leaves no hole beside a long one. */
+:root[data-look] .detail-grid { display: block; columns: 380px; column-gap: var(--space-3); }
+:root[data-look] .detail-grid > * { break-inside: avoid; margin: 0 0 var(--space-3); }
+
+/* A type without a picture: its words were unreadable on the pale picture plate in the dark theme. */
+:root[data-look] .device-face .type-image.placeholder { background: var(--surface2); color: var(--text2); }

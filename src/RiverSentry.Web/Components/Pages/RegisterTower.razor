@@ -5,7 +5,9 @@
 
 <PageFrame Phase="Phase" Stale="Stale" LoadedAt="LoadedAt" OnRetry="ReloadAsync" BackPath="towers" BackText="Back to towers">
     <h1>Register a tower</h1>
-    <form class="card stack" @onsubmit="SaveAsync">
+    <form class="stack" @onsubmit="SaveAsync">
+        <section class="card stack">
+        <h2>The tower</h2>
         <label class="field"><span>Name</span><input @bind="_request.Name" maxlength="200" required /></label>
         <label class="field"><span>MAC address (12 characters, no colons)</span><input @bind="_request.MacAddress" maxlength="12" minlength="12" pattern="[0-9A-Fa-f]{12}" required /></label>
         <label class="field">
@@ -28,10 +30,19 @@
                 }
             </select>
         </label>
-        <label class="field"><span>Latitude</span><input type="number" step="any" min="-90" max="90" @bind="_request.Latitude" required /></label>
-        <label class="field"><span>Longitude</span><input type="number" step="any" min="-180" max="180" @bind="_request.Longitude" required /></label>
+        </section>
+        <section class="card stack">
+        <h2>Where it is</h2>
+        <div class="form-grid">
+            <label class="field"><span>Latitude</span><input type="number" step="any" min="-90" max="90" @bind="_request.Latitude" required /></label>
+            <label class="field"><span>Longitude</span><input type="number" step="any" min="-180" max="180" @bind="_request.Longitude" required /></label>
+        </div>
+        </section>
+        <section class="card stack">
+        <h2>Who sees it</h2>
         <label class="check"><input type="checkbox" @bind="_request.IsPublic" disabled="@_request.IsSimulated" /><span>Show this tower and its location to the public</span></label>
         <label class="check"><input type="checkbox" checked="@_request.IsSimulated" @onchange="SetSimulated" /><span>Simulated (test data, always private, can be deleted)</span></label>
+        </section>
         <ActionNote Error="@ActionError" Done="@ActionDone" />
         <div class="actions"><SaveButton Saving="Saving" Text="Register" /></div>
     </form>

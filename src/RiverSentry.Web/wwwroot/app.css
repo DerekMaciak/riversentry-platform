@@ -213,10 +213,12 @@ body:has(.app) #rs-starting { display: none; }
     .monitor.wall .monitor-filters { display: none; }
 }
 
+/* Map colours. The map itself is light in both themes, so these do not change with it. */
+:root { --map-warn: #ffd54a; --map-ink: #06243d; --map-open: #1565c0; --map-closed: #616161; --map-chosen: #1b5e20; --map-wet: #b3261e; }
 /* Follow-list picker */
-.device-marker.follow-chosen .shape { background: #1b5e20; border-radius: 6px; }
-.device-marker.follow-open .shape { background: #1565c0; }
-.device-marker.follow-closed .shape { background: #616161; border-style: dashed; }
+.device-marker.follow-chosen .shape { background: var(--map-chosen); border-radius: 6px; }
+.device-marker.follow-open .shape { background: var(--map-open); }
+.device-marker.follow-closed .shape { background: var(--map-closed); border-style: dashed; }
 .pick-list { max-height: 420px; overflow: auto; }
 .follow-layout { display: grid; gap: 16px; grid-template-columns: minmax(0, 1fr); align-items: start; }
 .follow-map-card .map-canvas { height: 320px; }
@@ -226,34 +228,34 @@ body:has(.app) #rs-starting { display: none; }
     .follow-map-card .map-canvas { height: min(70vh, 640px); }
 }
 .badge.trigger { background: transparent; border: 2px solid currentColor; text-transform: none; }
-.arrow-head span { display: block; width: 22px; height: 22px; line-height: 22px; text-align: center; font-size: 18px; color: #06243d; }
-.trigger-mark { position: absolute; top: -2px; right: -2px; font-size: 18px; line-height: 1; color: #06243d; text-shadow: 0 0 3px #fff, 0 0 3px #fff; }
+.arrow-head span { display: block; width: 22px; height: 22px; line-height: 22px; text-align: center; font-size: 18px; color: var(--map-ink); }
+.trigger-mark { position: absolute; top: -2px; right: -2px; font-size: 18px; line-height: 1; color: var(--map-ink); text-shadow: 0 0 3px #fff, 0 0 3px #fff; }
 .needs-look { border: 2px solid currentColor; }
 .device-face { display: flex; align-items: center; gap: 8px; }
 .device-face .type-image { width: 40px; height: 56px; object-fit: contain; background: #e8edf2; border-radius: 6px; }
 .device-face .type-image.placeholder { aspect-ratio: auto; gap: 0; font-size: 9px; line-height: 1.1; text-align: center; overflow: hidden; }
 .device-face .placeholder .icon { display: none; }
 .identity > .type-image:not(.placeholder) { background: #e8edf2; max-height: 260px; object-fit: contain; }
-.device-marker.follow-wet .shape { background: #b3261e; color: #fff; border: 4px solid #ffd54a; }
+.device-marker.follow-wet .shape { background: var(--map-wet); color: #fff; border: 4px solid var(--map-warn); }
 .followed .check span, .follow-layout .check > span { display: flex; flex-direction: column; gap: 2px; }
 .pick-list .check { align-items: flex-start; padding: 8px 0; }
 .pick-list .check > span { display: flex; flex-direction: column; gap: 2px; }
 .follow-map-card .leaflet-tooltip { width: max-content; max-width: 170px; white-space: normal; overflow-wrap: anywhere; }
 .why-sounding b { overflow-wrap: anywhere; }
 .river-edit .rows li { padding: 4px 0; }
-.device-marker.map-family .shape { background: #06243d; border-radius: 5px; }
-.device-marker.map-family.sounds .shape { background: #b3261e; border: 4px solid #ffd54a; }
-.device-marker.map-other .shape { width: 14px; height: 14px; background: #616161; border-width: 2px; }
-.device-marker .pin-word { position: absolute; top: 33px; left: 50%; transform: translateX(-50%); padding: 0 4px; border-radius: 4px; background: #fff; color: #06243d; border: 1px solid #06243d; font-size: 10px; line-height: 13px; font-weight: 800; }
+.device-marker.map-family .shape { background: var(--map-ink); border-radius: 5px; }
+.device-marker.map-family.sounds .shape { background: var(--map-wet); border: 4px solid var(--map-warn); }
+.device-marker.map-other .shape { width: 14px; height: 14px; background: var(--map-closed); border-width: 2px; }
+.device-marker .pin-word { position: absolute; top: 33px; left: 50%; transform: translateX(-50%); padding: 0 4px; border-radius: 4px; background: #fff; color: var(--map-ink); border: 1px solid var(--map-ink); font-size: 10px; line-height: 13px; font-weight: 800; }
 .map-key ul { list-style: none; margin: 8px 0; padding: 0; display: grid; gap: 6px; }
 .map-key li { display: flex; gap: 8px; align-items: flex-start; overflow-wrap: anywhere; min-width: 0; }
 .map-key li > span:last-child { min-width: 0; }
 .map-key .key-arrow { display: block; }
-.key-tag { flex: 0 0 24px; height: 24px; border-radius: 50%; display: inline-flex; align-items: center; justify-content: center; font-weight: 800; color: #fff; background: #1565c0; border: 2px solid #fff; }
-.key-tag.follow-wet { background: #b3261e; border-color: #ffd54a; }
-.key-tag.follow-chosen { background: #1b5e20; }
-.key-tag.key-family { border-radius: 5px; background: #06243d; }
-.key-tag.key-family.sounds { background: #b3261e; border-color: #ffd54a; }
+.key-tag { flex: 0 0 24px; height: 24px; border-radius: 50%; display: inline-flex; align-items: center; justify-content: center; font-weight: 800; color: #fff; background: var(--map-open); border: 2px solid #fff; }
+.key-tag.follow-wet { background: var(--map-wet); border-color: var(--map-warn); }
+.key-tag.follow-chosen { background: var(--map-chosen); }
+.key-tag.key-family { border-radius: 5px; background: var(--map-ink); }
+.key-tag.key-family.sounds { background: var(--map-wet); border-color: var(--map-warn); }
 
 /* Account button and menu, website header only */
 .account-button { display: inline-flex; align-items: center; gap: 8px; flex: none; min-width: 48px; min-height: 48px; padding: 0 4px; background: none; border: 0; border-radius: 8px; color: var(--text); font: inherit; cursor: pointer; }

@@ -111,17 +111,17 @@
 
         <div class="detail-grid">
             <section class="card">
-                <h2 class="section-title">Device Info</h2>
+                <h2 class="section-title">@(Shell.IsReleasedApp ? "Device Info" : "Tower details")</h2>
                 <dl class="kv">
-                    <div><dt>Type</dt><dd class="detail-value">@(_type?.Name ?? _typeName ?? "Not recorded")</dd></div>
-                    <div><dt>Family</dt><dd class="detail-value">@(tower.FamilyName ?? "None")</dd></div>
-                    <div><dt>Last report</dt><dd class="detail-value">@(!tower.Reports ? "Does not report" : ReportedAt is { } at ? $"{Clock.When(at)} ({TowerStatus.Age(at)})" : "Never reported")</dd></div>
+                    <Fact Label="Type">@(_type?.Name ?? _typeName ?? "Not recorded")</Fact>
+                    <Fact Label="Family">@(tower.FamilyName ?? "None")</Fact>
+                    <Fact Label="Last report">@(!tower.Reports ? "Does not report" : ReportedAt is { } at ? $"{Clock.When(at)} ({TowerStatus.Age(at)})" : "Never reported")</Fact>
                     @if (_live?.Cloud is { } cloud)
                     {
-                        <div><dt>Saved in the cloud</dt><dd>@($"{cloud.SavedUpTo} of {cloud.Newest} log entries")@(cloud.Lost > 0 ? $" · {cloud.Lost} lost before upload" : "")</dd></div>
-                        <div><dt>Last upload</dt><dd>@Clock.When(cloud.ReceivedAt)@(cloud.CarriedBy is null ? "" : $", through {cloud.CarriedBy}")</dd></div>
+                        <Fact Label="Saved in the cloud" Css="@null">@($"{cloud.SavedUpTo} of {cloud.Newest} log entries")@(cloud.Lost > 0 ? $" · {cloud.Lost} lost before upload" : "")</Fact>
+                        <Fact Label="Last upload" Css="@null">@Clock.When(cloud.ReceivedAt)@(cloud.CarriedBy is null ? "" : $", through {cloud.CarriedBy}")</Fact>
                     }
-                    <div><dt>Communication check</dt><dd class="detail-value">@(_open?.LastCommunicationCheckAt is { } check ? Clock.When(check) : "Not recorded")</dd></div>
+                    <Fact Label="Communication check">@(_open?.LastCommunicationCheckAt is { } check ? Clock.When(check) : "Not recorded")</Fact>
                 </dl>
             </section>
 
@@ -137,28 +137,28 @@
                 }
                 <dl class="kv">
                     @foreach (var (label, wet, sensor) in new[] {
-                        ("Water Witch 1", _live?.Health is { } h1 ? h1.Water1 : _status?.WaterWitch1, "waterSensor1"),
-                        ("Water Witch 2", _live?.Health is { } h2 ? h2.Water2 : _status?.WaterWitch2, "waterSensor2") })
+                        ($"{SensorName} 1", _live?.Health is { } h1 ? h1.Water1 : _status?.WaterWitch1, "waterSensor1"),
+                        ($"{SensorName} 2", _live?.Health is { } h2 ? h2.Water2 : _status?.WaterWitch2, "waterSensor2") })
                     {
                         var value = Sensor(wet, sensor);
-                        <div><dt>@label</dt><dd class="detail-value @value.Css">@value.Text</dd></div>
+                        <Fact Label="@label" Css="@($"detail-value {value.Css}")">@value.Text</Fact>
                     }
                 </dl>
                 <p class="small muted reading-time">@Reading</p>
                 <h2 class="section-title">Power</h2>
                 <dl class="kv">
-                    <div><dt>Main voltage</dt><dd class="detail-value">@Volts(_live?.Health is { } dc ? dc.DcVolts : _status?.MainVolts, _capabilities?.Charger, "F1")</dd></div>
-                    <div><dt>Battery</dt><dd class="detail-value">@Volts(_live?.Health is { } battery ? battery.BatteryVolts : _status?.BatteryVolts, _capabilities?.Battery, "F2")</dd></div>
+                    <Fact Label="Main voltage">@Volts(_live?.Health is { } dc ? dc.DcVolts : _status?.MainVolts, _capabilities?.Charger, "F1")</Fact>
+                    <Fact Label="Battery">@Volts(_live?.Health is { } battery ? battery.BatteryVolts : _status?.BatteryVolts, _capabilities?.Battery, Shell.IsReleasedApp ? "F2" : "F1")</Fact>
                 </dl>
                 <p class="small muted reading-time">@Reading</p>
                 @if (_mine is not null)
                 {
                     <h2 class="section-title">Other equipment</h2>
                     <dl class="kv">
-                        <div><dt>Lights</dt><dd class="disabled-value">@Unchecked(_capabilities?.Lights)</dd></div>
-                        <div><dt>Speaker</dt><dd class="disabled-value">@Unchecked(_capabilities?.Speaker)</dd></div>
-                        <div><dt>Wi-Fi</dt><dd>@(_capabilities?.Wifi == false ? "Not fitted" : Fresh ? (_status!.WifiConnected ? "Connected" : "Not connected") : "Unknown")</dd></div>
-                        <div><dt>Cellular</dt><dd class="disabled-value">@Modem(_capabilities?.Cellular)</dd></div>
+                        <Fact Label="Lights" Css="disabled-value">@Unchecked(_capabilities?.Lights)</Fact>
+                        <Fact Label="Speaker" Css="disabled-value">@Unchecked(_capabilities?.Speaker)</Fact>
+                        <Fact Label="Wi-Fi" Css="@null">@(_capabilities?.Wifi == false ? "Not fitted" : Fresh ? (_status!.WifiConnected ? "Connected" : "Not connected") : "Unknown")</Fact>
+                        <Fact Label="Cellular" Css="disabled-value">@Modem(_capabilities?.Cellular)</Fact>
                     </dl>
                     @if (_live?.Health is null)
                     {
@@ -221,11 +221,6 @@
                 </section>
             }
 
-            @if (_platform && !Shell.IsShell)
-            {
-                <TowerKeyPanel TowerId="DeviceId" Simulated="tower.Simulated" />
-            }
-
             @if (_reports.Count > 0)
             {
                 <section class="card">
@@ -260,23 +255,18 @@
                 <section class="card">
                     <h2>Tower record</h2>
                     <dl class="kv">
-                        <div><dt>Permanent ID</dt><dd>@file.PermanentId</dd></div>
-                        <div><dt>Hardware</dt><dd>@(file.HardwareVersion ?? "Not recorded")</dd></div>
-                        <div><dt>Firmware on record</dt><dd>@(file.FirmwareVersion ?? "Not recorded")</dd></div>
-                        <div><dt>Wi-Fi network</dt><dd>@(file.WifiNetwork ?? "Not recorded")</dd></div>
-                        <div><dt>Wi-Fi address</dt><dd>@(file.WifiAddress ?? "Not recorded")</dd></div>
-                        <div><dt>Registered</dt><dd>@(file.RegisteredAt is { } r ? Clock.Date(r) : "No key registered")</dd></div>
-                        <div><dt>Installed</dt><dd>@(file.InstalledAt is { } i ? Clock.Date(i) : "Not recorded")</dd></div>
-                        <div><dt>Last service</dt><dd>@(file.LastServiceAt is { } s ? Clock.Date(s) : "Not recorded")</dd></div>
-                        <div><dt>Last upload</dt><dd>@(file.LastUploadAt is { } u ? Clock.When(u) : "Never")</dd></div>
-                        <div><dt>Owner address</dt><dd>@(file.OwnerAddress ?? "Not recorded")</dd></div>
+                        <Fact Label="Permanent ID" Css="@null">@file.PermanentId</Fact>
+                        <Fact Label="Hardware" Css="@null" Value="@file.HardwareVersion" />
+                        <Fact Label="Firmware on record" Css="@null" Value="@file.FirmwareVersion" />
+                        <Fact Label="Wi-Fi network" Css="@null" Value="@file.WifiNetwork" />
+                        <Fact Label="Wi-Fi address" Css="@null" Value="@file.WifiAddress" />
+                        <Fact Label="Registered" Css="@null">@(file.RegisteredAt is { } r ? Clock.Date(r) : "No key registered")</Fact>
+                        <Fact Label="Installed" Css="@null">@(file.InstalledAt is { } i ? Clock.Date(i) : "Not recorded")</Fact>
+                        <Fact Label="Last service" Css="@null">@(file.LastServiceAt is { } s ? Clock.Date(s) : "Not recorded")</Fact>
+                        <Fact Label="Last upload" Css="@null">@(file.LastUploadAt is { } u ? Clock.When(u) : "Never")</Fact>
+                        <Fact Label="Owner address" Css="@null" Value="@file.OwnerAddress" />
                     </dl>
                 </section>
-            }
-
-            @if (_platform || _mine?.Role >= AccessRole.Administrator)
-            {
-                <RemotePanel TowerId="DeviceId" />
             }
 
             <section class="card section" id="events">
@@ -290,13 +280,9 @@
                     <ul class="rows">
                         @foreach (var alert in _events.Take(10))
                         {
-                            <li class="row">
-                                <span class="grow">
-                                    <b>@(alert.AlarmType == AlarmType.HighWaterAlarm ? "High water alarm" : "Flood warning")</b>
-                                    <span class="small muted">Started @Clock.When(alert.TriggeredAt)@(alert.ResolvedAt is { } ended ? $" · ended {Clock.When(ended)}" : "")</span>
-                                </span>
-                                <span class="badge @(alert.IsActive ? "alarm" : "plain")">@(alert.IsActive ? "Active" : "Ended")</span>
-                            </li>
+                            <AlertRow Heading="@Words.AlarmKind(alert.AlarmType)" Active="alert.IsActive">
+                                <span class="small muted">Started @Clock.When(alert.TriggeredAt)@(alert.ResolvedAt is { } ended ? $" · ended {Clock.When(ended)}" : "")</span>
+                            </AlertRow>
                         }
                     </ul>
                 }
@@ -343,21 +329,21 @@
                 <dl class="kv">
                     @if (!string.IsNullOrEmpty(tower.Location))
                     {
-                        <div><dt>Description</dt><dd>@tower.Location</dd></div>
+                        <Fact Label="Description" Css="@null">@tower.Location</Fact>
                     }
-                    <div><dt>Latitude</dt><dd>@tower.Latitude.ToString("F6")</dd></div>
-                    <div><dt>Longitude</dt><dd>@tower.Longitude.ToString("F6")</dd></div>
+                    <Fact Label="Latitude" Css="@null">@tower.Latitude.ToString("F6")</Fact>
+                    <Fact Label="Longitude" Css="@null">@tower.Longitude.ToString("F6")</Fact>
                     @if (Altitude is { } altitude)
                     {
-                        <div><dt>Altitude</dt><dd>@($"{altitude:F0} feet MSL")</dd></div>
+                        <Fact Label="Altitude" Css="@null">@($"{altitude:F0} feet MSL")</Fact>
                     }
                     @if (_open?.WaterElevation is { } water)
                     {
-                        <div><dt>Measured water level</dt><dd>@($"{water:F0} feet")</dd></div>
+                        <Fact Label="Measured water level" Css="@null">@($"{water:F0} feet")</Fact>
                     }
                     @if (Differential is { } difference)
                     {
-                        <div><dt>Water height differential</dt><dd>@($"{difference:F0} feet")</dd></div>
+                        <Fact Label="Water height differential" Css="@null">@($"{difference:F0} feet")</Fact>
                     }
                 </dl>
             </section>
@@ -369,17 +355,28 @@
                     <dl class="kv">
                         @if (_mine.Notes is not null)
                         {
-                            <div><dt>Notes</dt><dd>@_mine.Notes</dd></div>
+                            <Fact Label="Notes" Css="@null">@_mine.Notes</Fact>
                         }
                         @if (_mine.Owner is { } owner)
                         {
-                            <div><dt>Contact</dt><dd>@(owner.Name ?? "Not recorded")</dd></div>
-                            <div><dt>Phone</dt><dd>@(owner.Phone ?? "Not recorded")</dd></div>
-                            <div><dt>Email</dt><dd>@(owner.Email ?? "Not recorded")</dd></div>
+                            <Fact Label="Contact" Css="@null" Value="@owner.Name" />
+                            <Fact Label="Phone" Css="@null" Value="@owner.Phone" />
+                            <Fact Label="Email" Css="@null" Value="@owner.Email" />
                         }
                     </dl>
                 </section>
             }
+
+            @if (_platform && !Shell.IsShell)
+            {
+                <TowerKeyPanel TowerId="DeviceId" Simulated="tower.Simulated" />
+            }
+
+            @if (_platform || _mine?.Role >= AccessRole.Administrator)
+            {
+                <RemotePanel TowerId="DeviceId" />
+            }
+
         </div>
 
         @CloseButton
@@ -501,6 +498,9 @@
             _history = null;
         }
     }
+
+    // The released app keeps the words it shipped with.
+    private string SensorName => Shell.IsReleasedApp ? "Water Witch" : "Water sensor";
 
     // A wet sensor is always shown. "Clear" needs a recent report, and is only marked good for a fitted sensor.
     private (string Text, string Css) Sensor(bool? wet, string check) =>

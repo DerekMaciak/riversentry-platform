@@ -18,6 +18,9 @@ public sealed class ShellState(NavigationManager nav)
 
     public bool IsPlatformApp => IsShell && (_platformApp |= Asks("appv=2"));
 
+    /// <summary>Inside the app already in the stores, which keeps the screens and words it shipped with.</summary>
+    public bool IsReleasedApp => IsShell && !IsPlatformApp;
+
     private bool Asks(string what) => new Uri(nav.Uri).Query.Contains(what, StringComparison.OrdinalIgnoreCase);
 
     public string Href(string path)

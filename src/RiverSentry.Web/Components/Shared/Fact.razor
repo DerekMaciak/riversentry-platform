@@ -1,0 +1,10 @@
+@* One labelled value in a <dl class="kv">. A value nobody recorded says so: it is never blank or zero. *@
+<div><dt>@Label</dt><dd class="@Css">@if (ChildContent is not null) {@ChildContent} else {@(string.IsNullOrWhiteSpace(Value) ? Missing : Value)}</dd></div>
+
+@code {
+    [Parameter, EditorRequired] public string Label { get; set; } = "";
+    [Parameter] public string? Value { get; set; }
+    [Parameter] public string Missing { get; set; } = "Not recorded";
+    [Parameter] public string? Css { get; set; } = "detail-value";
+    [Parameter] public RenderFragment? ChildContent { get; set; }
+}

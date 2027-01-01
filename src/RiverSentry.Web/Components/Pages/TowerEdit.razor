@@ -6,16 +6,24 @@
 <PageFrame Phase="Phase" Stale="Stale" LoadedAt="LoadedAt" OnRetry="ReloadAsync" NotFoundTitle="Tower not found"
            BackPath="towers" BackText="Back to towers">
     <h1>Edit @_tower!.Name</h1>
-    <form class="card stack" @onsubmit="SaveAsync">
+    <form class="stack" @onsubmit="SaveAsync">
+        <section class="card stack">
+        <h2>The tower</h2>
         <label class="field"><span>Name</span><input @bind="_name" maxlength="200" required /></label>
         <label class="field"><span>Location description</span><input @bind="_location" maxlength="500" /></label>
         <label class="field"><span>Notes (only people with access see these)</span><textarea @bind="_notes" maxlength="2000"></textarea></label>
+        </section>
         @if (_mayPublish)
         {
+            <section class="card stack">
+            <h2>Who sees it</h2>
             <label class="check"><input type="checkbox" @bind="_public" /><span>Show this tower and its location to the public</span></label>
+            </section>
         }
         @if (_platform)
         {
+            <section class="card stack">
+            <h2>Family and type</h2>
             <label class="field">
                 <span>Family</span>
                 <select @bind="_family">
@@ -35,6 +43,7 @@
                     }
                 </select>
             </label>
+            </section>
         }
         <ActionNote Error="@ActionError" Done="@ActionDone" />
         <div class="actions">
