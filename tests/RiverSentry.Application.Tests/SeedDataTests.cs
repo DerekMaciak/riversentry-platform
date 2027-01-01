@@ -29,30 +29,30 @@ public class SeedDataTests
     {
         var familyNames = SeedData.GetFamilies().Select(f => f.Name).ToHashSet();
 
-        Assert.Contains("River Inn", familyNames);
-        Assert.Contains("Vista Camps", familyNames);
-        Assert.Contains("Criders Rodeo and Dancehall", familyNames);
-        Assert.Contains("Cypress Point", familyNames);
-        Assert.Contains("Camp La Junta", familyNames);
-        Assert.Contains("Camp Mystic", familyNames);
-        Assert.Contains("Waltonia", familyNames);
+        Assert.Contains("Drowsy Heron Inn", familyNames);
+        Assert.Contains("Starling Camps", familyNames);
+        Assert.Contains("Pickled Boot Dancehall", familyNames);
+        Assert.Contains("Mossback Point", familyNames);
+        Assert.Contains("Camp Quillfeather", familyNames);
+        Assert.Contains("Camp Amberlight", familyNames);
+        Assert.Contains("Willowmere", familyNames);
         Assert.Contains("Sandy Creek", familyNames);
-        Assert.Contains("Casa Bonita", familyNames);
-        Assert.Contains("Pawnee Path Tower", familyNames);
-        Assert.Contains("El Tambo", familyNames);
-        Assert.Contains("Sherman Mills Neighborhood", familyNames);
-        Assert.Contains("Texas Lions Camp", familyNames);
-        Assert.Contains("Hope House", familyNames);
-        Assert.Contains("Big Springs Youth Ranch", familyNames);
-        Assert.DoesNotContain("Johnston Residence", familyNames);
+        Assert.Contains("Casa Luneta", familyNames);
+        Assert.Contains("Quail Path Tower", familyNames);
+        Assert.Contains("El Farolito", familyNames);
+        Assert.Contains("Cobblewren Neighborhood", familyNames);
+        Assert.Contains("Camp Sunpetal", familyNames);
+        Assert.Contains("Kindle House", familyNames);
+        Assert.Contains("Tumbleseed Youth Ranch", familyNames);
+        Assert.DoesNotContain("Maplewink Residence", familyNames);
         Assert.Equal(27, familyNames.Count);
     }
 
     [Fact]
-    public void GetDevices_RemovesCampMysticGuadalupeTowersOmittedFromUpdatedSpreadsheet()
+    public void GetDevices_RemovesCampAmberlightGuadalupeTowersOmittedFromUpdatedSpreadsheet()
     {
         var guadalupeFamilyId = SeedData.GetFamilies()
-            .Single(f => f.Name == "Camp Mystic Guadalupe")
+            .Single(f => f.Name == "Camp Amberlight Guadalupe")
             .Id;
 
         var guadalupeDevices = SeedData.GetDevices()
@@ -72,16 +72,16 @@ public class SeedDataTests
         var families = SeedData.GetFamilies().ToDictionary(f => f.Name, f => f.Id);
         var devices = SeedData.GetDevices();
 
-        Assert.Equal(["Sherman", "Joan"], devices
-            .Where(d => d.FamilyId == families["Sherman Mills Neighborhood"])
+        Assert.Equal(["Cobble", "Wren"], devices
+            .Where(d => d.FamilyId == families["Cobblewren Neighborhood"])
             .Select(d => d.Name));
-        Assert.Equal(["Pawnee Path Tower"], devices
-            .Where(d => d.FamilyId == families["Pawnee Path Tower"])
+        Assert.Equal(["Quail Path Tower"], devices
+            .Where(d => d.FamilyId == families["Quail Path Tower"])
             .Select(d => d.Name));
-        Assert.Equal(["El Tambo"], devices
-            .Where(d => d.FamilyId == families["El Tambo"])
+        Assert.Equal(["El Farolito"], devices
+            .Where(d => d.FamilyId == families["El Farolito"])
             .Select(d => d.Name));
-        Assert.Equal(["Asher Acres"], devices
+        Assert.Equal(["Plumtree Acres"], devices
             .Where(d => d.FamilyId == families["Sandy Creek"])
             .Select(d => d.Name));
 
@@ -91,12 +91,12 @@ public class SeedDataTests
         Assert.Equal(875.01, sandyCreek.Elevation);
         Assert.Equal(867.774, sandyCreek.WaterElevation);
 
-        var cypressPoint = devices.Single(d => d.FamilyId == families["Cypress Point"]);
+        var cypressPoint = devices.Single(d => d.FamilyId == families["Mossback Point"]);
         Assert.Equal(1722.067, cypressPoint.Elevation);
         Assert.Equal(1693.215, cypressPoint.WaterElevation);
 
         var bigSprings = devices
-            .Where(d => d.FamilyId == families["Big Springs Youth Ranch"])
+            .Where(d => d.FamilyId == families["Tumbleseed Youth Ranch"])
             .ToArray();
         var expectedBigSprings = new[]
         {

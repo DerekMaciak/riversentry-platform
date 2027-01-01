@@ -21,7 +21,7 @@ namespace RiverSentry.Infrastructure.Migrations
                 keyColumn: "Id",
                 keyValue: new Guid("11111111-1111-1111-1111-111111111123"),
                 columns: new[] { "Description", "Name" },
-                values: new object[] { "El Tambo location", "El Tambo" });
+                values: new object[] { "El Farolito location", "El Farolito" });
 
             migrationBuilder.InsertData(
                 table: "Families",
@@ -42,12 +42,12 @@ namespace RiverSentry.Infrastructure.Migrations
                 keyColumn: "Id",
                 keyValue: new Guid("11111111-1111-1111-1111-111111111123"),
                 columns: new[] { "Description", "Name" },
-                values: new object[] { "El Tambo Torre location", "El Tambo Torre" });
+                values: new object[] { "El Farolito Torre location", "El Farolito Torre" });
 
             migrationBuilder.InsertData(
                 table: "Families",
                 columns: new[] { "Id", "Address", "ContactEmail", "ContactPhone", "CreatedAt", "Description", "IsActive", "LogoUrl", "Name", "WebsiteUrl" },
-                values: new object[] { new Guid("11111111-1111-1111-1111-111111111120"), null, null, null, new DateTime(2024, 2, 1, 0, 0, 0, 0, DateTimeKind.Utc), "Johnston Residence location", true, null, "Johnston Residence", null });
+                values: new object[] { new Guid("11111111-1111-1111-1111-111111111120"), null, null, null, new DateTime(2024, 2, 1, 0, 0, 0, 0, DateTimeKind.Utc), "Maplewink Residence location", true, null, "Maplewink Residence", null });
         }
     }
 }
