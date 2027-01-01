@@ -101,7 +101,7 @@ await StartupRetry.RunAsync(async () =>
     using var scope = app.Services.CreateScope();
     var db = scope.ServiceProvider.GetRequiredService<RiverSentryDbContext>();
     await db.Database.MigrateAsync();
-    await DatabaseSeeder.SeedAsync(db, app.Logger, renameExisting:
+    await DatabaseSeeder.SeedAsync(db, app.Logger, developmentSystem:
         DemoGate.IsDevelopmentSystem(app.Configuration["WEBSITE_SITE_NAME"], app.Environment));
     await SimulatedTowers.ApplyAsync(db, app.Configuration[SimulatedTowers.Setting], app.Logger);
 }, StartupRetry.DefaultDelays, app.Logger);

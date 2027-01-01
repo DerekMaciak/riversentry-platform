@@ -86,8 +86,8 @@ public class SeedDataTests
             .Select(d => d.Name));
 
         var sandyCreek = devices.Single(d => d.FamilyId == families["Sandy Creek"]);
-        Assert.Equal(30.57968091, sandyCreek.Latitude);
-        Assert.Equal(-97.96548555, sandyCreek.Longitude);
+        Assert.Equal(29.8545056, sandyCreek.Latitude);
+        Assert.Equal(-98.4081797, sandyCreek.Longitude);
         Assert.Equal(875.01, sandyCreek.Elevation);
         Assert.Equal(867.774, sandyCreek.WaterElevation);
 
@@ -100,10 +100,10 @@ public class SeedDataTests
             .ToArray();
         var expectedBigSprings = new[]
         {
-            new { Name = "Tower 1", Latitude = 29.8426466, Longitude = -99.66659492, Elevation = 1784.73 },
-            new { Name = "Tower 2", Latitude = 29.84253731, Longitude = -99.66618247, Elevation = 1782.693 },
-            new { Name = "Tower 3", Latitude = 29.83547662, Longitude = -99.66124847, Elevation = 1790.257 },
-            new { Name = "Tower 4", Latitude = 29.83306937, Longitude = -99.6612482, Elevation = 1787.377 },
+            new { Name = "Tower 1", Latitude = 29.9552617, Longitude = -98.9143128, Elevation = 1784.73 },
+            new { Name = "Tower 2", Latitude = 29.9550352, Longitude = -98.9138277, Elevation = 1782.693 },
+            new { Name = "Tower 3", Latitude = 29.9548254, Longitude = -98.9133696, Elevation = 1790.257 },
+            new { Name = "Tower 4", Latitude = 29.9547268, Longitude = -98.9127814, Elevation = 1787.377 },
         };
 
         Assert.Equal(expectedBigSprings.Length, bigSprings.Length);
