@@ -63,7 +63,7 @@ public sealed class DemoScreenTests(DemoSiteFixture site, Xunit.Abstractions.ITe
             await using var during = await site.OpenPageAsync(Viewport.Phone, Role.Admin, scheme: scheme);
             foreach (var (path, ready) in new[]
                      {
-                         ("/", ".rv-alarm.sim"), ("/monitor", ".monitor-row"), ("/alarms", ".alarm-banner"),
+                         ("/", ".rv-alarm.sim"), ("/monitor", ".rv-alarm.sim"), ("/alarms", ".alarm-banner"),
                          ("/towers", ".tower-row")
                      })
             {
@@ -78,7 +78,7 @@ public sealed class DemoScreenTests(DemoSiteFixture site, Xunit.Abstractions.ITe
         var kettle = DemoData.Id(1, 11);
         (string Name, string Path, string Ready)[] screens =
         [
-            ("overview", "/", ".counts"), ("monitor", "/monitor", ".monitor-row"),
+            ("overview", "/", ".counts"), ("monitor", "/monitor", ".counts"),
             ("wall", "/monitor?view=wall", ".monitor-row"), ("towers", "/towers", ".tower-row"),
             ("map", "/map", ".tower-row"), ("alarms", "/alarms", ".alarm-banner"),
             ("family-180", $"/families/{opal}", ".tower-row"), ("follow", $"/families/{kettle}/follow", ".follow-rule"),

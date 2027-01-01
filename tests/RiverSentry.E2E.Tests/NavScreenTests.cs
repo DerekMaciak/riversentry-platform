@@ -241,12 +241,12 @@ public class NavScreenTests(SiteFixture site)
         var box = page.GetByRole(AriaRole.Combobox, new() { Name = "Find a module" });
         await Expect(box).ToBeFocusedAsync();
         await box.FillAsync("third party");
-        await Expect(page.GetByRole(AriaRole.Option)).ToHaveCountAsync(1);
-        await Expect(page.GetByRole(AriaRole.Option)).ToContainTextAsync("Licensed clients");
+        await Expect(page.Locator("#rs-search").GetByRole(AriaRole.Option)).ToHaveCountAsync(1);
+        await Expect(page.Locator("#rs-search").GetByRole(AriaRole.Option)).ToContainTextAsync("Licensed clients");
         await box.FillAsync("tow");
-        await Expect(page.GetByRole(AriaRole.Option).First).ToContainTextAsync("Towers");
+        await Expect(page.Locator("#rs-search").GetByRole(AriaRole.Option).First).ToContainTextAsync("Towers");
         await page.Keyboard.PressAsync("ArrowDown");
-        await Expect(page.GetByRole(AriaRole.Option).Nth(1)).ToHaveAttributeAsync("aria-selected", "true");
+        await Expect(page.Locator("#rs-search").GetByRole(AriaRole.Option).Nth(1)).ToHaveAttributeAsync("aria-selected", "true");
         await ShotAsync(page, $"search-{size}");
         await Accessibility.AssertAsync(page, "search, dark", "#rs-search");
         await page.Keyboard.PressAsync("Escape");
@@ -254,7 +254,7 @@ public class NavScreenTests(SiteFixture site)
 
         await page.GetByRole(AriaRole.Button, new() { Name = "Search modules" }).ClickAsync();
         await box.FillAsync("who did what");
-        await Expect(page.GetByRole(AriaRole.Option)).ToHaveCountAsync(1);
+        await Expect(page.Locator("#rs-search").GetByRole(AriaRole.Option)).ToHaveCountAsync(1);
         await box.PressAsync("Enter");
         await Expect(page).ToHaveURLAsync(new System.Text.RegularExpressions.Regex("/audit$"));
         await Expect(box).ToBeHiddenAsync();
@@ -270,7 +270,7 @@ public class NavScreenTests(SiteFixture site)
 
         await page.Keyboard.PressAsync("Control+k");
         await page.GetByRole(AriaRole.Combobox).FillAsync("licensed");
-        await Expect(page.GetByRole(AriaRole.Option)).ToHaveCountAsync(0);
+        await Expect(page.Locator("#rs-search").GetByRole(AriaRole.Option)).ToHaveCountAsync(0);
         await Expect(page.GetByText("No module matches.")).ToBeVisibleAsync();
     }
 

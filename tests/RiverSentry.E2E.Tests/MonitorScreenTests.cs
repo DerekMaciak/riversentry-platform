@@ -45,6 +45,8 @@ public class MonitorScreenTests(SiteFixture site)
         await Expect(page.Locator("[data-tile=armed]")).ToContainTextAsync("not report");
         await ShotAsync(page, $"monitor-{viewport}");
 
+        // On a phone the towers are in the sheet at the bottom.
+        await RoleScreenTests.OpenSheetAsync(page);
         await page.Locator(".monitor-filters summary").ClickAsync();
         await page.GetByLabel("Search", new() { Exact = true }).FillAsync("private house");
         await Expect(page.Locator(".monitor-row")).ToHaveCountAsync(1);

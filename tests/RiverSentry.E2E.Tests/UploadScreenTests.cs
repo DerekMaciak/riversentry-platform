@@ -77,6 +77,7 @@ public class UploadScreenTests(SiteFixture site) : IClassFixture<SiteFixture>
                 await view.Page.GotoAsync(path);
                 await RoleScreenTests.Settled(view.Page);
                 await Expect(view.Page.GetByText(expected).First).ToBeVisibleAsync();
+                await RoleScreenTests.OpenSheetAsync(view.Page);
                 foreach (var details in await view.Page.Locator(".incident details > summary").AllAsync())
                     await details.ClickAsync();
                 await view.AssertHealthyAsync();

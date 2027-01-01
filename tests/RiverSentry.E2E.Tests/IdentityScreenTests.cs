@@ -71,6 +71,7 @@ public class IdentityScreenTests(SiteFixture site) : IClassFixture<SiteFixture>
         {
             await admin.Page.GotoAsync(path);
             await RoleScreenTests.Settled(admin.Page);
+            await RoleScreenTests.OpenSheetAsync(admin.Page);
             var row = admin.Page.Locator("li.row").Filter(new() { HasText = "E2E unregistered" })
                 .Filter(new() { HasText = "Not registered yet" }).Filter(new() { HasText = "High water alarm" });
             await Expect(row.First).ToBeVisibleAsync();

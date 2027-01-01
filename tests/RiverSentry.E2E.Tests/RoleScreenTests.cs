@@ -92,6 +92,13 @@ public class RoleScreenTests(SiteFixture site)
         Assert.True(problems.Count == 0, string.Join("\n", problems.Distinct()));
     }
 
+    /// <summary>The map page on a narrow screen keeps its towers in a sheet at the bottom; opens it, if there.</summary>
+    public static async Task OpenSheetAsync(Microsoft.Playwright.IPage page)
+    {
+        var grip = page.Locator(".rv-grip");
+        if (await grip.IsVisibleAsync()) await grip.ClickAsync();
+    }
+
     internal static async Task Settled(IPage page)
     {
         await Expect(page.Locator("main h1").First).ToBeVisibleAsync();
