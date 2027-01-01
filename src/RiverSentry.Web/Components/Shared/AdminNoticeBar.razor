@@ -4,6 +4,7 @@
 @inject NavigationManager Nav
 @inject ShellState Shell
 @inject ClientClock Clock
+@inject LiveCircuit Circuit
 
 @* Above every page for an administrator until each has said they saw it. *@
 @if (_notices.Count > 0)
@@ -106,7 +107,8 @@
         using var timer = new PeriodicTimer(TimeSpan.FromSeconds(30));
         try
         {
-            while (await timer.WaitForNextTickAsync(_closed.Token)) await RefreshAsync();
+            while (await timer.WaitForNextTickAsync(_closed.Token))
+                if (Circuit.Connected) await RefreshAsync();
         }
         catch (Exception ex) when (ex is OperationCanceledException or ObjectDisposedException)
         {

@@ -4,7 +4,7 @@
 <PageTitle>Who sets off whom - River Sentry</PageTitle>
 
 <PageFrame Phase="Phase" Stale="Stale" LoadedAt="LoadedAt" OnRetry="ReloadAsync" LoadingTitle="Loading the river map…">
-    <h1>River map: who sets off whom</h1>
+    <PageHeader Title="River map: who sets off whom" />
     <div class="actions" role="group" aria-label="Mode">
         <button type="button" class="btn @(_editing ? "" : "primary")" aria-pressed="@(_editing ? "false" : "true")" @onclick="() => _editing = false">What if this gets wet?</button>
         <button type="button" class="btn @(_editing ? "primary" : "")" aria-pressed="@(_editing ? "true" : "false")" @onclick="() => _editing = true">Edit connections</button>

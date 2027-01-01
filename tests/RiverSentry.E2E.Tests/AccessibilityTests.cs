@@ -33,7 +33,7 @@ public class AccessibilityTests(SiteFixture site)
         ["/device-types"] = "/device-types", ["/device/{DeviceId:guid}"] = "/device/{tower}",
         ["/devices"] = "/devices", ["/Error"] = "/Error", ["/events"] = "/events", ["/families"] = "/families",
         ["/families/{Id:guid}"] = "/families/{family}", ["/families/{Id:guid}/follow"] = "/families/{family}/follow",
-        ["/following"] = "/following", ["/issues"] = "/issues", ["/issues/{Id:guid}"] = "/issues/{none}",
+        ["/following"] = "/following", ["/help"] = "/help", ["/issues"] = "/issues", ["/issues/{Id:guid}"] = "/issues/{none}",
         ["/report"] = "/report", ["/locations"] = "/locations", ["/maintenance"] = "/maintenance",
         ["/map"] = "/map", ["/monitor"] = "/monitor", ["/more"] = "/more", ["/not-found"] = "/not-found",
         ["/notifications"] = "/notifications", ["/phone-credentials"] = "/phone-credentials",

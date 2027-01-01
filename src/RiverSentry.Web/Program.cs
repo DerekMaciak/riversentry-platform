@@ -45,7 +45,11 @@ builder.Services.AddSignalR(options =>
 
 // API clients — the website reaches data only through the River Sentry API
 var apiBaseUrl = new Uri(builder.Configuration["Api:BaseUrl"] ?? "http://localhost:5217");
-builder.Services.AddHttpClient<IRiverSentryApiClient, RiverSentryApiClient>(client => client.BaseAddress = apiBaseUrl);
+// Parts of a page asking the same thing at the same moment share one request (ReadCache).
+var reads = new ReadCache();
+builder.Services.AddSingleton(reads);
+builder.Services.AddHttpClient<IRiverSentryApiClient, RiverSentryApiClient>(client => client.BaseAddress = apiBaseUrl)
+    .AddHttpMessageHandler(reads.Handler);
 builder.Services.AddHttpClient(ApiErrorSink.ClientName, client =>
 {
     client.BaseAddress = apiBaseUrl;
@@ -55,18 +59,32 @@ builder.Services.AddHttpClient(PlatformApi.ClientName, client =>
 {
     client.BaseAddress = apiBaseUrl;
     client.Timeout = TimeSpan.FromSeconds(30);
-});
+}).AddHttpMessageHandler(reads.Handler);
 
 builder.Services.AddMemoryCache();
 builder.Services.AddSingleton<LiveUpdates>();
 builder.Services.AddHostedService(s => s.GetRequiredService<LiveUpdates>());
 builder.Services.AddSingleton<PublicData>();
 builder.Services.AddScoped<PlatformApi>();
+// Pages whose browser has gone stop reading until it is back.
+builder.Services.AddScoped<LiveCircuit>();
+builder.Services.AddScoped<CircuitHandler>(s => s.GetRequiredService<LiveCircuit>());
 builder.Services.AddScoped<Session>();
+builder.Services.AddSingleton<RiverSentry.Help.HelpService>();
+builder.Services.AddScoped<HelpPanelState>();
+// The assistant is a separate service. Without Assistant:Url the site says it is not available.
+builder.Services.AddHttpClient(AssistantClient.ClientName, client =>
+{
+    if (Uri.TryCreate(builder.Configuration["Assistant:Url"]?.TrimEnd('/') + "/", UriKind.Absolute, out var url))
+        client.BaseAddress = url;
+    client.Timeout = TimeSpan.FromSeconds(100);
+});
+builder.Services.AddScoped<AssistantClient>();
 builder.Services.AddScoped<TowerData>();
 builder.Services.AddScoped<ShellState>();
 builder.Services.AddScoped<ClientClock>();
 builder.Services.AddScoped<PageInfo>();
+builder.Services.AddScoped<Toasts>();
 
 // Data maintenance controls (MudBlazor), used by the /admin pages only
 builder.Services.AddRsAdminUi();

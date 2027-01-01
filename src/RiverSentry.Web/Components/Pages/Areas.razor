@@ -4,7 +4,7 @@
 <PageTitle>Areas - River Sentry</PageTitle>
 
 <PageFrame Phase="Phase" Stale="Stale" LoadedAt="LoadedAt" OnRetry="ReloadAsync">
-    <div class="pagehead"><h1>Areas</h1><span class="badge plain">@_areas.Count</span></div>
+    <PageHeader Title="Areas" Count="_areas.Count" />
     <section class="card">
         @if (_areas.Count == 0)
         {

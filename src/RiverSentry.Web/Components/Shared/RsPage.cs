@@ -25,6 +25,7 @@ public abstract class RsPage : ComponentBase, IDisposable
     [Inject] private LiveUpdates Updates { get; set; } = default!;
     [Inject] private LastFailure Failure { get; set; } = default!;
     [Inject] private ILoggerFactory Loggers { get; set; } = default!;
+    [Inject] private LiveCircuit Circuit { get; set; } = default!;
 
     protected LoadPhase Phase { get; private set; } = LoadPhase.Loading;
 
@@ -72,33 +73,19 @@ public abstract class RsPage : ComponentBase, IDisposable
     /// <summary>Read again as soon as towers upload something.</summary>
     protected virtual bool Live => false;
 
-    private const int LiveGapMilliseconds = 3000; // uploads come in bursts
     private bool _listening;
-    private int _pending;
+    private ReloadPacer? _pacer;
 
     private void OnTowersChanged()
     {
-        if (Interlocked.Exchange(ref _pending, 1) == 1) return;
-        _ = ReadSoonAsync();
+        if (Circuit.Connected) _pacer?.Changed();
     }
 
-    private async Task ReadSoonAsync()
+    private Task ReadChangedAsync() => InvokeAsync(async () =>
     {
-        try
-        {
-            await Task.Delay(LiveGapMilliseconds / 3, _closed.Token);
-            await InvokeAsync(async () =>
-            {
-                Interlocked.Exchange(ref _pending, 0);
-                if (Phase is LoadPhase.Ready or LoadPhase.Failed) await ReloadAsync();
-                StateHasChanged();
-            });
-            await Task.Delay(LiveGapMilliseconds, _closed.Token);
-        }
-        catch (Exception ex) when (ex is OperationCanceledException or ObjectDisposedException)
-        {
-        }
-    }
+        if (Phase is LoadPhase.Ready or LoadPhase.Failed) await ReloadAsync();
+        StateHasChanged();
+    });
 
     /// <summary>What the page is showing; a change loads it again from the start.</summary>
     protected virtual string Key => "";
@@ -116,9 +103,11 @@ public abstract class RsPage : ComponentBase, IDisposable
         Tell();
         await ReloadAsync();
         if (first && RefreshEvery is { } every) _ = RepeatAsync(every);
+        if (first && (Live || RefreshEvery is not null) && RendererInfo.IsInteractive) Circuit.Reconnected += OnReconnected;
         // Not while prerendering: that copy of the page is never refreshed.
         if (first && Live && !_listening && RendererInfo.IsInteractive)
         {
+            _pacer = new ReloadPacer(ReadChangedAsync, _closed.Token);
             Updates.Changed += OnTowersChanged;
             _listening = true;
         }
@@ -191,17 +180,21 @@ public abstract class RsPage : ComponentBase, IDisposable
         StateHasChanged();
     }
 
+    private Task RefreshAsync() => InvokeAsync(async () =>
+    {
+        if (Phase is LoadPhase.Ready or LoadPhase.Failed) await ReloadAsync();
+        StateHasChanged();
+    });
+
+    private void OnReconnected() => _ = RefreshAsync();
+
     private async Task RepeatAsync(TimeSpan every)
     {
         using var timer = new PeriodicTimer(every);
         try
         {
             while (await timer.WaitForNextTickAsync(_closed.Token))
-                await InvokeAsync(async () =>
-                {
-                    if (Phase is LoadPhase.Ready or LoadPhase.Failed) await ReloadAsync();
-                    StateHasChanged();
-                });
+                if (Circuit.Connected) await RefreshAsync();
         }
         catch (Exception ex) when (ex is OperationCanceledException or ObjectDisposedException)
         {
@@ -211,6 +204,7 @@ public abstract class RsPage : ComponentBase, IDisposable
     public virtual void Dispose()
     {
         if (_listening) Updates.Changed -= OnTowersChanged;
+        Circuit.Reconnected -= OnReconnected;
         _closed.Cancel();
         GC.SuppressFinalize(this);
     }

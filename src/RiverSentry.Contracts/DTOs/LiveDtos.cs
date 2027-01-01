@@ -1,5 +1,6 @@
 using System.ComponentModel.DataAnnotations;
 using System.Text.Json.Serialization;
+using RiverSentry.Domain.Enums;
 
 namespace RiverSentry.Contracts.DTOs.V1;
 
@@ -91,3 +92,16 @@ public sealed class RegisterTowerRequest
     /// <summary>A made-up tower for testing: always private.</summary>
     public bool IsSimulated { get; set; }
 }
+
+/// <summary>Only what is sounding now among the caller's towers, for the line under the header.</summary>
+public sealed record ActiveAlarmsDto(IReadOnlyList<AlarmTowerDto> Towers, IReadOnlyList<ActiveIncidentDto> Incidents);
+
+/// <param name="State">A tower whose own state is an alarm, however old its last report.</param>
+public sealed record AlarmTowerDto(
+    Guid Id, string Name,
+    [property: JsonConverter(typeof(JsonStringEnumConverter<DeviceState>))] DeviceState State);
+
+/// <param name="Towers">Those of the incident that are sounding now and that the caller may see.</param>
+public sealed record ActiveIncidentDto(string Title, bool Drill, IReadOnlyList<ActiveIncidentTowerDto> Towers);
+
+public sealed record ActiveIncidentTowerDto(Guid Id, string Name);

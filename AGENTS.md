@@ -1,5 +1,7 @@
 # RiverSentry Platform — agent instructions
 
+Performance work, new polling, live reads and tower lists follow `.claude/skills/performance/SKILL.md`: measure first, and never trade truthful alarm state for speed.
+
 UI work follows `.claude/skills/ui-standard/SKILL.md`: shared controls, no duplicated UI code (audit: `docs/ui-audit.md`).
 
 ## Mobile app compatibility (active constraint)

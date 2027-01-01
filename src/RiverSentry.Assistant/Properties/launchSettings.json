@@ -1,0 +1,13 @@
+{
+  "profiles": {
+    "RiverSentry.Assistant": {
+      "commandName": "Project",
+      "applicationUrl": "http://localhost:5230",
+      "environmentVariables": {
+        "ASPNETCORE_ENVIRONMENT": "Development",
+        "Assistant__PlatformUrl": "http://localhost:5217",
+        "Assistant__Provider": "StandIn"
+      }
+    }
+  }
+}

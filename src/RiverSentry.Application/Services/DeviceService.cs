@@ -26,7 +26,7 @@ public class DeviceService
 
     public async Task<IReadOnlyList<DeviceDto>> GetAllDevicesAsync(CancellationToken ct = default)
     {
-        var devices = await _deviceRepo.GetAllAsync(ct);
+        var devices = await _deviceRepo.GetListedAsync(_listing.Listed, ct);
         return devices.Where(_listing.Lists).Select(MapToDto).ToList();
     }
 
@@ -53,7 +53,7 @@ public class DeviceService
 
     public async Task<IReadOnlyList<MapMarkerDto>> GetMapMarkersAsync(CancellationToken ct = default)
     {
-        var devices = await _deviceRepo.GetAllAsync(ct);
+        var devices = await _deviceRepo.GetListedAsync(_listing.Listed, ct);
         return devices.Where(_listing.Lists).Select(d => new MapMarkerDto
         {
             DeviceId = d.Id,

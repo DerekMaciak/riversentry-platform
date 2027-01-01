@@ -22,10 +22,14 @@
     --shadow-1: 0 1px 2px rgba(10, 31, 61, .10), 0 1px 3px rgba(10, 31, 61, .08);
 }
 
-/* The application rail: "Administration", bold when it is where you are, whole on one line even in a very wide
-   face (Verdana) and beside a scroll bar. In rem, so larger text widens it too. Wider letter spacing than that wraps
-   the name; it is never cut off. */
-:root[data-look] .app { --rail: 7rem; }
+/* The application rail and the module list, no wider than their names need. "Notifications", bold when it is where
+   you are, is whole on one line even in a very wide face (Verdana): so the names have the rail's full width, and it
+   scrolls without a scroll bar taking from that. In rem, so larger text widens both. Wider letter spacing than that
+   wraps a name; it is never cut off. */
+:root[data-look] .app { --rail: 5.25rem; --pane: 13rem; }
+:root[data-look] .nav-rail { scrollbar-width: none; }
+:root[data-look] .nav-rail li { padding: 0; }
+:root[data-look] .app-button[aria-current]::before { left: 0; }
 :root[data-look] .app-button span { max-width: 100%; white-space: normal; overflow-wrap: anywhere; }
 
 /* Type: four levels. */
@@ -49,6 +53,36 @@
 /* Page head: title left, actions right. */
 :root[data-look] .pagehead { min-height: 48px; }
 :root[data-look] .pagehead h1 { margin-right: auto; }
+/* The page's own bar (PageHeader): icon and name, then actions, then how current it is at the far right. */
+:root[data-look] .pagebar { justify-content: flex-start; column-gap: var(--space-3); padding-bottom: var(--space-2); border-bottom: 1px solid var(--line); }
+:root[data-look] .pagebar > .ic { flex: none; width: 24px; height: 24px; color: var(--accent); }
+:root[data-look] .pagebar h1 { margin: 0; min-width: 0; }
+:root[data-look] .pagebar .page-actions { display: flex; flex-wrap: wrap; align-items: center; justify-content: flex-end; gap: var(--space-2); margin-left: auto; }
+:root[data-look] .pagebar .page-actions > .actions { margin: 0; }
+:root[data-look] .pagebar .upd { flex: none; margin-left: auto; }
+:root[data-look] .pagebar .page-actions + .upd { margin-left: 0; }
+:root[data-look] .pagebar .upd .icon { width: 1em; height: 1em; margin-right: var(--space-1, 4px); vertical-align: -.15em; }
+@media (max-width: 699px) {
+    /* One line for the name and its time; actions go under it. */
+    :root[data-look] .pagebar { min-height: 0; column-gap: var(--space-2); }
+    :root[data-look] .pagebar h1 { flex: 1 1 0; }
+    :root[data-look] .pagebar .page-actions { order: 1; flex: 1 1 100%; justify-content: flex-start; margin: 0; }
+    :root[data-look] .pagebar .page-actions + .upd { margin-left: auto; }
+}
+
+/* A page with a data table, in a window with room for it: the table takes the height that is left and scrolls in
+   itself, its headings and pager always in sight. Smaller windows (phones, 200% zoom) scroll as a page. */
+@media (min-width: 700px) and (min-height: 720px) {
+    :root[data-look] .app:has(.rs-grid) { height: 100vh; height: 100dvh; }
+    :root[data-look] .app:has(.rs-grid) > .content { min-height: 0; overflow-y: auto; }
+    :root[data-look] .app:has(.rs-grid) > .content > * { flex-shrink: 0; }
+    :root[data-look] .app:has(.rs-grid) > .content > .rs-mud { display: flex; flex-direction: column; flex: 1 1 0; min-height: 30rem; }
+    :root[data-look] .app:has(.rs-grid) .rs-mud > * { flex-shrink: 0; }
+    :root[data-look] .app:has(.rs-grid) .rs-mud > .rs-grid { display: flex; flex-direction: column; flex: 1 1 0; min-height: 0; }
+    :root[data-look] .app:has(.rs-grid) .rs-grid > * { flex-shrink: 0; }
+    :root[data-look] .app:has(.rs-grid) .rs-grid > .mud-table { display: flex; flex-direction: column; flex: 1 1 0; min-height: 14rem; }
+    :root[data-look] .app:has(.rs-grid) .rs-grid .mud-table-container { flex: 1 1 0; min-height: 0; overflow: auto; }
+}
 
 /* Buttons */
 :root[data-look] :is(.btn, .chip) { border-radius: var(--radius-control); }
@@ -116,8 +150,29 @@
     :root[data-look] .count { padding: var(--space-2) var(--space-3); }
 }
 
+/* A success message (ToastHost), in the top bar's free space: it covers nothing. It appears without movement. */
+:root[data-look] .app-header .toasts { display: flex; justify-content: center; }
+:root[data-look] .toast { display: flex; align-items: center; gap: var(--space-2); max-width: 100%; min-width: 0; padding-left: var(--space-3); background: var(--surface); color: var(--text); border: 2px solid var(--ok); border-radius: 10px; font-size: .875rem; line-height: 1.3; }
+:root[data-look] .toast span { min-width: 0; padding: 4px 0; overflow-wrap: break-word; }
+:root[data-look] .toast button { flex: none; display: inline-flex; align-items: center; justify-content: center; min-width: 44px; min-height: 44px; padding: 0; background: none; border: 0; border-radius: 8px; color: inherit; cursor: pointer; }
+@media (max-width: 699px) {
+    :root[data-look] .toast { gap: 0; padding-left: 6px; font-size: .75rem; }
+}
+
+/* Busy: a turning ring beside the words that say what is being done (Spinner, and the first "Loading…"). */
+:root[data-look] .spinner, :root[data-look] #rs-starting::before { display: inline-block; flex: none; width: 1em; height: 1em; box-sizing: border-box; margin-right: var(--space-2); vertical-align: -.15em; border: 2px solid var(--accent); border-right-color: transparent; border-radius: 50%; animation: rs-spin .8s linear infinite; }
+:root[data-look] #rs-starting::before { content: "" / ""; }
+@keyframes rs-spin { to { transform: rotate(360deg); } }
+
+/* On a short page the copyright line is at the bottom of the window; on a long one it follows the content. */
+:root[data-look] .app:not(.shell) { display: flex; flex-direction: column; min-height: 100vh; min-height: 100dvh; }
+:root[data-look] .app:not(.shell) > .content { flex: 1 0 auto; }
+:root[data-look] .app:not(.shell) .app-footer { margin-top: auto; }
+
 @media (prefers-reduced-motion: reduce) {
     :root[data-look] * { transition: none !important; }
+    /* Still, and dotted: a mark that does not look like a stopped ring. */
+    :root[data-look] .spinner, :root[data-look] #rs-starting::before { animation: none; border: 2px dotted var(--accent); }
 }
 
 /* A type without a picture, in a table: the icon alone (its name is on the image's label). */

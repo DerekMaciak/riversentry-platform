@@ -1,9 +1,14 @@
+@inject Toasts Toasts
+@inject ShellState Shell
+
+@* What came of the person's own action. An error stays here, by the action. With Toast, a success is said in the
+   top bar instead (website only): not for anything a tower has still to confirm. *@
 @if (Error is not null)
 {
     <p class="form-error" role="alert">@Error</p>
     <ReportHint Reference="@ReportLinks.In(Error)" ShowReference="false" />
 }
-else if (Done is not null)
+else if (Done is not null && !Toasted)
 {
     <p class="form-ok" role="status">@Done</p>
 }
@@ -11,4 +16,16 @@ else if (Done is not null)
 @code {
     [Parameter] public string? Error { get; set; }
     [Parameter] public string? Done { get; set; }
+    [Parameter] public bool Toast { get; set; }
+
+    private string? _said;
+
+    private bool Toasted => Toast && !Shell.IsShell;
+
+    protected override void OnParametersSet()
+    {
+        var say = Toasted && Error is null ? Done : null;
+        if (say is not null && say != _said) Toasts.Show(say);
+        _said = say;
+    }
 }

@@ -38,6 +38,16 @@ public sealed class PlatformApi(
         return response.StatusCode == HttpStatusCode.NoContent ? default : await response.Content.ReadFromJsonAsync<T>();
     }
 
+    /// <summary>
+    /// Asks the API now, past what <see cref="ReadCache"/> holds: for when something is missing from a held list,
+    /// which may only be because it was added a moment ago from somewhere else.
+    /// </summary>
+    public async Task<T> GetFreshAsync<T>(string path)
+    {
+        using var response = await SendRawAsync(HttpMethod.Get, path, null, fresh: true);
+        return (await response.Content.ReadFromJsonAsync<T>())!;
+    }
+
     /// <summary>For a change that may answer with nothing (204) or with something to follow.</summary>
     public async Task<T?> SendForOptionalAsync<T>(HttpMethod method, string path)
     {
@@ -68,27 +78,13 @@ public sealed class PlatformApi(
         using var response = await SendRawAsync(method, path, body);
     }
 
-    private async Task<HttpResponseMessage> SendRawAsync(HttpMethod method, string path, object? body)
+    private async Task<HttpResponseMessage> SendRawAsync(
+        HttpMethod method, string path, object? body, bool fresh = false)
     {
-        var user = (await authentication.GetAuthenticationStateAsync()).User;
-        if (user.Identity?.IsAuthenticated != true) throw SignInNeeded();
-
         using var request = new HttpRequestMessage(method, path);
+        if (fresh) request.Options.Set(ReadCache.Fresh, true);
         if (body is not null) request.Content = JsonContent.Create(body, body.GetType());
-
-        if (mode.Test)
-        {
-            Header(request, "X-Test-User", user.FindFirstValue("oid"));
-            Header(request, "X-Test-Email", user.FindFirstValue("email"));
-            Header(request, "X-Test-Name", user.FindFirstValue("name"));
-        }
-        else
-        {
-            var session = user.FindFirstValue(WebSignIn.SessionClaim);
-            var held = session is null ? null : await tokens.GetAsync(session);
-            if (held is null) throw SignInNeeded();
-            request.Headers.Authorization = new AuthenticationHeaderValue("Bearer", held.AccessToken);
-        }
+        await AuthorizeAsync(request);
 
         HttpResponseMessage response;
         try
@@ -110,6 +106,27 @@ public sealed class PlatformApi(
             var reference = response.Headers.TryGetValues(ErrorReference.Header, out var values)
                 ? ErrorReference.Clean(values.FirstOrDefault()) : null;
             throw new ApiProblem(response.StatusCode, await DescribeAsync(response), reference);
+        }
+    }
+
+    /// <summary>Puts the signed-in user's own credential on a request, for the API or the assistant service.</summary>
+    public async Task AuthorizeAsync(HttpRequestMessage request)
+    {
+        var user = (await authentication.GetAuthenticationStateAsync()).User;
+        if (user.Identity?.IsAuthenticated != true) throw SignInNeeded();
+
+        if (mode.Test)
+        {
+            Header(request, "X-Test-User", user.FindFirstValue("oid"));
+            Header(request, "X-Test-Email", user.FindFirstValue("email"));
+            Header(request, "X-Test-Name", user.FindFirstValue("name"));
+        }
+        else
+        {
+            var session = user.FindFirstValue(WebSignIn.SessionClaim);
+            var held = session is null ? null : await tokens.GetAsync(session);
+            if (held is null) throw SignInNeeded();
+            request.Headers.Authorization = new AuthenticationHeaderValue("Bearer", held.AccessToken);
         }
     }
 

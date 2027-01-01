@@ -7,7 +7,7 @@
 <PageFrame Phase="Phase" Stale="Stale" LoadedAt="LoadedAt" OnRetry="ReloadAsync" NotFoundTitle="Family not found"
            BackPath="families" BackText="Back to families">
     @{ var family = _family!; }
-    <h1>@family.Name</h1>
+    <PageHeader Title="@family.Name" />
     @if (family.Description is not null)
     {
         <p class="muted">@family.Description</p>
@@ -96,7 +96,7 @@
             {
                 <label class="check"><input type="checkbox" @bind="_active" /><span>Active</span></label>
             }
-            <ActionNote Error="@ActionError" Done="@ActionDone" />
+            <ActionNote Error="@ActionError" Done="@ActionDone" Toast="true" />
             <div class="actions"><SaveButton Saving="Saving" /></div>
         </form>
     }

@@ -107,12 +107,12 @@ public class RoleBehaviourTests(SiteFixture site)
         await access.GetByLabel("Email of an account that has signed in").FillAsync(email);
         await access.GetByLabel("Email of an account that has signed in").BlurAsync();
         await access.GetByRole(AriaRole.Button, new() { Name = "Give access" }).ClickAsync();
-        await Expect(access.GetByText("Access given.")).ToBeVisibleAsync();
+        await Expect(page.Locator(".toast").GetByText("Access given.")).ToBeVisibleAsync();
 
         var row = access.Locator("li.row", new() { HasText = email });
         await row.GetByRole(AriaRole.Button, new() { Name = "Remove" }).ClickAsync();
         await page.GetByRole(AriaRole.Alertdialog).GetByRole(AriaRole.Button, new() { Name = "Remove access" }).ClickAsync();
-        await Expect(access.GetByText("Access removed.")).ToBeVisibleAsync();
+        await Expect(page.Locator(".toast").GetByText("Access removed.")).ToBeVisibleAsync();
         await Expect(row).ToHaveCountAsync(0);
     }
 

@@ -129,3 +129,6 @@ public sealed record PublicMaintenanceDto(
 public sealed record AuditEntryDto(
     Guid Id, DateTime OccurredAtUtc, string ActorType, string? ActorId, string Action, string Outcome,
     string EntityType, string? EntityKey, string? OldValues, string? NewValues, string Source, string? Reason);
+
+/// <param name="Text">Plain text.</param>
+public sealed record HelpTopicDto(string Id, string Title, IReadOnlyList<string> Routes, string Text);
