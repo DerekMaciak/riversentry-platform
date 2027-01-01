@@ -36,7 +36,8 @@ public sealed class AppProcess : IDisposable
         foreach (var key in start.Environment.Keys.Where(k =>
                      k.StartsWith("ASPNETCORE_", StringComparison.OrdinalIgnoreCase)
                      || k.StartsWith("ConnectionStrings", StringComparison.OrdinalIgnoreCase)
-                     || k.StartsWith("Api__", StringComparison.OrdinalIgnoreCase)).ToList())
+                     || k.StartsWith("Api__", StringComparison.OrdinalIgnoreCase)
+                     || k.StartsWith("Assistant__", StringComparison.OrdinalIgnoreCase)).ToList())
             start.Environment.Remove(key);
         foreach (var (key, value) in environment)
             start.Environment[key] = value;

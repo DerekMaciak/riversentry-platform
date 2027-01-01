@@ -9,19 +9,20 @@
            FailedText="Could not load the monitor. This does not mean there are no alarms. Towers still warn on their own.">
     @{ var data = _data!; }
     <div class="monitor @(Wall ? "wall" : "")">
-        <div class="pagehead">
-            <h1>Central monitor</h1>
-            <div class="actions">
-                @if (_signedIn)
-                {
-                    <a class="btn" href="@Shell.Href("events")">Event history</a>
-                }
-                @if (!Shell.IsShell)
-                {
-                    <a class="btn wall-toggle" href="@(Wall ? "monitor" : "monitor?view=wall")">@(Wall ? "Normal view" : "Large screen view")</a>
-                }
-            </div>
-        </div>
+        <PageHeader Title="Central monitor">
+            <Actions>
+                <div class="actions">
+                    @if (_signedIn)
+                    {
+                        <a class="btn" href="@Shell.Href("events")">Event history</a>
+                    }
+                    @if (!Shell.IsShell)
+                    {
+                        <a class="btn wall-toggle" href="@(Wall ? "monitor" : "monitor?view=wall")">@(Wall ? "Normal view" : "Large screen view")</a>
+                    }
+                </div>
+            </Actions>
+        </PageHeader>
 
         <section class="alarms" aria-label="Alarms now">
             <AlarmBanners Towers="AlarmTowers" Active="AlarmAlerts" Incidents="data.Incidents" NameTowers="true">

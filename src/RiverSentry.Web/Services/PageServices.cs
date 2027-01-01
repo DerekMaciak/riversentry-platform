@@ -83,6 +83,32 @@ public sealed class ClientClock
         Local(at).ToString(format, System.Globalization.CultureInfo.InvariantCulture) + (_zone is null ? " UTC" : "");
 }
 
+/// <summary>
+/// The one short message saying that something the person did is done. Never for alarms, faults, errors, long
+/// jobs or anything a tower has yet to confirm: those stay where they are until they change.
+/// </summary>
+public sealed class Toasts
+{
+    public string? Message { get; private set; }
+
+    /// <summary>Grows with each message, so that the same words said again are a new message.</summary>
+    public int Number { get; private set; }
+
+    public event Action? Changed;
+
+    public void Show(string message)
+    {
+        (Message, Number) = (message, Number + 1);
+        Changed?.Invoke();
+    }
+
+    public void Close()
+    {
+        Message = null;
+        Changed?.Invoke();
+    }
+}
+
 /// <summary>What the header says about the current page.</summary>
 public sealed class PageInfo
 {

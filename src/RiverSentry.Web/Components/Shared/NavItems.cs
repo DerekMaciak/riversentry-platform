@@ -8,7 +8,8 @@ public sealed record NavItem(string Path, string Label, string Icon, bool Manage
 /// <param name="Words">Other words people look for it by.</param>
 public sealed record NavModule(string Path, string Label, string Icon, string Words, Func<MeDto?, bool> Shows);
 
-public sealed record NavApp(string Key, string Label, string Icon, IReadOnlyList<NavModule> Modules);
+/// <param name="RailLabel">A shorter name for the narrow rail, where the full one is too wide.</param>
+public sealed record NavApp(string Key, string Label, string Icon, IReadOnlyList<NavModule> Modules, string? RailLabel = null);
 
 /// <summary>Only destinations the person may use are listed.</summary>
 public static class NavItems
@@ -66,7 +67,7 @@ public static class NavItems
             new("api-clients", "Licensed clients", "building", "licensed api third party integrations webhooks keys", PlatformAdmin),
             new("audit", "Audit log", "list-check", "history changes who did what", PlatformAdmin),
             new("admin", "Data tables", "table", "grid edit records maintain database", PlatformAdmin)
-        ])
+        ], RailLabel: "Admin")
     ];
 
     /// <summary>The applications the person has something in, each with only the modules they may open.</summary>

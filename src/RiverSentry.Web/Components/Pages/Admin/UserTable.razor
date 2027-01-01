@@ -5,7 +5,7 @@
 
 <AdminFrame Heading="Users &amp; access" Phase="Phase" Stale="Stale" LoadedAt="LoadedAt" OnRetry="ReloadAsync">
     <p class="small muted">Accounts are made by signing in. Name and email come from the sign-in. Access to families and areas is on each account's page.</p>
-    <ActionNote Error="@ActionError" Done="@ActionDone" />
+    <ActionNote Error="@ActionError" Done="@ActionDone" Toast="true" />
     <RsDataGrid T="AdminUserDto" @ref="_grid" Load="LoadPageAsync" SortOptions="Sorts">
         <Filters>
             <RsChoice Label="River Sentry role" Dense="true" Value="@_role" ValueChanged="FilterAsync" Options="Roles" />

@@ -2,7 +2,9 @@ namespace RiverSentry.Contracts.DTOs.V1;
 
 /// <param name="Enabled">Whether this system allows demo data at all. False everywhere but development.</param>
 /// <param name="Sounding">Demo towers in the simulated alarm now.</param>
-public sealed record DemoStatusDto(bool Enabled, int Families, int Towers, int Guards, int Sounding, int Step, int Steps)
+/// <param name="Playing">A flood is running, which it is before its first step is written.</param>
+public sealed record DemoStatusDto(bool Enabled, int Families, int Towers, int Guards, int Sounding, int Step, int Steps,
+    bool Playing = false)
 {
     public bool Loaded => Towers > 0;
 }

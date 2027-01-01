@@ -4,7 +4,7 @@
 <PageTitle>Families - River Sentry</PageTitle>
 
 <PageFrame Phase="Phase" Stale="Stale" LoadedAt="LoadedAt" OnRetry="ReloadAsync">
-    <div class="pagehead"><h1>Families</h1><span class="badge plain">@_families.Count</span></div>
+    <PageHeader Title="Families" Count="_families.Count" />
     <SearchBox @bind-Value="_search" />
     <section class="card">
         @if (_families.Count == 0)

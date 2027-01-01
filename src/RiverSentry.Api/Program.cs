@@ -24,6 +24,7 @@ builder.Services.AddInfrastructure(connectionString);
 // Who made a change, for the audit log
 builder.Services.AddHttpContextAccessor();
 builder.Services.AddScoped<ICurrentActor, HttpCurrentActor>();
+builder.Services.AddSingleton<RiverSentry.Help.HelpService>();
 
 // Sign-in (Entra External ID), permissions and limits
 builder.AddRiverSentryAuthentication();

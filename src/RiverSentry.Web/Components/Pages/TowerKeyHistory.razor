@@ -6,7 +6,7 @@
 <PageFrame Phase="Phase" Stale="Stale" LoadedAt="LoadedAt" OnRetry="ReloadAsync" NotFoundTitle="Tower not found"
            BackPath="tower-keys" BackText="Back to tower keys">
     @{ var tower = _tower!; }
-    <h1>@tower.Name</h1>
+    <PageHeader Title="@tower.Name" />
     <p class="muted">@tower.PermanentId · @tower.TypeCode@(tower.Simulated ? " · SIMULATED" : "")</p>
 
     <ActionNote Error="@ActionError" Done="@ActionDone" />
@@ -43,7 +43,8 @@
             {
                 <form class="stack" @onsubmit="() => _asking = key.KeyId">
                     <label class="field"><span>Why revoke it</span><input @bind="_reason" maxlength="500" minlength="3" required /></label>
-                    <label class="field"><span>Compromised since (if known)</span><input type="date" @bind="_since" /></label>
+                    <label class="field"><span>Compromised since (if known)</span><input type="date" aria-describedby="since-hint" @bind="_since" /></label>
+                    <Hint Id="since-hint">Leave empty if you do not know when the key stopped being trustworthy.</Hint>
                     <div class="actions"><button type="submit" class="btn danger" disabled="@Saving">Revoke this key…</button></div>
                 </form>
             }

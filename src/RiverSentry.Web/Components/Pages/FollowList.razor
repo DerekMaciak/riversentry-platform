@@ -8,7 +8,7 @@
 <PageFrame Phase="Phase" Stale="Stale" LoadedAt="LoadedAt" OnRetry="ReloadAsync" NotFoundTitle="Family not found"
            BackPath="families" BackText="Back to families">
     @{ var view = _view!; }
-    <h1>Warnings from other families</h1>
+    <PageHeader Title="Warnings from other families" />
     <p><a href="@Shell.Href($"families/{Id}")">@view.FamilyName</a></p>
 
     @if (view.SigningUnavailable is { } unavailable)

@@ -11,6 +11,11 @@
            NotFoundTitle="Tower not found" BackPath="devices" BackText="Back to towers">
     <ChildContent>
         @{ var tower = _tower!; }
+        @* The released app keeps the name in the card below. *@
+        @if (!Shell.IsShell)
+        {
+            <PageHeader Title="@tower.Name" />
+        }
         @if (tower.IsAlarm)
         {
             // A made-up alarm never looks like a real one. The store app is not changed.
@@ -32,7 +37,10 @@
             <div class="identity">
                 <TypeImage Code="@(tower.TypeCode ?? "Tower")" ImageRef="@_type?.ImageRef" />
                 <div class="stack">
-                    <h1>@tower.Name</h1>
+                    @if (Shell.IsShell)
+                    {
+                        <h1>@tower.Name</h1>
+                    }
                     <div>
                         <span class="badge status-badge @tower.Css"><Icon Name="@tower.IconName" /><span>@tower.Word</span></span>
                         @if (tower.Fault)

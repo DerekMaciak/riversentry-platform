@@ -1,0 +1,67 @@
+@implements IDisposable
+@inject Toasts Toasts
+
+@* Where Toasts are shown: the empty middle of the top bar, so that a message covers no control and no alarm. The
+   region is always there, so that a screen reader is told politely of what appears in it. The time stops while the
+   message is pointed at or has the focus. *@
+<div class="titles toasts" role="status" aria-live="polite" aria-atomic="false">
+    @if (Toasts.Message is { } message)
+    {
+        <div class="toast" @key="Toasts.Number" @onmouseenter="() => Hold(ref _pointed, true)" @onmouseleave="() => Hold(ref _pointed, false)"
+             @onfocusin="() => Hold(ref _focused, true)" @onfocusout="() => Hold(ref _focused, false)">
+            <span>@message</span>
+            <button type="button" aria-label="Close message" @onclick="Toasts.Close"><Icon Name="close" /></button>
+        </div>
+    }
+</div>
+
+@code {
+    private static readonly TimeSpan Shown = TimeSpan.FromSeconds(8);
+
+    private CancellationTokenSource? _timer;
+    private bool _pointed, _focused;
+    private int _number;
+
+    protected override void OnInitialized() => Toasts.Changed += OnChanged;
+
+    private void OnChanged() => _ = InvokeAsync(() =>
+    {
+        if (_number != Toasts.Number) (_number, _pointed, _focused) = (Toasts.Number, false, false);
+        Time();
+        StateHasChanged();
+    });
+
+    private void Hold(ref bool what, bool held)
+    {
+        what = held;
+        Time();
+    }
+
+    // The full time again, from now, unless it is being held.
+    private void Time()
+    {
+        _timer?.Cancel();
+        _timer = null;
+        if (Toasts.Message is null || _pointed || _focused) return;
+        _timer = new CancellationTokenSource();
+        _ = CloseLaterAsync(_timer.Token);
+    }
+
+    private async Task CloseLaterAsync(CancellationToken cancel)
+    {
+        try
+        {
+            await Task.Delay(Shown, cancel);
+            await InvokeAsync(Toasts.Close);
+        }
+        catch (Exception ex) when (ex is OperationCanceledException or ObjectDisposedException)
+        {
+        }
+    }
+
+    public void Dispose()
+    {
+        Toasts.Changed -= OnChanged;
+        _timer?.Cancel();
+    }
+}

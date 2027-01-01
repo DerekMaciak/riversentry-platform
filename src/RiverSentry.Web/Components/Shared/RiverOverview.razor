@@ -9,7 +9,7 @@
            FailedText="Could not load the network summary. This does not mean there are no alarms. Towers still warn on their own.">
     @{ var data = _data!; var flood = Chosen; var replay = Replaying; var counted = Counted; }
     <div class="monitor rv @(Wall ? "wall" : "") @(replay is null ? "" : "replaying") @(flood is null ? "" : "flooded")">
-        <h1 class="visually-hidden">Overview</h1>
+        <PageHeader Title="Overview" />
         <div class="rv-main">
             <div class="rv-over">
                 <section class="rv-alarms" aria-label="Alarms now">

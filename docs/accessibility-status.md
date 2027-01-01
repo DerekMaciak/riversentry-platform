@@ -13,7 +13,7 @@ Methods used so far:
 
 ## Website pages
 
-All 44 routes pass **axe** (no violations on 2026-12-31) and **reflow**, and a new route fails the test until added. What axe saw is the
+All 44 routes of 2026-12-31, and `/help` added since, pass **axe** (no violations on 2026-12-31) and **reflow**, and a new route fails the test until added. What axe saw is the
 page as first loaded with the test data: forms, sections and dialogs that open later were not scanned
 (except one confirm dialog), and pages opened with no matching record show only "not found".
 
@@ -34,6 +34,7 @@ page as first loaded with the test data: forms, sections and dialogs that open l
 | `/admin`, `/admin/*` (data tables) | scanned by axe as administrator and signed out | 6, 8 |
 | `/api-clients` | | |
 | `/api-clients/{id}` | scanned as "not found" only | 3, 6 |
+| `/help` and the Help / Ask side panel | panel: keyboard open, Escape and focus return (`HelpPanelScreenTests`) | 3 |
 | `/tower-keys`, `/tower-keys/{id}` | | 3, 6 |
 | `/towers/register`, `/towers/{id}/edit` | | |
 | `/audit`, `/events`, `/maintenance`, `/locations`, `/device-types` | | 3 (maintenance) |
