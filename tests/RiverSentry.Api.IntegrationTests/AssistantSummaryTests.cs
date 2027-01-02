@@ -27,4 +27,15 @@ public sealed class AssistantSummaryTests
         Assert.True(text.IndexOf("REAL towers", StringComparison.Ordinal) < text.IndexOf("SIMULATED", StringComparison.Ordinal));
         Assert.True(text.Length < 12_000, $"Too long for the model: {text.Length}");
     }
+
+    [Fact]
+    public void Real_towers_without_a_current_report_are_called_out_as_not_known()
+    {
+        var quiet = Tower("Ford", DeviceState.Unknown, false) with { Current = false, LastHeardAt = null };
+        var towers = new List<MonitorTowerDto> { Tower("Bridge", DeviceState.Armed, false), quiet };
+
+        var text = AgentTools.Summary(new MonitorDto(Now, 30, towers, [], [], [], [], []), Now);
+
+        Assert.Contains("NOT KNOWN: 1 of the real towers have no current report (1 have never reported).", text);
+    }
 }

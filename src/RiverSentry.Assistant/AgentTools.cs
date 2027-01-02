@@ -160,6 +160,12 @@ public sealed class AgentTools(Platform platform, ActionService actions, Guid us
             var towers = Ordered(monitor.Towers.Where(t => t.Simulated == simulated)).ToList();
             var counts = string.Join(", ", Kinds.Select(k => $"{k}: {towers.Count(t => Kind(t) == k)}"));
             text.AppendLine($"{title}: {towers.Count}. {counts}.");
+            // "None in alarm" is only half an answer while some towers cannot be heard from.
+            var silent = towers.Where(t => Kind(t) is not ("flood alarm" or "drill")
+                && (!t.Current || Kind(t) is "offline" or "unknown" or "armed, does not report")).ToList();
+            if (!simulated && silent.Count > 0)
+                text.AppendLine($"NOT KNOWN: {silent.Count} of the real towers have no current report "
+                    + $"({silent.Count(t => t.LastHeardAt is null)} have never reported). Their state is not known.");
             var notable = towers.Where(t => Kind(t) is not ("armed" or "armed, does not report")).ToList();
             foreach (var t in notable.Take(named)) text.AppendLine(Line(t, true));
             if (notable.Count > named) text.AppendLine($"  and {notable.Count - named} more not named here.");

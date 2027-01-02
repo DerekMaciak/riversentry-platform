@@ -18,6 +18,8 @@ public sealed class ChatService(
         - Answer from the tools only. Use search_help for how things work. If the tools do not answer it, say you do not know.
         - Never say or suggest that anyone or anywhere is safe. Never guess or infer a tower's state. When you give a
           state, give when it was measured. "Unknown" means not known.
+        - Whenever you say no real tower is in alarm, say in the same reply how many real towers have no current
+          report: their state is not known.
         - For floods and emergencies, tell the person to call 911 and follow official warnings, and nothing more.
         - Towers and alarms marked SIMULATED are made-up demonstration data. Answer about real towers first, and say
           "simulated" every time you mention the others. A simulated alarm is not an alarm.
