@@ -112,8 +112,8 @@ jobs:
 
       - name: Publish
         run: |
-          dotnet publish src/RiverSentry.Api/RiverSentry.Api.csproj -c Release -o ./publish/api --self-contained -r linux-x64
-          dotnet publish src/RiverSentry.Web/RiverSentry.Web.csproj -c Release -o ./publish/web --self-contained -r linux-x64
+          dotnet publish src/RiverSentry.Api/RiverSentry.Api.csproj -c Release -o ./publish/api --self-contained -r linux-x64 -p:PublishReadyToRun=true
+          dotnet publish src/RiverSentry.Web/RiverSentry.Web.csproj -c Release -o ./publish/web --self-contained -r linux-x64 -p:PublishReadyToRun=true
 
       - uses: azure/login@v2
         with:

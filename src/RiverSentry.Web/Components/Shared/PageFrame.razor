@@ -7,7 +7,7 @@
         <div class="body">
             <strong class="head">Not updating.</strong>
             What is shown was read at @Clock.Time(at). Newer alarms are not shown. Towers still warn on their own.
-            <br /><button type="button" class="btn" @onclick="OnRetry">Try again</button>
+            <br /><button type="button" class="btn" disabled="@_retrying" @onclick="RetryAsync">@if (_retrying) { <Spinner /> }@(_retrying ? "Trying…" : "Try again")</button>
             <ReportHint Reference="@Failure.Reference" />
         </div>
     </div>
@@ -26,7 +26,7 @@
             <Icon Name="fault" />
             <h1>Could not load this page</h1>
             <p class="muted">@FailedText</p>
-            <button type="button" class="btn primary" @onclick="OnRetry">Try again</button>
+            <button type="button" class="btn primary" disabled="@_retrying" @onclick="RetryAsync">@if (_retrying) { <Spinner /> }@(_retrying ? "Trying…" : "Try again")</button>
             <ReportHint Reference="@Failure.Reference" />
         </div>
         break;
@@ -67,4 +67,20 @@
     [Parameter] public string NotFoundTitle { get; set; } = "Not found";
     [Parameter] public string BackPath { get; set; } = "";
     [Parameter] public string BackText { get; set; } = "Go to the overview";
+
+    // A retry can take half a minute: the button says that it is being done.
+    private bool _retrying;
+
+    private async Task RetryAsync()
+    {
+        _retrying = true;
+        try
+        {
+            await OnRetry.InvokeAsync();
+        }
+        finally
+        {
+            _retrying = false;
+        }
+    }
 }

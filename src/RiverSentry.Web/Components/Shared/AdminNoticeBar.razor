@@ -12,6 +12,23 @@
     <section class="stack admin-notices" role="alert" aria-label="Notices for administrators">
         @foreach (var notice in _notices.Where(n => !IsIssue(n)))
         {
+            @if (notice.Kind == "ownerDisarmed")
+            {
+                <div class="card stack admin-notice" @key="notice.Id">
+                    <strong>Tower disarmed or disabled by its owner: @notice.TowerName</strong>
+                    <span class="small">@Clock.When(notice.At) by @(notice.Reason ?? "a phone")</span>
+                    <span class="small">It may not warn until it is armed again. Check the tower's current state.</span>
+                    @if (_failed == notice.Id)
+                    {
+                        <span class="small">Could not be saved. Try again.</span>
+                    }
+                    <div class="actions">
+                        <a class="btn" href="@Shell.Href($"device/{notice.TowerId}")">Open the tower</a>
+                        <button type="button" class="btn" @onclick="() => AcknowledgeAsync(notice.Id)">I have seen this</button>
+                    </div>
+                </div>
+                continue;
+            }
             @if (notice.Kind.StartsWith("remote", StringComparison.Ordinal))
             {
                 <div class="card stack admin-notice" @key="notice.Id">

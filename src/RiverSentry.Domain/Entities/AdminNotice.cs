@@ -8,6 +8,9 @@ public class AdminNotice
     public const string KeyReplaced = "keyReplaced";
     public const string KeyRevoked = "keyRevoked";
 
+    /// <summary>A tower was disarmed or disabled from a phone that is not a technician's: River Sentry is told.</summary>
+    public const string OwnerDisarmed = "ownerDisarmed";
+
     public Guid Id { get; set; }
     public DateTime At { get; set; }
     public string Kind { get; set; } = string.Empty;

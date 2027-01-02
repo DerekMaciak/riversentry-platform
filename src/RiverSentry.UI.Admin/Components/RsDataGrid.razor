@@ -43,9 +43,14 @@
         </Columns>
         <NoRecordsContent><MudText>@(_error is null ? "No records match." : "Nothing could be read.")</MudText></NoRecordsContent>
         <LoadingContent><MudText>Loading…</MudText></LoadingContent>
-        <PagerContent><MudDataGridPager T="T" PageSizeOptions="Sizes" /></PagerContent>
+        <PagerContent>
+            @* One row: how many records at the left, the pages at the right. *@
+            <div class="rs-pagerow">
+                <p class="small muted rs-total" role="status" data-testid="total">@(_total is null ? "Loading…" : _total == 1 ? "1 record" : $"{_total} records")</p>
+                <MudDataGridPager T="T" PageSizeOptions="Sizes" />
+            </div>
+        </PagerContent>
     </MudDataGrid>
-    <p class="small muted" role="status" data-testid="total">@(_total is null ? "Loading…" : _total == 1 ? "1 record" : $"{_total} records")</p>
 </div>
 
 @code {

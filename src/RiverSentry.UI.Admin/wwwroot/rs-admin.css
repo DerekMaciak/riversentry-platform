@@ -85,3 +85,21 @@
     .rs-mud .mud-table-cell:before { padding-right: 12px; }
     .rs-mud .rs-row-actions { justify-content: flex-start; }
 }
+
+/* The record count and the pager share one row, the count at the left. */
+.rs-pagerow { display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; column-gap: 16px; width: 100%; }
+.rs-pagerow .rs-total { margin: 0; padding: 0 16px; }
+.rs-pagerow > :last-child { margin-left: auto; }
+
+/* Compact tables: one line of headings, the row's buttons side by side, and words that break between words. */
+.rs-mud .mud-table-cell { overflow-wrap: break-word; padding-top: 6px; padding-bottom: 6px; }
+.rs-mud .mud-table-head .mud-table-cell { white-space: nowrap; vertical-align: middle; }
+.rs-mud .mud-table-head .column-header, .rs-mud .mud-table-head .sortable-column-header { display: inline-flex; flex-wrap: nowrap; align-items: center; }
+.rs-mud .mud-table-head .mud-icon-button { min-width: 48px; min-height: 48px; padding: 0; margin: -6px 0; }
+.rs-mud .rs-row-actions { flex-wrap: nowrap; }
+.rs-mud .rs-row-actions .mud-button-root { min-width: 48px; min-height: 48px; padding: 0 10px; white-space: nowrap; }
+@media (max-width: 599px) { .rs-mud .rs-row-actions { flex-wrap: wrap; } }
+
+/* Phones: the tabs stay on one line and scroll sideways. */
+@media (max-width: 599px) { .rs-tabs { flex-wrap: nowrap; overflow-x: auto; overscroll-behavior-x: contain; } }
+.rs-mud .rs-tools > .rs-fixed .btn { white-space: nowrap; padding: 0 16px; }

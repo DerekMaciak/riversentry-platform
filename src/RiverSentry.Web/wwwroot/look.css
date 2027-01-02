@@ -84,6 +84,9 @@
     :root[data-look] .app:has(.rs-grid) .rs-grid .mud-table-container { flex: 1 1 0; min-height: 0; overflow: auto; }
 }
 
+/* Column headings stand out from the rows: a tinted band, heavier words and a line under them. */
+:root[data-look] .content :is(.mud-table-head .mud-table-cell, table thead th) { background: color-mix(in srgb, var(--accent) 20%, var(--surface)) !important; color: var(--text) !important; font-weight: 700; border-bottom: 2px solid var(--accent) !important; }
+
 /* Buttons */
 :root[data-look] :is(.btn, .chip) { border-radius: var(--radius-control); }
 /* Only on the way to a pointer: a change of theme must not fade, or words are unreadable while it does. */
@@ -174,6 +177,9 @@
 /* Busy: a turning ring beside the words that say what is being done (Spinner, and the first "Loading…"). */
 :root[data-look] .spinner, :root[data-look] #rs-starting::before { display: inline-block; flex: none; width: 1em; height: 1em; box-sizing: border-box; margin-right: var(--space-2); vertical-align: -.15em; border: 2px solid var(--accent); border-right-color: transparent; border-radius: 50%; animation: rs-spin .8s linear infinite; }
 :root[data-look] #rs-starting::before { content: "" / ""; }
+/* Waiting for a whole page: a ring large enough to be seen, above the words. */
+:root[data-look] #rs-starting::before { display: block; width: 40px; height: 40px; border-width: 4px; margin: 0 auto 12px; }
+:root[data-look] .statebox[role="status"] .spinner { display: block; width: 40px; height: 40px; border-width: 4px; margin: 0 auto 12px; }
 @keyframes rs-spin { to { transform: rotate(360deg); } }
 
 /* On a short page the copyright line is at the bottom of the window; on a long one it follows the content. */
@@ -183,8 +189,9 @@
 
 @media (prefers-reduced-motion: reduce) {
     :root[data-look] * { transition: none !important; }
-    /* Still, and dotted: a mark that does not look like a stopped ring. */
-    :root[data-look] .spinner, :root[data-look] #rs-starting::before { animation: none; border: 2px dotted var(--accent); }
+    /* The ring still turns, slowly: it is the sign that something is happening, and a still one reads as stuck or
+       as no spinner at all. Small and in place, it is not the kind of motion this setting is about. */
+    :root[data-look] .spinner, :root[data-look] #rs-starting::before { animation-duration: 2s; }
 }
 
 /* A type without a picture, in a table: the icon alone (its name is on the image's label). */
@@ -237,3 +244,11 @@
 
 /* A type without a picture: its words were unreadable on the pale picture plate in the dark theme. */
 :root[data-look] .device-face .type-image.placeholder { background: var(--surface2); color: var(--text2); }
+
+/* The footer: a bar across the foot of the page, its background and top line running the full width even where the
+   content stops short of it. */
+:root[data-look] .app:not(.shell) .app-footer { position: relative; margin-left: -16px; margin-right: -16px; margin-bottom: -32px; padding: 10px 16px calc(10px + env(safe-area-inset-bottom)); text-align: right; background: var(--surface); box-shadow: 0 0 0 100vmax var(--surface); clip-path: inset(-1px -100vmax 0); border-top: 1px solid var(--line); border-image: linear-gradient(var(--line), var(--line)) 1 / 1px 0 0 0 / 0 100vmax; }
+@media (max-width: 699px) { :root[data-look] .app:not(.shell) .app-footer { margin-left: -12px; margin-right: -12px; margin-bottom: calc(-24px - env(safe-area-inset-bottom)); } }
+/* The map page has no padding to reach out of. */
+:root[data-look] .app:not(.shell):has(.monitor.rv) .app-footer { margin: 0; padding-top: 4px; padding-bottom: 4px; }
+@media (max-width: 999px) { :root[data-look] .app:not(.shell):has(.monitor.rv) .app-footer { padding-bottom: 64px; } }

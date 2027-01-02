@@ -165,6 +165,7 @@ public sealed class TowerIngestService(RiverSentryDbContext db, ILogger<TowerIng
         }
 
         changed |= await ApplyPhonesAsync(deviceId, logId, section, checker, forged, now, ct);
+        await TellOfOwnerDisarmAsync(device, logId, records, held, now, ct);
 
         // The measured state
         var statusState = Verification.Unsigned;
@@ -303,6 +304,46 @@ public sealed class TowerIngestService(RiverSentryDbContext db, ILogger<TowerIng
         return (new TowerReceipt(section.NodeId, section.LogId, (uint)log.SavedUpTo,
             notVerified ? ReceiptCode.NotVerified : bad ? ReceiptCode.BadRecord : ReceiptCode.Ok, missing), changed);
     }
+
+    /// <summary>
+    /// A notice to River Sentry for each new record of a tower disarmed from a phone, unless the phone is known to
+    /// be a technician's. A timed disable is recorded by the tower as a disarm. Unsigned records count too: to be
+    /// told of one that was not so costs a look, and not being told leaves a tower silent unnoticed.
+    /// </summary>
+    private async Task TellOfOwnerDisarmAsync(
+        Device device, long logId,
+        List<(TowerEventRecord Record, byte[] Bytes, string Fingerprint, RecordSignature? Signature, Verification State)> records,
+        Dictionary<(long, string), TowerEvent> held, DateTime now, CancellationToken ct)
+    {
+        foreach (var (record, _, fingerprint, _, state) in records)
+        {
+            if (record.Type != TowerEventType.Disarm || record.Cause != TowerCause.Phone
+                || state == Verification.BadSignature) continue;
+            // Only when first stored: a repeat of the same record says nothing new.
+            var stored = held[(record.Sequence, fingerprint)];
+            if (db.Entry(stored).State != EntityState.Added) continue;
+
+            var phone = db.TowerPhones.Local.FirstOrDefault(
+                    p => p.DeviceId == device.Id && p.LogId == logId && p.Session == record.PhoneSession)
+                ?? await db.TowerPhones.AsNoTracking().FirstOrDefaultAsync(
+                    p => p.DeviceId == device.Id && p.LogId == logId && p.Session == record.PhoneSession, ct);
+            if (phone?.Role == TechnicianRole) continue;
+
+            var who = phone?.Role switch { 2 => "an owner admin", 3 => "an owner", _ => "a phone of unknown role" };
+            if (!string.IsNullOrWhiteSpace(phone?.Person)) who += $" ({phone!.Person})";
+            var mac = device.MacAddress;
+            db.AdminNotices.Add(new AdminNotice
+            {
+                Id = Guid.CreateVersion7(), At = stored.OccurredAt ?? now, Kind = AdminNotice.OwnerDisarmed,
+                DeviceId = device.Id, TowerName = device.Name.Length > 200 ? device.Name[..200] : device.Name,
+                PermanentId = mac.Length >= 10 ? "RS_" + mac.Replace(":", "")[^10..] : string.Empty,
+                Reason = who.Length > 500 ? who[..500] : who
+            });
+        }
+    }
+
+    /// <summary>The role a tower gives a technician's phone in its phone records.</summary>
+    private const byte TechnicianRole = 1;
 
     private async Task<bool> ApplyPhonesAsync(
         Guid deviceId, long logId, TowerSection section, RecordChecker checker, HashSet<Guid> forged, DateTime now,

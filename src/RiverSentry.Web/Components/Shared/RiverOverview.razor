@@ -5,11 +5,13 @@
 
 <PageTitle>Overview - River Sentry</PageTitle>
 
+@* Outside the frame: the page is named at the top while it loads and if it cannot, too. *@
+<PageHeader Title="Overview" />
+
 <PageFrame Phase="Phase" Stale="Stale" LoadedAt="LoadedAt" OnRetry="ReloadAsync" LoadingTitle="Loading the map…"
            FailedText="Could not load the network summary. This does not mean there are no alarms. Towers still warn on their own.">
     @{ var data = _data!; var flood = Chosen; var replay = Replaying; var counted = Counted; }
     <div class="monitor rv @(Wall ? "wall" : "") @(replay is null ? "" : "replaying") @(flood is null ? "" : "flooded")">
-        <PageHeader Title="Overview" />
         <div class="rv-main">
             <div class="rv-over">
                 <section class="rv-alarms" aria-label="Alarms now">
@@ -249,7 +251,6 @@
                         <a class="btn wall-toggle" href="@(Wall ? "monitor" : "monitor?view=wall")">@(Wall ? "Normal view" : "Large screen view")</a>
                     }
                 </div>
-                <p class="small muted">River Sentry screens are not a sole warning system.</p>
             </div>
         </aside>
     </div>

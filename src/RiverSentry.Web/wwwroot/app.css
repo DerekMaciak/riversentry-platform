@@ -103,7 +103,7 @@ html:has(.app-header) { scroll-padding-top: 112px; }
 .content { margin-left: var(--rail); padding: 16px max(16px, env(safe-area-inset-right)) 32px 16px; max-width: 1500px; display: flex; flex-direction: column; gap: 12px; min-width: 0; }
 .app:has(.nav-rail.docked) .content { margin-left: calc(var(--rail) + var(--pane)); }
 main:focus { outline: none; }
-.app-footer { padding-top: 16px; }
+.app-footer { padding-top: 16px; text-align: right; }
 
 /* Inside a River Sentry app: the app supplies its own tabs. */
 .mobile-shell-content { padding: 12px max(12px, env(safe-area-inset-right)) calc(24px + env(safe-area-inset-bottom)) max(12px, env(safe-area-inset-left)); display: flex; flex-direction: column; gap: 12px; max-width: 1200px; margin: 0 auto; min-width: 0; }
@@ -166,6 +166,9 @@ body:has(.app) #rs-starting { display: none; }
 
 /* Tower key changes an administrator has not yet acknowledged. */
 .admin-notices { margin-bottom: 1rem; }
+/* The page's name stays at the top; notices for administrators come under it. */
+:root[data-look] .app .content > .pagebar { order: -2; }
+:root[data-look] .app .content > .admin-notices { order: -1; }
 .admin-notice { border: 2px solid var(--alarm); overflow-wrap: anywhere; }
 .admin-issues { padding: 0 12px; margin: 0; }
 .admin-issues > summary { display: flex; align-items: center; gap: 8px; min-height: 44px; cursor: pointer; list-style: none; }
@@ -346,29 +349,62 @@ body.notify-open .top { z-index: 960; }
 /* Help and assistant panel: one panel on the right, below the top bar so that its alarm line stays in sight.
    Wide screens make room beside it; narrower ones get a sheet, with room to scroll the page above it. */
 .help-toggle { flex: none; }
-.help-panel { position: fixed; top: var(--head, 64px); right: 0; bottom: 0; width: 24rem; z-index: 480; display: flex; flex-direction: column; background: var(--surface); color: var(--text); border-left: 1px solid var(--line); }
+.help-panel { position: fixed; top: var(--head, 64px); right: 0; bottom: 0; width: min(24rem, 100%); z-index: 480; display: flex; flex-direction: column; background: var(--surface); color: var(--text); border-left: 1px solid var(--line); }
 .help-panel[hidden], .help-body[hidden] { display: none; }
 .help-head { display: flex; align-items: center; justify-content: space-between; gap: 12px; padding: 8px 16px; border-bottom: 1px solid var(--line); }
-.help-head h2 { margin: 0; }
+.help-head h2 { margin: 0; font-size: 1.0625rem; flex: 1; min-width: 0; }
+.help-close { flex: none; width: 44px; height: 44px; margin-right: -10px; display: inline-flex; align-items: center; justify-content: center; padding: 0; border: 0; border-radius: 50%; background: none; color: var(--text2); cursor: pointer; }
+.help-close:hover { background: var(--surface2); color: var(--text); }
+.help-close svg { width: 20px; height: 20px; fill: none; stroke: currentColor; stroke-width: 2; stroke-linecap: round; }
 .help-body { flex: 1; overflow: auto; padding: 8px 16px calc(24px + env(safe-area-inset-bottom)); overflow-wrap: anywhere; }
 .help-body details { border-top: 1px solid var(--line); }
 .help-body summary { min-height: 48px; display: flex; align-items: center; cursor: pointer; }
 .help-list { padding-left: 1.25rem; }
 .help-list a, .help-body a, .help-topic > a { display: inline-block; min-height: 24px; padding: 8px 0; }
 .help-topic { max-width: 44rem; }
-.chat-turn { margin: 0 0 12px; }
-.chat-turn p { white-space: pre-wrap; margin: 4px 0; }
-.chat-turn.mine { border-left: 3px solid var(--accent); padding-left: 8px; }
+/* Ask: the conversation scrolls, and the box to type in stays at the bottom. */
+.help-body.ask-body { padding: 0; display: flex; flex-direction: column; min-height: 0; overflow: hidden; }
+.ask { flex: 1; min-height: 0; display: flex; flex-direction: column; }
+.ask-state { padding: 12px 16px; }
+.ask-scroll { flex: 1; min-height: 0; overflow-y: auto; overscroll-behavior: contain; padding: 12px; display: flex; flex-direction: column; gap: 10px; }
+.chat-turn { display: flex; flex-direction: column; align-items: flex-start; gap: 6px; max-width: 100%; }
+.chat-turn.mine { align-items: flex-end; }
+.chat-bubble { white-space: pre-wrap; margin: 0; padding: 9px 13px; border-radius: 18px; max-width: 88%; line-height: 1.45; background: var(--surface2); color: var(--text); border-bottom-left-radius: 5px; }
+.chat-turn.mine .chat-bubble { background: var(--accent); color: var(--on-accent, #fff); border-radius: 18px 18px 5px 18px; }
+.chat-sources { margin: 0; padding-left: 13px; list-style: none; }
+.chat-action { align-self: stretch; }
+.chat-bubble.typing { display: flex; gap: 5px; padding: 14px; }
+.chat-bubble.typing i { width: 7px; height: 7px; border-radius: 50%; background: var(--text2); animation: ask-dot 1.2s ease-in-out infinite; }
+.chat-bubble.typing i:nth-of-type(2) { animation-delay: .2s; }
+.chat-bubble.typing i:nth-of-type(3) { animation-delay: .4s; }
+@keyframes ask-dot { 0%, 80%, 100% { opacity: .25; } 40% { opacity: 1; } }
+.ask-ideas { display: flex; flex-direction: column; align-items: flex-start; gap: 8px; }
+.ask-ideas .btn { border-radius: 999px; min-height: 44px; text-align: left; }
+.ask-error { margin: 0; color: var(--text); border-left: 3px solid var(--alarm); padding-left: 8px; }
+.ask-composer { flex: none; border-top: 1px solid var(--line); padding: 8px 12px calc(8px + env(safe-area-inset-bottom)); }
+.chat-form { display: flex; align-items: flex-end; gap: 4px; border: 1px solid var(--control); border-radius: 24px; padding: 3px 4px 3px 14px; background: var(--bg); }
+.chat-form:focus-within { outline: 2px solid var(--accent); outline-offset: 1px; }
+.chat-form textarea { flex: 1; min-width: 0; font: inherit; background: none; border: 0; outline: 0; color: var(--text); resize: none; padding: 9px 0; min-height: 40px; max-height: 8rem; field-sizing: content; }
+.ask-round { flex: none; width: 40px; height: 40px; display: inline-flex; align-items: center; justify-content: center; padding: 0; border: 0; border-radius: 50%; background: none; color: var(--text2); cursor: pointer; }
+.ask-round svg { width: 20px; height: 20px; fill: none; stroke: currentColor; stroke-width: 2; stroke-linecap: round; stroke-linejoin: round; }
+.ask-send { background: var(--accent); color: var(--on-accent, #fff); }
+.ask-send:disabled { background: var(--surface2); color: var(--text2); cursor: default; }
+/* The microphone is offered only where the browser can turn speech into text. */
+.ask-mic { display: none; }
+body[data-dictation] .ask-mic { display: inline-flex; }
+.ask-mic[aria-pressed="true"] { background: var(--alarm-fill); color: var(--on-fill); }
+.ask-dictation { margin: 4px 4px 0; }
+.ask-dictation:empty { display: none; }
+.ask-foot { margin: 6px 4px 0; font-size: .6875rem; line-height: 1.35; }
 .chat-action dl { margin: 0; }
 .chat-action dt { font-weight: 700; }
 .chat-action dd { margin: 0 0 8px; }
 .chat-buttons { display: flex; gap: 12px; margin: 8px 0; }
-.chat-form { display: flex; flex-direction: column; gap: 8px; }
-.chat-form textarea { width: 100%; font: inherit; }
 @media (min-width: 1100px) {
     .app:has(> .help-panel:not([hidden])) > .content, .app:has(> .help-panel:not([hidden])) > .mobile-shell-content { margin-right: 24rem; }
 }
-@media (max-width: 1099px) {
+/* Between a phone and a wide screen the panel opens over the right of the page; on a phone it is a sheet. */
+@media (max-width: 699px) {
     .help-panel { top: auto; left: 0; width: auto; height: min(70dvh, calc(100dvh - var(--head, 64px))); border-left: 0; border-top: 2px solid var(--line); }
     .app:has(> .help-panel:not([hidden])) > main { padding-bottom: 72dvh; }
 }
@@ -394,7 +430,13 @@ body.notify-open .top { z-index: 960; }
     :root[data-look] .app .app-header .account-signin { width: auto; padding: 0 6px; }
 }
 /* Help and Ask: a picture beside the word; on a phone the picture alone, the word still there for screen readers. */
-:root[data-look] .app .help-toggle .ic { display: none; width: 24px; height: 24px; }
+:root[data-look] .app .help-toggle .ic { display: block; width: 22px; height: 22px; flex: none; }
+/* Help and Ask: flat, an icon and a word, like the icons beside them. The open one is filled in. */
+:root[data-look] .app .app-header .help-toggle { display: inline-flex; align-items: center; justify-content: center; gap: 6px; min-height: 44px; padding: 0 10px; background: none; border: 0; border-radius: 999px; box-shadow: none; color: #fff; }
+:root[data-look] .app .app-header .help-toggle.help-toggle:hover { background: rgba(255, 255, 255, .14); }
+:root[data-look] .app .app-header .help-toggle.help-toggle[aria-expanded="true"] { background: rgba(255, 255, 255, .22); }
+:root[data-look] .app .app-header .help-toggle:focus-visible { outline: 2px solid #9fd4ff; outline-offset: -2px; }
+@media (max-width: 1099px) { :root[data-look] .app .app-header .search-button { background: none; border: 0; } }
 @media (max-width: 699px) {
     :root[data-look] .app .help-toggle { display: inline-flex; align-items: center; justify-content: center; min-width: 44px; min-height: 44px; padding: 0; background: none; border: 0; border-radius: 999px; }
     :root[data-look] .app .help-toggle .ic { display: block; }

@@ -5,7 +5,10 @@
 .visually-hidden { position: absolute !important; width: 1px; height: 1px; overflow: hidden; clip-path: inset(50%); white-space: nowrap; }
 
 .app:has(.monitor.rv) .content, .app:has(.monitor.rv):has(.nav-rail.docked) .content { max-width: none; padding: 0; gap: 0; }
-.app:has(.monitor.rv) .app-footer { display: none; }
+.app:has(.monitor.rv) .app-footer { padding: 2px 12px; font-size: .6875rem; }
+.app:has(.monitor.wall) .app-footer { display: none; }
+/* Clear of the sheet fixed to the bottom of a narrow screen. */
+@media (max-width: 999px) { .app:has(.monitor.rv) .app-footer { padding-bottom: 64px; } }
 .app:has(.monitor.rv) .content > .alert, .app:has(.monitor.rv) .content > .netbanner { margin: 8px 8px 0; }
 .mobile-shell-content:has(.monitor.rv) { padding: 0; max-width: none; gap: 0; }
 
@@ -20,10 +23,15 @@
 .monitor.rv { position: relative; z-index: 0; }
 .monitor.rv { --rv-panel: 340px; display: grid; grid-template-columns: minmax(0, 1fr) var(--rv-panel); gap: 0; height: calc(100dvh - var(--head, 64px)); min-height: 520px; position: relative; }
 .mobile-shell-content .monitor.rv { height: calc(100dvh - 64px); }
-/* The shared page bar, across the map and the panel. */
-.monitor.rv { grid-template-rows: auto minmax(0, 1fr); }
-:root .monitor.rv > :is(.pagebar, .pagehead, h1) { grid-column: 1 / -1; margin: 0; padding: 2px 12px; min-height: 40px; background: var(--surface); border-bottom: 1px solid var(--line); }
-.monitor.rv > :is(.pagebar, .pagehead, h1) :is(h1), .monitor.rv > h1 { font-size: 1.125rem; }
+/* The page bar is above the map and the panel, edge to edge like them. */
+.app:has(.monitor.rv) .content > .pagebar { margin: 0; padding: 2px 12px; min-height: 40px; background: var(--surface); border-bottom: 1px solid var(--line); }
+.app:has(.monitor.rv) .content > .pagebar h1 { font-size: 1.125rem; }
+
+/* Beside the panel the map takes what the bar and any notice leave of the screen, so nothing is pushed below it. */
+@media (min-width: 1000px) {
+    .app:has(.monitor.rv) > .content { height: calc(100dvh - var(--head, 64px)); }
+    .app:has(.monitor.rv) .content > .monitor.rv { flex: 1 1 0; height: auto; min-height: 420px; }
+}
 
 .rv-main { position: relative; min-width: 0; display: flex; flex-direction: column; isolation: isolate; }
 .rv-stage { flex: 1; min-height: 0; position: relative; }
@@ -277,3 +285,12 @@
 
 /* Notices for administrators keep off the map's edges. */
 .app:has(.monitor.rv) .content > .admin-notices { margin: 8px 8px 0; }
+
+/* A wide window: the counts fit one row, and an alarm card's words use its whole width with the button under them. */
+@media (min-width: 1000px) {
+    .monitor.rv:not(.wall) .rv-counts .counts { gap: 3px; }
+    .monitor.rv:not(.wall) .rv-counts .counts button.count { min-width: 54px; padding-left: 5px; padding-right: 5px; column-gap: 3px; }
+    .monitor.rv:not(.wall) .rv-counts .counts button.count em { font-size: .6875rem; }
+    .monitor.rv:not(.wall) .rv-alarm.real .rv-body { display: flex; flex-direction: column; align-items: stretch; gap: 2px; font-size: .875rem; line-height: 1.35; }
+    .monitor.rv:not(.wall) .rv-alarm.real .rv-body > .btn { align-self: flex-start; max-width: none; margin-top: 6px; }
+}

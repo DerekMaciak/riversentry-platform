@@ -13,7 +13,9 @@
     <aside id="rs-help" class="help-panel" aria-label="@(Panel.Tab == HelpPanelState.Ask ? "Assistant" : "Help")" tabindex="-1" hidden="@(Panel.Tab is null)">
         <div class="help-head">
             <h2>@(Panel.Tab == HelpPanelState.Ask ? "Ask" : "Help")</h2>
-            <button type="button" class="btn help-close" @onclick="() => Panel.Show(null)">Close</button>
+            <button type="button" class="help-close" aria-label="Close" title="Close" @onclick="() => Panel.Show(null)">
+                <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M6 6l12 12M18 6L6 18" /></svg>
+            </button>
         </div>
         <div class="help-body" hidden="@(Panel.Tab != HelpPanelState.Help)">
             @if (_topics.Count == 0)
@@ -35,7 +37,7 @@
             <p><a href="@Shell.Href("help")">All help topics</a></p>
         </div>
         @* Kept while hidden, so that a conversation survives a look at help. *@
-        <div class="help-body" hidden="@(Panel.Tab != HelpPanelState.Ask)">
+        <div class="help-body ask-body" hidden="@(Panel.Tab != HelpPanelState.Ask)">
             @if (_asked)
             {
                 <AskPanel />

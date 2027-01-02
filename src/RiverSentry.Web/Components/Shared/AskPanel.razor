@@ -4,35 +4,47 @@
 @inject ClientClock Clock
 @inject IJSRuntime JS
 
-<p class="help-note small muted">
-    An AI can be wrong. It is not a warning system and cannot tell you that you are safe. In danger, call 911.
-    Nothing is changed until you press Confirm.
-    @if (_status is not null)
-    {
-        <text>Questions and answers are kept for @_status.RetentionDays days.</text>
-    }
-</p>
-
+<div class="ask">
 @if (!_checked)
 {
-    <p role="status">Checking the assistant…</p>
+    <p class="ask-state" role="status"><Spinner />Checking the assistant…</p>
 }
 else if (_status is not { Available: true })
 {
-    <p role="status">@AssistantClient.Unavailable</p>
+    <p class="ask-state" role="status">@AssistantClient.Unavailable</p>
 }
 else
 {
-    @if (_status.StandIn)
-    {
-        <p class="help-note"><strong>Stand-in model: not an AI.</strong> For testing only.</p>
-    }
-    <div class="chat" role="log" aria-live="polite" aria-busy="@(_busy ? "true" : "false")">
+    <div class="chat ask-scroll" role="log" aria-live="polite" aria-busy="@(_busy ? "true" : "false")" tabindex="0" aria-label="Conversation">
+        <div class="chat-turn theirs">
+            <span class="sr-only">Assistant:</span>
+            <p class="chat-bubble">Ask about your towers, alarms, or how to do something. Nothing is changed until you press Confirm. Chats are kept for @_status.RetentionDays days.</p>
+        </div>
+        @if (_status.StandIn)
+        {
+            <p class="help-note"><strong>Stand-in model: not an AI.</strong> For testing only.</p>
+        }
+        @if (_turns.Count == 0)
+        {
+            <div class="ask-ideas">
+                @foreach (var idea in Ideas)
+                {
+                    <button type="button" class="btn" @onclick="() => AskIdeaAsync(idea)">@idea</button>
+                }
+            </div>
+        }
         @foreach (var turn in _turns)
         {
             <div class="chat-turn @(turn.Mine ? "mine" : "theirs")">
                 <span class="sr-only">@(turn.Mine ? "You:" : "Assistant:")</span>
-                <p>@turn.Text</p>
+                @if (turn.Text.Length > 0)
+                {
+                    <p class="chat-bubble">@turn.Text</p>
+                }
+                else if (!turn.Mine && _busy && turn == _turns[^1])
+                {
+                    <p class="chat-bubble typing" role="status"><span class="sr-only">Answering…</span><i></i><i></i><i></i></p>
+                }
                 @if (turn.Sources.Count > 0)
                 {
                     <ul class="chat-sources small" aria-label="Sources">
@@ -93,23 +105,45 @@ else
                 }
             </div>
         }
+        @if (_error is not null)
+        {
+            <p class="ask-error" role="alert">@_error</p>
+        }
     </div>
-    @if (_busy)
-    {
-        <p role="status">Answering…</p>
-    }
-    @if (_error is not null)
-    {
-        <p role="alert">@_error</p>
-    }
-    <form class="chat-form" @onsubmit="SendAsync">
-        <label class="field" for="rs-ask"><span>Your question</span></label>
-        <textarea id="rs-ask" rows="3" maxlength="2000" @bind="_question" @bind:event="oninput"></textarea>
-        <button type="submit" class="btn primary" disabled="@(_busy || string.IsNullOrWhiteSpace(_question))">Send</button>
-    </form>
+    <div class="ask-composer">
+        <form class="chat-form" @onsubmit="SendAsync">
+            <label class="sr-only" for="rs-ask">Your question</label>
+            <textarea id="rs-ask" rows="1" maxlength="2000" placeholder="Message the assistant" @bind="_question" @bind:event="oninput"></textarea>
+            <button type="button" class="ask-round ask-mic" data-dictate="rs-ask" aria-pressed="false" aria-label="Speak your question" title="Speak your question">
+                <svg viewBox="0 0 24 24" aria-hidden="true"><rect x="9" y="3" width="6" height="11" rx="3" /><path d="M5 11a7 7 0 0 0 14 0M12 18v3M8 21h8" /></svg>
+            </button>
+            <button type="submit" class="ask-round ask-send" aria-label="Send" title="Send" disabled="@(_busy || string.IsNullOrWhiteSpace(_question))">
+                <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M12 19V5M6 11l6-6 6 6" /></svg>
+            </button>
+        </form>
+        <p class="ask-dictation small muted" role="status" data-dictation-status></p>
+        <p class="ask-foot small muted">AI can be wrong. It is not a warning system and cannot tell you that you are safe. In danger, call 911.</p>
+    </div>
 }
+</div>
 
 @code {
+    private static readonly string[] Ideas = ["Are any towers in alarm?", "Which towers need attention?", "How do I follow a tower?"];
+    private bool _scroll;
+
+    private async Task AskIdeaAsync(string idea)
+    {
+        _question = idea;
+        await SendAsync();
+    }
+
+    protected override async Task OnAfterRenderAsync(bool firstRender)
+    {
+        // The newest message stays in sight, unless the person has scrolled back to read.
+        if (_turns.Count > 0) await JS.InvokeVoidAsync("rsChatToEnd", _scroll);
+        _scroll = false;
+    }
+
     private sealed class Card(AssistantActionDto dto)
     {
         public AssistantActionDto Dto { get; set; } = dto;
@@ -149,7 +183,7 @@ else
         var answer = new Turn(false, "");
         _turns.Add(new Turn(true, question));
         _turns.Add(answer);
-        (_question, _busy, _error) = ("", true, null);
+        (_question, _busy, _error, _scroll) = ("", true, null, true);
         try
         {
             await foreach (var item in Assistant.AskAsync(new(question, history)))

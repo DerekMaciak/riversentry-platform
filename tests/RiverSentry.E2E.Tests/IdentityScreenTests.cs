@@ -207,6 +207,24 @@ public class IdentityScreenTests(SiteFixture site) : IClassFixture<SiteFixture>
 
             await issues.Locator("summary").ClickAsync();
             await Expect(issues.GetByText("web: a made-up fault 0")).ToBeVisibleAsync();
+
+            // The page's name is at the very top and the notices are under it, on every page.
+            var wrong = new List<string>();
+            foreach (var path in new[]
+            {
+                "/", "/towers", "/alarms", "/events", "/locations", "/maintenance", "/following", "/notifications",
+                "/admin", "/issues", "/report", "/remote", "/tower-keys", "/towers/register"
+            })
+            {
+                await page.GotoAsync(path);
+                await RoleScreenTests.Settled(page);
+                var bar = page.Locator("main .pagebar").First;
+                if (await bar.CountAsync() == 0) { wrong.Add($"{path}: no page bar"); continue; }
+                var top = await bar.BoundingBoxAsync();
+                var below = await page.Locator(".admin-notices").BoundingBoxAsync();
+                if (top!.Y + top.Height > below!.Y + 1) wrong.Add($"{path}: the notices are above the page's name");
+            }
+            Assert.True(wrong.Count == 0, string.Join("\n", wrong));
         }
         finally
         {

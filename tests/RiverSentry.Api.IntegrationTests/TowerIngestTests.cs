@@ -266,6 +266,40 @@ public sealed class TowerIngestTests : IAsyncLifetime
         Assert.Equal(1, await _host.DbAsync(db => db.TowerLogs.Select(l => l.ReusedCount).SingleAsync()));
     }
 
+    [Theory]
+    [InlineData((byte)2, true)]    // owner admin
+    [InlineData((byte)3, true)]    // owner
+    [InlineData((byte)1, false)]   // technician
+    public async Task A_disarm_from_an_owners_phone_is_told_to_River_Sentry_once(byte role, bool told)
+    {
+        var t = _towers[0];
+        var record = t.Record(TowerEventType.Disarm) with { Cause = TowerCause.Phone, PhoneSession = 3 };
+        var section = new TowerSection
+        {
+            NodeId = t.Node, LogId = t.LogId, Newest = record.Sequence, Events = [record.Encode()],
+            Phones = [new TowerPhoneRecord { Session = 3, Role = role, InstallId = "i", Person = "Pat" }]
+        };
+        await SendAsync(t, section);
+        await SendAsync(t, section);
+
+        var notices = await _host.DbAsync(db => db.AdminNotices.AsNoTracking()
+            .Where(n => n.Kind == "ownerDisarmed").ToListAsync());
+        Assert.Equal(told ? 1 : 0, notices.Count);
+        if (!told) return;
+        Assert.Equal(_devices[0].Id, notices[0].DeviceId);
+        Assert.Contains("(Pat)", notices[0].Reason);
+    }
+
+    [Fact]
+    public async Task A_disarm_that_came_from_another_tower_raises_no_notice()
+    {
+        var t = _towers[0];
+        var record = t.Record(TowerEventType.Disarm) with { Cause = TowerCause.Relay };
+        await SendAsync(t, Section(t, [record]));
+
+        Assert.Equal(0, await _host.DbAsync(db => db.AdminNotices.CountAsync(n => n.Kind == "ownerDisarmed")));
+    }
+
     [Fact]
     public async Task Old_data_is_unknown_and_unmeasured_values_are_null()
     {

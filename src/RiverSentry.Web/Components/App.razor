@@ -145,6 +145,60 @@
                 else if (header && !root.style.getPropertyValue('--head-now')) set();
             }).observe(document.body, { childList: true, subtree: true });
         })();
+        // Ask: Enter sends and Shift+Enter starts a new line, as in other chats.
+        document.addEventListener('keydown', function (e) {
+            if (e.target.id !== 'rs-ask' || e.key !== 'Enter' || e.shiftKey || e.isComposing) return;
+            e.preventDefault();
+            if (e.target.value.trim()) e.target.form.requestSubmit();
+        });
+        window.rsChatToEnd = function (always) {
+            var log = document.querySelector('.ask-scroll');
+            if (log && (always || log.scrollHeight - log.scrollTop - log.clientHeight < 160)) log.scrollTop = log.scrollHeight;
+        };
+        // Speaking a question: the browser turns speech into text in the box; nothing is sent until Send.
+        (function () {
+            var Recognition = window.SpeechRecognition || window.webkitSpeechRecognition;
+            if (!Recognition) return;
+            document.body.dataset.dictation = 'yes';
+            var listening = null;
+            function say(text) {
+                var line = document.querySelector('[data-dictation-status]');
+                if (line) line.textContent = text;
+            }
+            document.addEventListener('click', function (e) {
+                if (e.target.closest('.ask-send, .help-close') && listening) listening.stop();
+                var button = e.target.closest('[data-dictate]');
+                if (!button) return;
+                if (listening) { listening.stop(); return; }
+                var box = document.getElementById(button.dataset.dictate);
+                var before = box.value ? box.value.trim() + ' ' : '';
+                var failed = false;
+                var recognition = new Recognition();
+                recognition.lang = document.documentElement.lang || 'en-US';
+                recognition.interimResults = true;
+                recognition.continuous = true;
+                recognition.onresult = function (event) {
+                    var heard = '';
+                    for (var i = 0; i < event.results.length; i++) heard += event.results[i][0].transcript;
+                    box.value = before + heard;
+                    box.dispatchEvent(new Event('input', { bubbles: true }));
+                };
+                recognition.onerror = function (event) {
+                    failed = true;
+                    say(event.error === 'not-allowed' ? 'The microphone is not allowed for this site. Allow it in the browser to speak.'
+                        : 'Speech could not be heard. Try again, or type.');
+                };
+                recognition.onend = function () {
+                    listening = null;
+                    button.setAttribute('aria-pressed', 'false');
+                    if (!failed) say('');
+                };
+                listening = recognition;
+                button.setAttribute('aria-pressed', 'true');
+                say('Listening… your browser’s speech service turns it into text. Press the microphone to stop.');
+                recognition.start();
+            });
+        })();
         window.rsTimeZone = function () { return Intl.DateTimeFormat().resolvedOptions().timeZone; };
         window.rsSignOut = function () { document.getElementById('rs-sign-out').requestSubmit(); };
         // Website menus: the module fly-outs, the phone drawer, the account menu and the module search.

@@ -10,7 +10,7 @@
             <RsChoice Label="Family" Dense="true" Value="@_familyFilter" ValueChanged="v => FilterAsync(() => _familyFilter = v)" Options="FamilyFilterChoices" />
             <RsChoice Label="Type" Dense="true" Value="@_typeFilter" ValueChanged="v => FilterAsync(() => _typeFilter = v)" Options="TypeChoices(true)" />
         </Filters>
-        <Actions><a class="btn" href="@Shell.Href("towers/register")">Register a tower</a></Actions>
+        <Actions><a class="btn primary" href="@Shell.Href("towers/register")">Register a tower</a></Actions>
         <Columns>
             <RsColumn T="AdminTowerDto" Title="Name" SortKey="name" Context="t">@t.Name@(t.IsSimulated ? " (simulated)" : "")</RsColumn>
             <RsColumn T="AdminTowerDto" Title="Family" SortKey="family" Context="t">@(t.FamilyName ?? "No family")</RsColumn>

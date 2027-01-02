@@ -113,7 +113,9 @@ public class HelpPanelScreenTests(SiteFixture site)
         var before = await site.DbAsync(db => Task.FromResult(db.Devices.Single(d => d.Id == site.PrivateDeviceId).Name));
         await page.Locator("#rs-ask").FillAsync(
             $"/tool edit_tower {{\"towerId\":\"{site.PrivateDeviceId}\",\"name\":\"{name}\"}}");
-        await page.GetByRole(AriaRole.Button, new() { Name = "Send" }).ClickAsync();
+        // Enter sends, as in other chats; a phone has the button.
+        if (size == "phone") await page.GetByRole(AriaRole.Button, new() { Name = "Send" }).ClickAsync();
+        else await page.Locator("#rs-ask").PressAsync("Enter");
 
         var card = page.Locator(".chat-action");
         await Expect(card).ToContainTextAsync(name);

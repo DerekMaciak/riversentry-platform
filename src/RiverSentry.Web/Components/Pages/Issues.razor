@@ -5,7 +5,7 @@
 
 <PageFrame Phase="Phase" Stale="Stale" LoadedAt="LoadedAt" OnRetry="ReloadAsync"
            FailedText="Could not load the issues. This does not mean there are none.">
-    <h1>Issues</h1>
+    <PageHeader Title="Issues" />
     <p class="muted">Faults in the software, and what people have sent. Tower equipment faults are in tower monitoring.</p>
     <div class="chips" role="group" aria-label="Which list">
         <button type="button" class="chip" aria-pressed="@(!_reports ? "true" : "false")" @onclick="() => ShowAsync(false)">Errors</button>
