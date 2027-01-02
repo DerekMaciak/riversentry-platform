@@ -102,7 +102,8 @@ public class UploadScreenTests(SiteFixture site) : IClassFixture<SiteFixture>
         {
             await open.Page.GotoAsync(path);
             await RoleScreenTests.Settled(open.Page);
-            await Expect(open.Page.GetByText("SIMULATED")).ToHaveCountAsync(0);
+            // By the towers' names: the help text speaks of simulations too.
+            await Expect(open.Page.GetByText("SIMULATED tower")).ToHaveCountAsync(0);
         }
         await open.Page.GotoAsync("/alerts");
         await Expect(open.Page.Locator(".alerts-page-banner")).ToContainTextAsync("Live alarm status is not available");
