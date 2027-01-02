@@ -144,6 +144,9 @@ public class UxFixScreenTests(SiteFixture site)
             });
             return db.SaveChangesAsync();
         });
+        // Written straight to the database, which the website cannot know of: a list it read a moment ago is shared for
+        // three seconds (ReadCache), so wait that out. A tower's own upload clears it.
+        await Task.Delay(TimeSpan.FromSeconds(4));
         try
         {
             await using var browser = await site.OpenPageAsync(Viewport.Named(viewport));

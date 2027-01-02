@@ -251,3 +251,15 @@
     /* Ten counts while a simulation runs: two rows of five. */
     .rv-counts .counts:has([data-tile=sim]) button.count.unmonitored { grid-column: auto; }
 }
+
+/* The sheet stops at the side menu, so that it never covers the menu's own buttons. */
+@media (min-width: 700px) and (max-width: 999px) {
+    .app:has(.nav-rail) .monitor.rv .rv-panel { left: var(--rail); }
+    .app:has(.nav-rail.docked) .monitor.rv .rv-panel { left: calc(var(--rail) + var(--pane)); }
+}
+
+/* As many tiles across as their words fit: fewer on a small phone or with large text, and nothing pushes the page
+   sideways. */
+@media (max-width: 999px) {
+    .rv-counts .counts { grid-template-columns: repeat(auto-fit, minmax(min(100%, 4.4rem), 1fr)); }
+}
