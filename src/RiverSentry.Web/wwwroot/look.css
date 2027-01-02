@@ -150,8 +150,20 @@
     :root[data-look] .count { padding: var(--space-2) var(--space-3); }
 }
 
-/* A success message (ToastHost), in the top bar's free space: it covers nothing. It appears without movement. */
+/* A success message (ToastHost), in the top bar: it covers nothing. A wide window has free space for it beside the
+   buttons. Anything narrower has none, so there the message takes a row of its own under the bar, and what hangs
+   from the bar (rail, module list, help panel) moves down by that row. */
 :root[data-look] .app-header .toasts { display: flex; justify-content: center; }
+@media (min-width: 1280px) {
+    :root[data-look] .app-header .toasts:has(.toast) { min-width: 16rem; }
+}
+@media (max-width: 1279px) {
+    :root[data-look] .app:has(.app-header .toast) { --toast-h: 52px; }
+    :root[data-look] .app-header .toasts:has(.toast) { order: 1; flex: 0 0 100%; min-height: 52px; align-items: center; }
+    /* The region's free space is gone with it: the buttons stay at the right. */
+    :root[data-look] .app-header:has(.toast) .search-button { margin-left: auto; }
+    :root[data-look] .app-header:has(.toast) { row-gap: 0; }
+}
 :root[data-look] .toast { display: flex; align-items: center; gap: var(--space-2); max-width: 100%; min-width: 0; padding-left: var(--space-3); background: var(--surface); color: var(--text); border: 2px solid var(--ok); border-radius: 10px; font-size: .875rem; line-height: 1.3; }
 :root[data-look] .toast span { min-width: 0; padding: 4px 0; overflow-wrap: break-word; }
 :root[data-look] .toast button { flex: none; display: inline-flex; align-items: center; justify-content: center; min-width: 44px; min-height: 44px; padding: 0; background: none; border: 0; border-radius: 8px; color: inherit; cursor: pointer; }

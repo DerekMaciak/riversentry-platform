@@ -1,8 +1,8 @@
 @implements IDisposable
 @inject Toasts Toasts
 
-@* Where Toasts are shown: the empty middle of the top bar, so that a message covers no control and no alarm. The
-   region is always there, so that a screen reader is told politely of what appears in it. The time stops while the
+@* Where Toasts are shown: the top bar (its empty middle, or a row of its own where the bar is full; see look.css),
+   so that a message covers no control and no alarm. The region is always there, so that a screen reader is told politely of what appears in it. The time stops while the
    message is pointed at or has the focus. *@
 <div class="titles toasts" role="status" aria-live="polite" aria-atomic="false">
     @if (Toasts.Message is { } message)

@@ -15,8 +15,9 @@ h1, h2, .device-name, .badge, .chip, .rows li, .check span { overflow-wrap: anyw
 .sheet nav a { display: flex; align-items: center; gap: 12px; color: var(--text); text-decoration: none; border-radius: 8px; min-height: 48px; padding: 0 12px; flex: none; }
 .sheet nav a[aria-current] { background: var(--surface2); color: var(--accent); font-weight: 700; box-shadow: inset 3px 0 var(--accent); }
 
-/* --head is what the sticky header takes, with the alarm line when there is one. */
-.app { --rail: 84px; --pane: 232px; --alarm-h: 0px; --head: calc(64px + var(--alarm-h) + env(safe-area-inset-top)); }
+/* --head is what the sticky header takes, with the alarm line when there is one, and the row of a success message
+   where it has one of its own (look.css sets --toast-h). */
+.app { --rail: 84px; --pane: 232px; --alarm-h: 0px; --toast-h: 0px; --head: calc(64px + var(--alarm-h) + var(--toast-h) + env(safe-area-inset-top)); }
 .app:has(.header-alarm) { --alarm-h: 48px; }
 .app-header { flex-wrap: wrap; }
 /* The first row is 64px and the alarm line sits right under it: together exactly --head, so menus and rails start
@@ -188,7 +189,7 @@ body:has(.app) #rs-starting { display: none; }
 .tiles button.count[aria-pressed="true"] { outline: 3px solid var(--accent); }
 .monitor-filters summary { font-weight: 700; }
 .monitor-grid { display: grid; grid-template-columns: minmax(0, 1fr) minmax(0, 1fr); gap: 12px; align-items: start; }
-.monitor-map { position: sticky; top: calc(68px + var(--alarm-h)); }
+.monitor-map { position: sticky; top: calc(68px + var(--alarm-h) + var(--toast-h, 0px)); }
 .monitor-map .map-canvas { height: min(70vh, 720px); }
 .monitor-row.alarm { box-shadow: inset 4px 0 var(--alarm-fill); padding-left: 10px; }
 .monitor-row.drill { box-shadow: inset 4px 0 var(--drill); padding-left: 10px; }
