@@ -31,8 +31,15 @@ public sealed class ReadCache(TimeSpan? keepFor = null)
     {
         public required Lazy<Task<Answer>> Read;
 
-        /// <summary>Unset while the request is on its way.</summary>
+        /// <summary>Unset while the request is on its way. Set when it ends, whether or not anyone still waits.</summary>
         public DateTime? Until;
+
+        /// <summary>
+        /// Ended and no longer to be handed out: too old, refused, failed, or cancelled (ran out of time). A cancelled
+        /// read is not "faulted"; missing that once kept one for good, and every later asker was given the failure.
+        /// </summary>
+        public bool Spent(DateTime now) =>
+            Read.IsValueCreated && Read.Value is { IsCompleted: true } read && (!read.IsCompletedSuccessfully || Until <= now);
     }
 
     private ConcurrentDictionary<string, Entry> _held = new();
@@ -82,22 +89,27 @@ public sealed class ReadCache(TimeSpan? keepFor = null)
             var held = cache._held;
             var key = Key(request);
             var now = DateTime.UtcNow;
-            foreach (var old in held.Where(e => e.Value.Until < now).ToList()) held.TryRemove(old);
+            foreach (var old in held.Where(e => e.Value.Spent(now)).ToList()) held.TryRemove(old);
 
-            var entry = held.GetOrAdd(key, _ => new Entry { Read = new(() => ReadAsync(request)) });
+            var entry = held.GetOrAdd(key, _ =>
+            {
+                Entry made = null!;
+                made = new Entry { Read = new(() => ReadAsync(request, made)) };
+                return made;
+            });
             Answer answer;
             try
             {
                 answer = await entry.Read.Value.WaitAsync(cancellationToken);
             }
-            catch when (entry.Read.Value.IsFaulted)
+            // Faulted or cancelled. This caller's own cancellation leaves the read on its way for the others.
+            catch when (entry.Read.Value is { IsCompleted: true, IsCompletedSuccessfully: false })
             {
                 held.TryRemove(new KeyValuePair<string, Entry>(key, entry));
                 throw;
             }
 
             if (answer.Status != HttpStatusCode.OK) held.TryRemove(new KeyValuePair<string, Entry>(key, entry));
-            else entry.Until ??= DateTime.UtcNow + cache._keepFor;
 
             var response = new HttpResponseMessage(answer.Status)
             {
@@ -108,12 +120,14 @@ public sealed class ReadCache(TimeSpan? keepFor = null)
         }
 
         // Not cancelled by the first who asked: others may be waiting for the same answer.
-        private async Task<Answer> ReadAsync(HttpRequestMessage request)
+        private async Task<Answer> ReadAsync(HttpRequestMessage request, Entry entry)
         {
             using var limit = new CancellationTokenSource(TimeSpan.FromSeconds(30));
             using var response = await base.SendAsync(request, limit.Token);
-            return new Answer(response.StatusCode, await response.Content.ReadAsByteArrayAsync(limit.Token),
+            var answer = new Answer(response.StatusCode, await response.Content.ReadAsByteArrayAsync(limit.Token),
                 response.Content.Headers.ContentType);
+            entry.Until = answer.Status == HttpStatusCode.OK ? DateTime.UtcNow + cache._keepFor : DateTime.MinValue;
+            return answer;
         }
     }
 }

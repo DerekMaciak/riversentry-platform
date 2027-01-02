@@ -11,12 +11,14 @@ public class ReadCacheTests
         public int Calls;
         public HttpStatusCode Status = HttpStatusCode.OK;
         public TaskCompletionSource? Hold;
+        public bool GiveUp;
 
         protected override async Task<HttpResponseMessage> SendAsync(
             HttpRequestMessage request, CancellationToken cancellationToken)
         {
             var number = Interlocked.Increment(ref Calls);
             if (Hold is { } held) await held.Task;
+            if (GiveUp) throw new TaskCanceledException();
             return new HttpResponseMessage(Status) { Content = new StringContent($"answer {number}") };
         }
     }
@@ -79,6 +81,34 @@ public class ReadCacheTests
 
         using (await client.PostAsync("api/v1/follows", null)) { }
         Assert.Equal("answer 4", await ReadAsync(client, "api/v1/live"));
+    }
+
+    /// <summary>A shared read that ran out of time is cancelled, not faulted, and was once kept for good.</summary>
+    [Fact]
+    public async Task A_read_that_ran_out_of_time_is_not_kept()
+    {
+        var api = new Api { GiveUp = true };
+        var client = Client(new ReadCache(), api);
+
+        await Assert.ThrowsAnyAsync<OperationCanceledException>(() => ReadAsync(client, "api/v1/me", "ann"));
+        api.GiveUp = false;
+        Assert.Equal("answer 2", await ReadAsync(client, "api/v1/me", "ann"));
+    }
+
+    [Fact]
+    public async Task An_answer_nobody_waited_for_still_grows_old()
+    {
+        var api = new Api { Hold = new TaskCompletionSource() };
+        var client = Client(new ReadCache(TimeSpan.FromMilliseconds(50)), api);
+
+        using var gone = new CancellationTokenSource();
+        var left = client.GetAsync("api/v1/live", gone.Token);
+        gone.Cancel();
+        await Assert.ThrowsAnyAsync<OperationCanceledException>(() => left);
+        api.Hold.SetResult();
+
+        await Task.Delay(200);
+        Assert.Equal("answer 2", await ReadAsync(client, "api/v1/live"));
     }
 
     [Fact]
