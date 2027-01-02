@@ -105,7 +105,7 @@
 .rv-scroll { overflow: auto; overscroll-behavior: contain; padding: 14px 14px 24px; display: flex; flex-direction: column; gap: 20px; min-height: 0; }
 .rv-scroll .monitor-list .row { flex-wrap: wrap; }
 .rv-scroll .monitor-list .row > .grow { flex-basis: 100%; }
-.rv-scroll .monitor-list .row-end { flex-direction: row; flex-wrap: wrap; justify-content: flex-start; align-items: center; margin: 0; }
+.rv-scroll .monitor-list .row-end { flex: 1 1 100%; min-width: 0; max-width: 100%; white-space: normal; flex-direction: row; flex-wrap: wrap; justify-content: flex-start; align-items: center; margin: 0; }
 .rv-scroll h2 { font-size: 1.0625rem; margin: 0 0 8px; }
 .rv-scroll .cardhead h2 { margin: 0; }
 .rv-scroll section { min-width: 0; }

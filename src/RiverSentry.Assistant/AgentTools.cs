@@ -1,8 +1,13 @@
 using System.ComponentModel;
+using System.Text;
 using System.Text.Json;
 using System.Text.Json.Nodes;
+using System.Text.Json.Serialization;
 using Microsoft.Extensions.AI;
+using RiverSentry.Contracts.DTOs.V1;
 using RiverSentry.Contracts.DTOs.Assistant;
+using RiverSentry.Domain;
+using RiverSentry.Domain.Enums;
 
 namespace RiverSentry.Assistant;
 
@@ -107,20 +112,75 @@ public sealed class AgentTools(Platform platform, ActionService actions, Guid us
         Used.Add("list_towers");
         var answer = await platform.GetAsync("api/v1/monitor", ct);
         if (!answer.Ok) return "Towers could not be read: " + answer.Error;
-        var towers = answer.Body.GetProperty("towers").EnumerateArray().Take(200).ToList();
-        foreach (var tower in towers.Take(8))
+        var monitor = answer.Body.Deserialize<MonitorDto>(Json)!;
+        foreach (var tower in Ordered(monitor.Towers).Take(5))
+            Add(new(tower.Name, $"/device/{tower.Id}", tower.Simulated ? null : tower.LastHeardAt,
+                tower.Simulated ? "simulated" : tower.LastHeardAt is null ? "never reported" : null));
+        return Data(Summary(monitor, DateTime.UtcNow));
+    }
+
+    private static readonly JsonSerializerOptions Json = new(JsonSerializerDefaults.Web)
+    {
+        Converters = { new JsonStringEnumConverter() }
+    };
+
+    // Worst first: this is also the order in which towers are named.
+    private static readonly string[] Kinds =
+        ["flood alarm", "drill", "disabled", "disarmed", "offline", "unknown", "armed", "armed, does not report"];
+
+    private static string Kind(MonitorTowerDto t) =>
+        t.State is DeviceState.AlarmWater or DeviceState.AlarmUpstream or DeviceState.AlarmSilent ? Kinds[0]
+        : t.State == DeviceState.AlarmDrill ? Kinds[1]
+        : t.Disabled ? Kinds[2]
+        : t.Disarmed ? Kinds[3]
+        : t.State == DeviceState.Offline ? Kinds[4]
+        : !t.Reports ? Kinds[7]
+        : t.State == DeviceState.Unknown ? Kinds[5]
+        : Kinds[6];
+
+    private static IEnumerable<MonitorTowerDto> Ordered(IEnumerable<MonitorTowerDto> towers) =>
+        towers.OrderBy(t => t.Simulated).ThenBy(t => Array.IndexOf(Kinds, Kind(t))).ThenBy(t => t.Name);
+
+    /// <summary>
+    /// What the model is told about the towers: exact counts and short lines, real and simulated always apart. The
+    /// whole record of hundreds of towers did not fit, and a model reading part of it guessed at the rest.
+    /// </summary>
+    public static string Summary(MonitorDto monitor, DateTime now)
+    {
+        var text = new StringBuilder();
+        string Heard(DateTime? at) => at is not { } heard ? "never reported"
+            : now - heard is var age && age.TotalMinutes < 90 ? $"last heard {Math.Max(0, (int)age.TotalMinutes)} min ago"
+            : age.TotalHours < 48 ? $"last heard {(int)age.TotalHours} h ago" : $"last heard {(int)age.TotalDays} days ago";
+        string Line(MonitorTowerDto t, bool detail) => $"- {t.Name} (id {t.Id}), {t.FamilyName ?? "no family"}"
+            + (detail ? $": {Kind(t)}, {Heard(t.LastHeardAt)}{(t.Current || !t.Reports ? "" : " (state not current)")}"
+                + (t.Cause is null ? "" : ", " + t.Cause) : "");
+
+        void Group(string title, bool simulated, int named)
         {
-            var id = tower.GetProperty("id").GetGuid();
-            DateTime? heard = tower.TryGetProperty("lastHeardAt", out var h) && h.ValueKind == JsonValueKind.String
-                ? h.GetDateTime() : null;
-            Add(new(tower.GetProperty("name").GetString()!, $"/device/{id}", heard, heard is null ? "never reported" : null));
+            var towers = Ordered(monitor.Towers.Where(t => t.Simulated == simulated)).ToList();
+            var counts = string.Join(", ", Kinds.Select(k => $"{k}: {towers.Count(t => Kind(t) == k)}"));
+            text.AppendLine($"{title}: {towers.Count}. {counts}.");
+            var notable = towers.Where(t => Kind(t) is not ("armed" or "armed, does not report")).ToList();
+            foreach (var t in notable.Take(named)) text.AppendLine(Line(t, true));
+            if (notable.Count > named) text.AppendLine($"  and {notable.Count - named} more not named here.");
+            var quiet = towers.Except(notable).ToList();
+            if (quiet.Count > 0)
+            {
+                text.AppendLine($"  Armed ones ({quiet.Count}), {Math.Min(named, quiet.Count)} named:");
+                foreach (var t in quiet.Take(named)) text.AppendLine(Line(t, false));
+            }
         }
-        var node = new JsonObject
-        {
-            ["towers"] = new JsonArray(towers.Select(t => Redact(JsonNode.Parse(t.GetRawText()))).ToArray()),
-            ["incidents"] = Redact(JsonNode.Parse(answer.Body.GetProperty("incidents").GetRawText()))
-        };
-        return Data(node.ToJsonString());
+
+        Group("REAL towers", false, 60);
+        if (monitor.Towers.Any(t => t.Simulated))
+            Group("SIMULATED towers (made-up demonstration data: nothing is happening at them, and they are never a real alarm)", true, 15);
+
+        var active = monitor.Incidents.Where(i => i.Active).ToList();
+        var demo = active.Count(i => i.Title.StartsWith(DemoData.SimulationPrefix, StringComparison.Ordinal));
+        text.AppendLine($"Active alarms and drills: {active.Count - demo} real, {demo} simulated.");
+        foreach (var i in active.Where(i => !i.Title.StartsWith(DemoData.SimulationPrefix, StringComparison.Ordinal)).Take(20))
+            text.AppendLine($"- {i.Title}, {i.FamilyName}: {i.Cause}, {i.Towers.Count(t => t.Active)} towers");
+        return text.ToString();
     }
 
     private async Task<string> ReadAsync(string tool, string path, string link)
