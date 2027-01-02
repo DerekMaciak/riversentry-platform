@@ -155,6 +155,8 @@ public class UxFixScreenTests(SiteFixture site)
             await ShotAsync(page, $"quiet-tower-{viewport}");
 
             await OpenAsync(page, "/towers?state=unmonitored");
+            // Quiet families are drawn a few at a time and other tests add many, so it is looked for, as a person would.
+            await page.Locator("input[type=search]").FillAsync("Aa quiet tower");
             var row = page.Locator(".tower-row", new() { HasText = "Aa quiet tower" });
             await Expect(row.Locator(".state-badge.unmonitored")).ToHaveTextAsync(word);
             await Expect(page.Locator("main .state-badge.armed")).ToHaveCountAsync(0);
