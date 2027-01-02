@@ -1,0 +1,109 @@
+@page "/issues/{Id:guid}"
+@inherits RsPage
+
+<PageTitle>Issue - River Sentry</PageTitle>
+
+<PageFrame Phase="Phase" Stale="Stale" LoadedAt="LoadedAt" OnRetry="ReloadAsync" BackPath="issues" BackText="Go to the issues">
+    @if (_detail is { Issue: var issue })
+    {
+        <div class="pagehead">
+            <h1>@issue.ExceptionType in @issue.Operation</h1>
+        </div>
+        <p><span class="badge @IssueWords.Badge(issue.Severity)">@issue.Severity</span> <span class="badge plain">@IssueWords.Status(issue.Status)</span></p>
+        <section class="card">
+            <p class="prose">@issue.Message</p>
+            <dl class="kv">
+                <Fact Label="Service" Value="@issue.App" />
+                <Fact Label="Times seen" Value="@issue.Count.ToString()" />
+                <Fact Label="First seen" Value="@($"{Clock.When(issue.FirstSeenAt)}, version {issue.FirstVersion}")" />
+                <Fact Label="Last seen" Value="@($"{Clock.When(issue.LastSeenAt)}, version {issue.LastVersion}")" />
+                <Fact Label="Recent references" Value="@string.Join(", ", _detail.Occurrences.Select(o => o.Reference).Where(r => r.Length > 0).Distinct().Take(5))" />
+            </dl>
+        </section>
+
+        <ActionNote Error="@ActionError" Done="@ActionDone" />
+        <section class="card stack">
+            <h2>Status</h2>
+            <label class="field">
+                <span>Status (a fixed issue that happens again becomes New)</span>
+                <select value="@issue.Status" @onchange="e => ChangeAsync(new(Enum.Parse<IssueStatus>(e.Value!.ToString()!), null))">
+                    @foreach (var status in Enum.GetValues<IssueStatus>())
+                    {
+                        <option value="@status">@IssueWords.Status(status)</option>
+                    }
+                </select>
+            </label>
+            <label class="field">
+                <span>Severity</span>
+                <select value="@issue.Severity" @onchange="e => ChangeAsync(new(null, Enum.Parse<IssueSeverity>(e.Value!.ToString()!)))">
+                    @foreach (var severity in Enum.GetValues<IssueSeverity>())
+                    {
+                        <option value="@severity">@severity</option>
+                    }
+                </select>
+            </label>
+            <CopyForClaude Path="@($"api/v1/issues/{Id}/bundle")" />
+        </section>
+
+        <form class="card stack" @onsubmit="AddNoteAsync">
+            <h2>Notes and history</h2>
+            <label class="field">
+                <span>Note</span>
+                <textarea @bind="_note" maxlength="2000" rows="3"></textarea>
+            </label>
+            <div class="actions"><SaveButton Saving="Saving" Text="Add note" /></div>
+            <ul class="rows">
+                @foreach (var entry in _detail.History)
+                {
+                    <li class="row">
+                        <span class="grow">
+                            <span class="small muted">@Clock.When(entry.At) · @(entry.By ?? "River Sentry system")</span>
+                            <span class="prose">@entry.Text</span>
+                        </span>
+                    </li>
+                }
+            </ul>
+        </form>
+
+        @if (_detail.Stack is { Length: > 0 } stack)
+        {
+            <section class="card">
+                <h2>Stack</h2>
+                <pre class="values">@stack</pre>
+            </section>
+        }
+    }
+</PageFrame>
+
+@code {
+    [Parameter] public Guid Id { get; set; }
+
+    private IssueDetailDto? _detail;
+    private string _note = "";
+
+    protected override string Title => "Issue";
+    protected override bool RequiresSignIn => true;
+    protected override string Key => Id.ToString();
+
+    protected override async Task LoadAsync()
+    {
+        if ((await Session.MeAsync())?.IsPlatformAdmin != true) throw Refused();
+        _detail = await Api.GetAsync<IssueDetailDto>($"api/v1/issues/{Id}");
+    }
+
+    private Task ChangeAsync(IssueChangeRequest change) =>
+        ActAsync(() => Api.SendAsync(HttpMethod.Put, $"api/v1/issues/{Id}", change), "Saved.");
+
+    private async Task AddNoteAsync()
+    {
+        if (string.IsNullOrWhiteSpace(_note))
+        {
+            ActionError = "Write the note.";
+            ActionDone = null;
+            return;
+        }
+
+        if (await ActAsync(() => Api.SendAsync(HttpMethod.Post, $"api/v1/issues/{Id}/notes", new IssueNoteRequest(_note)), "Note added."))
+            _note = "";
+    }
+}

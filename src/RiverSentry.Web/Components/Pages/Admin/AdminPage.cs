@@ -96,7 +96,7 @@ public abstract class AdminPage : RsPage
         catch (ApiProblem problem)
         {
             return new RsSaveResult(problem.Message,
-                problem.Status == HttpStatusCode.Conflict && problem.Message == AdminMessages.Stale);
+                problem.Status == HttpStatusCode.Conflict && problem.Detail == AdminMessages.Stale);
         }
         ActionDone = said;
         await done();

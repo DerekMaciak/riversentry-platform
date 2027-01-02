@@ -363,3 +363,51 @@ body.notify-open .top { z-index: 960; }
     .app:has(> .help-panel:not([hidden])) > main { padding-bottom: 72dvh; }
 }
 .field-hint { margin: -4px 0 0; flex-basis: 100%; }
+
+/* Fit (.claude/skills/ui-testing): long names, narrow phones, large text and a phone on its side. The website's
+   look only, so the released store app is unchanged. Here and not in look.css, hence the extra .app. */
+:root[data-look] .app .row { flex-wrap: wrap; }
+/* The top bar. Its real height is measured (App.razor, --head-now): large text, a success message or a second row
+   make it taller than the sum above, and what hangs from it must start below it. */
+:root[data-look] .app:has(> .app-header) { --head: var(--head-now, calc(64px + var(--alarm-h) + var(--toast-h) + env(safe-area-inset-top))); }
+/* Never squeezed by a long page in the column (look.css): the alarm line would hang out of it over the page. */
+:root[data-look] .app > .app-header { flex-shrink: 0; }
+:root[data-look] .app .monitor-map { top: calc(var(--head) + 4px); }
+/* The alarm line is as tall as its words need: never cut off, whatever the text size. */
+:root[data-look] .app .header-alarm { height: auto; min-height: 48px; }
+:root[data-look] .app .header-alarm a { height: auto; min-height: 48px; flex-wrap: wrap; column-gap: 8px; padding-top: 2px; padding-bottom: 2px; }
+:root[data-look] .app .header-alarm .grow { flex: 1 1 8rem; }
+/* The smallest phones: every button 44px and nothing between them, so the top bar stays one row. */
+@media (max-width: 374px) {
+    :root[data-look] .app .app-header { column-gap: 0; }
+    :root[data-look] .app .app-header :is(.iconbtn, .help-toggle, .search-button, .account-button, .account-signin) { min-width: 44px; width: 44px; padding: 0; justify-content: center; }
+    :root[data-look] .app .app-header .account-signin { width: auto; padding: 0 6px; }
+}
+/* Help and Ask: a picture beside the word; on a phone the picture alone, the word still there for screen readers. */
+:root[data-look] .app .help-toggle .ic { display: none; width: 24px; height: 24px; }
+@media (max-width: 699px) {
+    :root[data-look] .app .help-toggle { display: inline-flex; align-items: center; justify-content: center; min-width: 44px; min-height: 44px; padding: 0; background: none; border: 0; border-radius: 999px; }
+    :root[data-look] .app .help-toggle .ic { display: block; }
+    :root[data-look] .app .help-toggle .help-word { position: absolute; width: 1px; height: 1px; overflow: hidden; clip-path: inset(50%); white-space: nowrap; }
+    :root[data-look] .app .app-header .help-toggle { color: #fff; }
+    :root[data-look] .app .app-header .search-button { min-width: 44px; }
+    /* The page's name keeps room for its words; how current the page is goes under it when there is none beside. */
+    :root[data-look] .app .pagebar { flex-wrap: wrap; }
+    :root[data-look] .app .pagebar h1 { flex: 1 1 8rem; }
+}
+:root[data-look] .app .row > .grow { flex: 1 1 min(10rem, 60%); }
+:root[data-look] .app .row > .row-end { margin-left: auto; }
+:root[data-look] .app .badge { max-width: 100%; white-space: normal; overflow-wrap: anywhere; }
+/* Columns measured in the reader's own text size: at large text they become one. */
+:root[data-look] .app .detail-grid { columns: 23.75rem; }
+:root[data-look] .app .card-grid { grid-template-columns: repeat(auto-fit, minmax(min(100%, 18.75rem), 1fr)); }
+:root[data-look] .app .dashboard-grid { grid-template-columns: repeat(auto-fit, minmax(min(100%, 21.25rem), 1fr)); }
+/* A map never fills the screen under the header: there is always page left to scroll it by. */
+/* The state tiles: as many in a row as hold their words at the reader's text size. Phones have their own grid. */
+@media (min-width: 700px) {
+    :root[data-look] .app .counts { grid-template-columns: repeat(auto-fit, minmax(min(100%, 7.5rem), 1fr)); }
+}
+:root[data-look] .app .map-canvas { max-height: max(220px, calc(100dvh - var(--head) - 48px)); }
+
+/* What a person wrote: its line breaks are kept and long words wrap. */
+.prose { display: block; white-space: pre-wrap; overflow-wrap: anywhere; }

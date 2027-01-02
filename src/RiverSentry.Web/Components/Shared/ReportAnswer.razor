@@ -1,0 +1,36 @@
+@inject ClientClock Clock
+
+@* One report, for River Sentry: what was written, and the status and reply its sender sees. *@
+<form class="card stack" @onsubmit="SaveAsync">
+    <h2>@IssueWords.Kind(Report.Kind) from @(Report.By ?? "an unnamed account")</h2>
+    <span class="small muted">@Clock.When(Report.CreatedAt)@(Report.Page is null ? "" : $" · page {Report.Page}")@(Report.Reference is null ? "" : $" · reference {Report.Reference}")</span>
+    <p class="prose">@Report.Text</p>
+    <label class="field">
+        <span>Status</span>
+        <select @bind="_status">
+            @foreach (var status in Enum.GetValues<ReportStatus>())
+            {
+                <option value="@status">@IssueWords.Status(status)</option>
+            }
+        </select>
+    </label>
+    <label class="field">
+        <span>Reply (the sender reads this)</span>
+        <textarea @bind="_reply" maxlength="@ReportLimits.Reply" rows="3"></textarea>
+    </label>
+    <div class="actions"><SaveButton Saving="Saving" /></div>
+    <CopyForClaude Path="@($"api/v1/reports/{Report.Id}/bundle")" />
+</form>
+
+@code {
+    [Parameter, EditorRequired] public ReportDto Report { get; set; } = default!;
+    [Parameter] public bool Saving { get; set; }
+    [Parameter] public EventCallback<ReportChangeRequest> OnSave { get; set; }
+
+    private ReportStatus _status;
+    private string _reply = "";
+
+    protected override void OnInitialized() => (_status, _reply) = (Report.Status, Report.Reply ?? "");
+
+    private Task SaveAsync() => OnSave.InvokeAsync(new ReportChangeRequest(_status, _reply));
+}

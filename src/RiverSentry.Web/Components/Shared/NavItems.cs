@@ -59,10 +59,12 @@ public static class NavItems
         new("notifications", "Notifications", "bell",
         [
             new("notifications", "Notifications", "inbox", "inbox messages email text sms settings", SignedIn),
-            new("following", "Following", "star", "watch subscribe follow list favourites", SignedIn)
+            new("following", "Following", "star", "watch subscribe follow list favourites", SignedIn),
+            new("report", "Report or suggest", "message-report", "problem bug error improvement idea feedback", SignedIn)
         ]),
         new("administration", "Administration", "shield-lock",
         [
+            new("issues", "Issues", "bug", "errors faults problems suggestions reports failures logging", PlatformAdmin),
             new("users", "Users & access", "user-cog", "people accounts roles permissions grants invite", Session.ManagesUsers),
             new("api-clients", "Licensed clients", "building", "licensed api third party integrations webhooks keys", PlatformAdmin),
             new("audit", "Audit log", "list-check", "history changes who did what", PlatformAdmin),
@@ -144,6 +146,8 @@ public static class NavItems
             items.Add(new("api-clients", "Licensed API", "key", true));
             items.Add(new("audit", "Audit log", "log", true));
         }
+        if (me?.IsPlatformAdmin == true) items.Add(new("issues", "Issues", "fault", true));
+        if (me is not null) items.Add(new("report", "Report or suggest", "plus", true));
         items.Add(new("account", "Account", "user", true));
         return items;
     }

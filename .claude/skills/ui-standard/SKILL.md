@@ -71,13 +71,17 @@ state at once and never be told more than we know.
 
 From 1100px two or three columns with docked rail and pane; below 1100px one column; below 700px
 drawer instead of rail, tables become cards. Targets 48px. No sideways page scroll at 320px; names of
-32 characters wrap. Nothing needs hover or swipe.
+32 characters wrap; rows wrap their badges below rather than squeeze the name; nothing fills a phone on its
+side (390px high) so the page cannot be scrolled. Nothing needs hover or swipe. Text at 200% loses nothing.
+
+**Rule: a screen change is not done until the responsive sweep passes and someone has looked at its
+pictures.** How: [ui-testing](../ui-testing/SKILL.md).
 
 ## Review checklist
 
 - [ ] Help topic for the screen still true (rule 5)
 - [ ] Shared controls used; nothing copied; no new hex or inline style
-- [ ] Looks right in dark and light, at 360px, 1280px and a wall screen
+- [ ] Responsive sweep passes and its pictures were looked at ([ui-testing](../ui-testing/SKILL.md)); a wall screen too
 - [ ] Loading, empty, error, stale and unknown all tried
 - [ ] Nothing says safe or done without a fresh answer; drill cannot be read as real
 - [ ] Keyboard, focus and reduced motion checked (accessibility skill)

@@ -6,6 +6,7 @@
 @if (Error is not null)
 {
     <p class="form-error" role="alert">@Error</p>
+    <ReportHint Reference="@ReportLinks.In(Error)" ShowReference="false" />
 }
 else if (Done is not null && !Toasted)
 {

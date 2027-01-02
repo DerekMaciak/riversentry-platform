@@ -13,7 +13,7 @@ Methods used so far:
 
 ## Website pages
 
-All 44 routes of 2026-12-31, and `/help` added since, pass **axe** (no violations on 2026-12-31) and **reflow**, and a new route fails the test until added. What axe saw is the
+All 44 routes of 2026-12-31, and `/help`, `/report`, `/issues` and `/issues/{id}` added since, pass **axe** (no violations on 2026-12-31; the added ones on 2027-01-01) and **reflow**, and a new route fails the test until added. What axe saw is the
 page as first loaded with the test data: forms, sections and dialogs that open later were not scanned
 (except one confirm dialog), and pages opened with no matching record show only "not found".
 
@@ -40,6 +40,7 @@ page as first loaded with the test data: forms, sections and dialogs that open l
 | `/audit`, `/events`, `/maintenance`, `/locations`, `/device-types` | | 3 (maintenance) |
 | `/remote`, `/triggers`, `/phone-credentials`, `/more` | | 3, 6 (remote, phone credentials) |
 | `/Error`, `/not-found` | | |
+| `/report`, `/issues`, `/issues/{id}` (added 2027-01-01) | `IssueScreenTests`: axe on an open issue | 3 (new errors are `role="alert"`); not tried with a screen reader |
 
 Sign-in and sign-up pages are Microsoft's (Entra): **not testable here**.
 
@@ -76,7 +77,11 @@ Sign-in and sign-up pages are Microsoft's (Entra): **not testable here**.
 8. Second pass after the other branches merge: MainLayout, NavItems, NotificationBell, Notifications,
    Following, admin grids.
 
-Not tested at all: NVDA, VoiceOver, TalkBack; hand keyboard walk-through; 200% text; text spacing (1.4.12);
+9. **Text at 200%** (`ResponsiveSweepTests`, a sample of pages at 390 and 1440 wide, browser font size set to
+   32px): the faults the sweep found (alarm line cut off, header over the rail, words off screen) are fixed and the
+   sweep holds them. Admin tables still break words in narrow columns. Not checked on a real phone.
+
+Not tested at all: NVDA, VoiceOver, TalkBack; hand keyboard walk-through; text spacing (1.4.12);
 non-text contrast (1.4.11) of map pins and card edges.
 
 ## Phone app (`src/RiverSentry.Mobile`)
