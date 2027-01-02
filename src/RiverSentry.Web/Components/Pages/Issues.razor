@@ -1,0 +1,115 @@
+@page "/issues"
+@inherits RsPage
+
+<PageTitle>Issues - River Sentry</PageTitle>
+
+<PageFrame Phase="Phase" Stale="Stale" LoadedAt="LoadedAt" OnRetry="ReloadAsync"
+           FailedText="Could not load the issues. This does not mean there are none.">
+    <h1>Issues</h1>
+    <p class="muted">Faults in the software, and what people have sent. Tower equipment faults are in tower monitoring.</p>
+    <div class="chips" role="group" aria-label="Which list">
+        <button type="button" class="chip" aria-pressed="@(!_reports ? "true" : "false")" @onclick="() => ShowAsync(false)">Errors</button>
+        <button type="button" class="chip" aria-pressed="@(_reports ? "true" : "false")" @onclick="() => ShowAsync(true)">From users</button>
+    </div>
+
+    @if (!_reports)
+    {
+        <label class="field">
+            <span>Status</span>
+            <select value="@_status" @onchange="e => StatusAsync(e)">
+                <option value="">Open (new and fixing)</option>
+                @foreach (var status in Enum.GetValues<IssueStatus>())
+                {
+                    <option value="@status">@IssueWords.Status(status)</option>
+                }
+            </select>
+        </label>
+        <SearchBox Label="Find by error reference" Value="@_reference" ValueChanged="FindAsync" />
+        <section class="card">
+            @if (_issues.Count == 0)
+            {
+                <EmptyState Title="No issues in this list">Errors appear here when the software records one. While the database is unreachable nothing can be added.</EmptyState>
+            }
+            <ul class="rows">
+                @foreach (var issue in _issues)
+                {
+                    <EntityRow @key="issue.Id" Href="@Shell.Href($"issues/{issue.Id}")" Icon="fault" Name="@($"{issue.ExceptionType} in {issue.Operation}")">
+                        <span class="small"><span class="badge @IssueWords.Badge(issue.Severity)">@issue.Severity</span> <span class="badge plain">@IssueWords.Status(issue.Status)</span></span>
+                        <span class="small muted">@issue.App · @Words.Count((int)Math.Min(issue.Count, int.MaxValue), "time") · last @Clock.When(issue.LastSeenAt) · version @issue.LastVersion</span>
+                    </EntityRow>
+                }
+            </ul>
+        </section>
+    }
+    else
+    {
+        <label class="field">
+            <span>Status</span>
+            <select value="@_reportStatus" @onchange="e => ReportStatusAsync(e)">
+                <option value="">Open (received and planned)</option>
+                @foreach (var status in Enum.GetValues<ReportStatus>())
+                {
+                    <option value="@status">@IssueWords.Status(status)</option>
+                }
+            </select>
+        </label>
+        <ActionNote Error="@ActionError" Done="@ActionDone" />
+        @if (_sent.Count == 0)
+        {
+            <section class="card"><EmptyState Title="Nothing in this list" /></section>
+        }
+        @foreach (var report in _sent)
+        {
+            <ReportAnswer @key="report.Id" Report="report" Saving="Saving" OnSave="change => AnswerAsync(report.Id, change)" />
+        }
+    }
+</PageFrame>
+
+@code {
+    private bool _reports;
+    private string _status = "", _reportStatus = "", _reference = "";
+    private IReadOnlyList<IssueDto> _issues = [];
+    private IReadOnlyList<ReportDto> _sent = [];
+
+    protected override string Title => "Issues";
+    protected override bool RequiresSignIn => true;
+    protected override TimeSpan? RefreshEvery => TimeSpan.FromMinutes(1);
+
+    protected override async Task LoadAsync()
+    {
+        if ((await Session.MeAsync())?.IsPlatformAdmin != true) throw Refused();
+        if (_reports)
+            _sent = await Api.GetAsync<List<ReportDto>>("api/v1/reports" + (_reportStatus.Length == 0 ? "" : $"?status={_reportStatus}"));
+        else
+            _issues = await Api.GetAsync<List<IssueDto>>("api/v1/issues?status=" + _status
+                + (_reference.Length == 0 ? "" : "&reference=" + Uri.EscapeDataString(_reference.Trim())));
+    }
+
+    private Task ShowAsync(bool reports)
+    {
+        _reports = reports;
+        ActionError = ActionDone = null;
+        return ReloadAsync();
+    }
+
+    private Task StatusAsync(ChangeEventArgs e)
+    {
+        _status = e.Value?.ToString() ?? "";
+        return ReloadAsync();
+    }
+
+    private Task ReportStatusAsync(ChangeEventArgs e)
+    {
+        _reportStatus = e.Value?.ToString() ?? "";
+        return ReloadAsync();
+    }
+
+    private Task FindAsync(string? reference)
+    {
+        _reference = reference ?? "";
+        return ReloadAsync();
+    }
+
+    private Task AnswerAsync(Guid id, ReportChangeRequest change) =>
+        ActAsync(() => Api.SendAsync(HttpMethod.Put, $"api/v1/reports/{id}", change), "Saved. The sender sees it.");
+}

@@ -43,3 +43,9 @@ Requirements and current state: [docs/requirements.md](docs/requirements.md). Pl
 
 Target: WCAG 2.2 AA. Read [.claude/skills/accessibility](.claude/skills/accessibility/SKILL.md) before changing any screen;
 state per screen is in [docs/accessibility-status.md](docs/accessibility-status.md). Claim no compliance without a manual audit.
+
+## Self-reporting
+
+Errors logged at Error level become issues for River Sentry administrators ([docs/self-reporting.md](docs/self-reporting.md)).
+Log with message templates and never put personal data, secrets or chat text into a message or exception. A new service
+calls `AddRiverSentryDiagnostics`. Logging must never block or delay a request or an alarm.

@@ -53,9 +53,13 @@ public sealed record TowerView(
     public string? Cause => IsAlarm ? CauseText ?? TowerStatus.Cause(State) : null;
 
     public bool Fault => SensorFault || Health is "fault" or "warning";
-    public string Word => TowerStatus.Look(State, Disabled, Disarmed).Word;
-    public string Css => TowerStatus.Look(State, Disabled, Disarmed).CssClass;
-    public string IconName => TowerStatus.Look(State, Disabled, Disarmed).IconName;
+    /// <summary>The released store app is not changed: it shows a model with no software as Armed.</summary>
+    public (string Word, string CssClass, string IconName) Look(bool released) =>
+        TowerStatus.Look(State, Disabled, Disarmed, Reports || released);
+
+    public string Word => Look(false).Word;
+    public string Css => Look(false).CssClass;
+    public string IconName => Look(false).IconName;
 
     public TowerView With(TowerFlagsDto? flags) => flags is null ? this : this with
     {

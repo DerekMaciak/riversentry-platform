@@ -1,0 +1,92 @@
+@page "/report"
+@inherits RsPage
+
+<PageTitle>Report or suggest - River Sentry</PageTitle>
+
+<PageFrame Phase="Phase" Stale="Stale" LoadedAt="LoadedAt" OnRetry="ReloadAsync"
+           FailedText="Could not load your reports. If there is flooding, move to high ground and call 911.">
+    <h1>Report or suggest</h1>
+    <NotForEmergencies />
+
+    <form class="card stack" @onsubmit="SendAsync">
+        <h2>Send to River Sentry</h2>
+        <div class="chips" role="group" aria-label="What is it">
+            <button type="button" class="chip" aria-pressed="@(_kind == ReportKind.Problem ? "true" : "false")" @onclick="() => _kind = ReportKind.Problem">Report a problem</button>
+            <button type="button" class="chip" aria-pressed="@(_kind == ReportKind.Suggestion ? "true" : "false")" @onclick="() => _kind = ReportKind.Suggestion">Suggest an improvement</button>
+        </div>
+        <label class="field">
+            <span>@(_kind == ReportKind.Problem ? "What happened, and what did you expect?" : "What would make it better?")</span>
+            <textarea @bind="_text" maxlength="@ReportLimits.Text" rows="5" required></textarea>
+        </label>
+        <p class="small muted">
+            Do not write passwords or codes.
+            @if (From is not null)
+            {
+                <span>Sent with it: the page @From.</span>
+            }
+            @if (Ref is not null)
+            {
+                <span>Error reference @Ref.</span>
+            }
+        </p>
+        <ActionNote Error="@ActionError" Done="@ActionDone" />
+        <div class="actions"><SaveButton Saving="Saving" Text="Send" /></div>
+    </form>
+
+    <section class="card">
+        <h2>What you have sent</h2>
+        @if (_mine.Count == 0)
+        {
+            <EmptyState Title="Nothing sent yet" />
+        }
+        <ul class="rows">
+            @foreach (var report in _mine)
+            {
+                <li class="row" @key="report.Id">
+                    <span class="grow">
+                        <b>@IssueWords.Kind(report.Kind)</b> <span class="badge plain">@IssueWords.Status(report.Status)</span>
+                        <span class="small muted">@Clock.When(report.CreatedAt)</span>
+                        <span class="small prose">@report.Text</span>
+                        @if (report.Reply is not null)
+                        {
+                            <span class="small prose"><b>River Sentry replied:</b> @report.Reply</span>
+                        }
+                    </span>
+                </li>
+            }
+        </ul>
+    </section>
+</PageFrame>
+
+@code {
+    [SupplyParameterFromQuery] public string? Kind { get; set; }
+    [SupplyParameterFromQuery(Name = "from")] public string? From { get; set; }
+    [SupplyParameterFromQuery(Name = "ref")] public string? Ref { get; set; }
+
+    private ReportKind _kind;
+    private string _text = "";
+    private IReadOnlyList<MyReportDto> _mine = [];
+
+    protected override string Title => "Report or suggest";
+    protected override bool RequiresSignIn => true;
+    protected override string Key => $"{Kind}|{From}|{Ref}";
+
+    protected override void OnInitialized() =>
+        _kind = Kind == "suggestion" ? ReportKind.Suggestion : ReportKind.Problem;
+
+    protected override async Task LoadAsync() => _mine = await Api.GetAsync<List<MyReportDto>>("api/v1/reports/mine");
+
+    private async Task SendAsync()
+    {
+        var request = new NewReportRequest(_kind, _text.Trim(), From, Ref);
+        if (request.Text.Length < 3)
+        {
+            ActionError = "Describe it in a few words.";
+            ActionDone = null;
+            return;
+        }
+
+        if (await ActAsync(() => Api.SendAsync(HttpMethod.Post, "api/v1/reports", request), "Sent. You can follow it below."))
+            _text = "";
+    }
+}

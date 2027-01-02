@@ -103,8 +103,12 @@ public static class WebSignIn
                 // Cancelled, or refused by the sign-in service: say so instead of an error page.
                 options.Events.OnRemoteFailure = context =>
                 {
-                    context.HttpContext.RequestServices.GetRequiredService<ILogger<TokenStore>>()
-                        .LogWarning("Sign-in did not finish: {Type}", context.Failure?.GetType().Name);
+                    var logger = context.HttpContext.RequestServices.GetRequiredService<ILogger<TokenStore>>();
+                    // Cancelling is the person's choice; anything else is sign-in failing.
+                    if (context.Failure?.Message.Contains("access_denied", StringComparison.Ordinal) == true)
+                        logger.LogWarning("Sign-in was not finished.");
+                    else
+                        logger.LogError("Sign-in failed: {Type}", context.Failure?.GetType().Name);
                     context.Response.Redirect("/account?notice=failed");
                     context.HandleResponse();
                     return Task.CompletedTask;

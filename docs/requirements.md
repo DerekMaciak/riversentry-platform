@@ -26,6 +26,9 @@ This is life-safety equipment: never show success, "healthy" or "all clear" that
 - Every website feature is reachable from the platform mobile app. Screens are responsive.
 - A new tower is public only once registered; existing towers stay public. RS-1A has no software, is armed and
   is shown so until replaced by a registered RS-1B; a reporting tower never heard from is Unknown.
+- A tower that does not report is shown as a grey "Armed, not monitored" (owner, 2027-01-01): never green, and
+  never counted as confirmed armed. One rule: `TowerStatus.Unmonitored`. The released store app and
+  `GET /api/devices` are unchanged.
 - Changing a tower key needs a second sign-in step, and administrators are told on screen.
   "Unverified" labels are for staff and owners only. ([tower-identity.md](tower-identity.md))
 - Public content needs no sign-in; other content does. Sign-up, sign-in, forgot and reset password.
@@ -86,6 +89,13 @@ warning for a unit without it. CS-1A is not yet defined.
   daisy chain; towers in between only pass the warning on). Only River Sentry administrators and
   technicians set this, on the platform (preferred) or quickly in the controller app over Bluetooth
   ([follow-lists.md](follow-lists.md)).
+- A family owner can, from the controller app, shut off a water alarm and disable their own tower for a
+  time (default 24 hours, up to 72), after which it arms itself again. Every list on every phone and the
+  website should show it as not protected, with who disabled it and the time left, and River Sentry should
+  be told so a technician can attend. Design and status: `riversentry-firmware`
+  `docs/owner-credentials-design.md` 4a to 4c. Firmware and controller screens are built on branches, not
+  released. The platform shows only "Disarmed": no who, no time left, no notice to River Sentry, and no
+  sign of a shut-off. This is separate from River Sentry's own remote disable, shown as "Disabled".
 
 ## How the owner wants work done
 

@@ -408,3 +408,6 @@ body.notify-open .top { z-index: 960; }
     :root[data-look] .app .counts { grid-template-columns: repeat(auto-fit, minmax(min(100%, 7.5rem), 1fr)); }
 }
 :root[data-look] .app .map-canvas { max-height: max(220px, calc(100dvh - var(--head) - 48px)); }
+
+/* What a person wrote: its line breaks are kept and long words wrap. */
+.prose { display: block; white-space: pre-wrap; overflow-wrap: anywhere; }

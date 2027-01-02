@@ -49,6 +49,9 @@ internal sealed class AuditInterceptor : SaveChangesInterceptor
         || property.Contains("Token", StringComparison.OrdinalIgnoreCase)
         || property.Contains("ApiKey", StringComparison.OrdinalIgnoreCase)
         || property == nameof(DeviceRegistration.PushHandle)
+        // A person's own words, which must be erasable.
+        || (entity == typeof(UserReport)
+            && property is nameof(UserReport.Text) or nameof(UserReport.Reply) or nameof(UserReport.Page))
         || (entity == typeof(PhoneCredential)
             && property is nameof(PhoneCredential.DeviceName) or nameof(PhoneCredential.Attestation))
         || (entity == typeof(AppUser)
@@ -149,7 +152,9 @@ internal sealed class AuditInterceptor : SaveChangesInterceptor
         return entries.Where(e => e.Entity is not (AuditEntry or SeedBaseline or DeviceStatus or TowerEvent
             or TowerLog or TowerReport or Incident or IncidentTower or TowerPhone or LicensedEvent
             or WebhookDelivery or UserNotification or TowerWatch or TowerHistory
-            or RemoteTowerState or RemoteEvent)
+            or RemoteTowerState or RemoteEvent
+            // Errors counted by the system; what people do to an issue is in its own history.
+            or Issue or IssueOccurrence or IssueEntry)
             // Nothing of a row with only telemetry changed is written down, so it is not read back either:
             // one read for each of hundreds of towers heard from would be hundreds of round trips.
             && !(e.State == EntityState.Modified && e.Properties.All(p =>

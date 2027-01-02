@@ -18,7 +18,7 @@
         {
             <p><b>@Family</b></p>
         }
-        <DeviceMap Towers="_mapped" @key="@(Family ?? "")" />
+        <DeviceMap Towers="_mapped" UnmonitoredKey="!Shell.IsReleasedApp" @key="@(Family ?? "")" />
     </section>
     <section class="card">
         <h2>Towers on this map</h2>

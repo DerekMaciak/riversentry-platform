@@ -11,7 +11,7 @@ The history of work done on towers. The public history shows the tower, the work
 ## If you look after towers
 Sign in to see **My towers**. Administrators and owners of a tower's family can add a record and delete one.
 
-1. Choose the tower and the work done.
+1. Choose the tower and the work done. With a long list, type in the search box to find the tower.
 2. Enter the date, and who did it if not you.
 3. Select **Add record**.
 

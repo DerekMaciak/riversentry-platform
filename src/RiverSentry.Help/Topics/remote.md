@@ -8,7 +8,7 @@ words: disable silence enable freeze signing
 ---
 Send a command to one tower or one family. There is no select all. Only the named owner can command, after a second sign-in step.
 
-1. Choose a tower or family.
+1. Choose a tower or family. With a long list, type in the search box first. Nothing is chosen for you.
 2. Choose the command and why, and write a reason.
 3. Review, type the name shown, and send the request.
 

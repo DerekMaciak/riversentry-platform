@@ -18,33 +18,7 @@
 
     <form class="card stack" @onsubmit="ApplyAsync">
         <div class="filters">
-            <label class="field">
-                <span>Show</span>
-                <select id="event-scope" value="@_scope" @onchange="e => ChooseScope(e.Value?.ToString())">
-                    <option value="">Everything I can see</option>
-                    @if (_seen!.Areas.Count > 0)
-                    {
-                        <optgroup label="Areas">
-                            @foreach (var area in _seen.Areas)
-                            {
-                                <option value="@($"areaId={area.Id}")">@area.Name</option>
-                            }
-                        </optgroup>
-                    }
-                    <optgroup label="Families">
-                        @foreach (var family in _seen!.Families)
-                        {
-                            <option value="@($"familyId={family.Id}")">@family.Name</option>
-                        }
-                    </optgroup>
-                    <optgroup label="Towers">
-                        @foreach (var tower in _seen.Towers)
-                        {
-                            <option value="@($"towerId={tower.Id}")">@tower.Name</option>
-                        }
-                    </optgroup>
-                </select>
-            </label>
+            <SearchSelect Id="event-scope" Label="Show" None="Everything I can see" Options="Scopes" Value="@_scope" ValueChanged="ChooseScope" />
             <label class="field"><span>From</span><input type="date" id="event-from" @bind="_from" /></label>
             <label class="field"><span>To</span><input type="date" id="event-to" @bind="_to" /></label>
         </div>
@@ -168,6 +142,13 @@
         "restart" => "refresh",
         _ => "log"
     };
+
+    private IReadOnlyList<SearchSelect.Option> Scopes =>
+    [
+        .. _seen!.Areas.Select(a => new SearchSelect.Option($"areaId={a.Id}", a.Name, Group: "Areas")),
+        .. _seen.Families.Select(f => new SearchSelect.Option($"familyId={f.Id}", f.Name, Group: "Families")),
+        .. _seen.Towers.Select(t => new SearchSelect.Option($"towerId={t.Id}", t.Name, $"{t.FamilyName} {t.Location}", "Towers"))
+    ];
 
     private void ChooseScope(string? value)
     {

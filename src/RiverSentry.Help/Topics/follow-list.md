@@ -8,7 +8,7 @@ words: follow list path confirmed applied waiting
 ---
 Which towers of other families set this family off. Family administrators and owners can read it. River Sentry administrators and technicians can change it, and need a second sign-in step.
 
-1. Add towers from the list or the map.
+1. Add towers from the list or the map. Search the list, or select **Show more** for the rest.
 2. Select **Review changes** and read what will and will not set the family off.
 3. Save.
 

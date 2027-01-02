@@ -8,6 +8,7 @@
             <strong class="head">Not updating.</strong>
             What is shown was read at @Clock.Time(at). Newer alarms are not shown. Towers still warn on their own.
             <br /><button type="button" class="btn" @onclick="OnRetry">Try again</button>
+            <ReportHint Reference="@Failure.Reference" />
         </div>
     </div>
 }
@@ -26,6 +27,7 @@
             <h1>Could not load this page</h1>
             <p class="muted">@FailedText</p>
             <button type="button" class="btn primary" @onclick="OnRetry">Try again</button>
+            <ReportHint Reference="@Failure.Reference" />
         </div>
         break;
     case LoadPhase.SignIn:
@@ -52,6 +54,7 @@
 
 @code {
     [Inject] private ClientClock Clock { get; set; } = default!;
+    [Inject] private LastFailure Failure { get; set; } = default!;
     [Parameter, EditorRequired] public LoadPhase Phase { get; set; }
     [Parameter] public bool Stale { get; set; }
     [Parameter] public DateTime? LoadedAt { get; set; }

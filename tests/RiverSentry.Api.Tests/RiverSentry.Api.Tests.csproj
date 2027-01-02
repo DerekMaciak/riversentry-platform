@@ -21,6 +21,7 @@
   <ItemGroup>
     <ProjectReference Include="..\..\src\RiverSentry.Api\RiverSentry.Api.csproj" />
     <ProjectReference Include="..\..\src\RiverSentry.Contracts\RiverSentry.Contracts.csproj" />
+    <ProjectReference Include="..\..\src\RiverSentry.Diagnostics\RiverSentry.Diagnostics.csproj" />
   </ItemGroup>
 
   <ItemGroup>

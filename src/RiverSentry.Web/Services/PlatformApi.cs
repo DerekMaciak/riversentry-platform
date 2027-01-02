@@ -4,19 +4,27 @@ using System.Net.Http.Json;
 using System.Security.Claims;
 using System.Text.Json;
 using Microsoft.AspNetCore.Components.Authorization;
+using RiverSentry.Diagnostics;
 using RiverSentry.Web.Services.Auth;
 
 namespace RiverSentry.Web.Services;
 
 /// <summary>A request the API did not carry out; <see cref="Exception.Message"/> may be shown to the person.</summary>
-public sealed class ApiProblem(HttpStatusCode status, string message) : Exception(message)
+public sealed class ApiProblem(HttpStatusCode status, string message, string? reference = null)
+    : Exception(reference is null ? message : $"{message} Reference {reference}.")
 {
     public HttpStatusCode Status { get; } = status;
+
+    /// <summary>The message without its reference.</summary>
+    public string Detail { get; } = message;
+
+    public string? Reference { get; } = reference;
 }
 
 /// <summary>/api/v1 as the signed-in user. The website has no other way to the data.</summary>
 public sealed class PlatformApi(
-    IHttpClientFactory clients, AuthenticationStateProvider authentication, TokenStore tokens, SignInMode mode)
+    IHttpClientFactory clients, AuthenticationStateProvider authentication, TokenStore tokens, SignInMode mode,
+    ILogger<PlatformApi> logger)
 {
     public const string ClientName = "platform";
 
@@ -85,12 +93,20 @@ public sealed class PlatformApi(
         }
         catch (Exception ex) when (ex is HttpRequestException or TaskCanceledException)
         {
-            throw new ApiProblem(HttpStatusCode.ServiceUnavailable, "The service could not be reached. Nothing was confirmed.");
+            var reference = ErrorReference.New();
+            logger.LogError(ex, "The service could not be reached. Reference {Reference}", reference);
+            throw new ApiProblem(HttpStatusCode.ServiceUnavailable,
+                "The service could not be reached. Nothing was confirmed.", reference);
         }
 
         if (response.IsSuccessStatusCode) return response;
 
-        using (response) throw new ApiProblem(response.StatusCode, await DescribeAsync(response));
+        using (response)
+        {
+            var reference = response.Headers.TryGetValues(ErrorReference.Header, out var values)
+                ? ErrorReference.Clean(values.FirstOrDefault()) : null;
+            throw new ApiProblem(response.StatusCode, await DescribeAsync(response), reference);
+        }
     }
 
     /// <summary>Puts the signed-in user's own credential on a request, for the API or the assistant service.</summary>

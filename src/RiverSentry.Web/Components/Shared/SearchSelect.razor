@@ -1,0 +1,67 @@
+@* A long choice with a search box above it. Typing only narrows the list: nothing is ever chosen for the person,
+   and what they chose stays chosen while they search. A real select, so keyboard and screen reader work as usual. *@
+<div class="search-select stack">
+    @if (Options.Count > SearchFrom)
+    {
+        <label class="field">
+            <span>Search @Label.ToLowerInvariant()</span>
+            <input type="search" id="@($"{Id}-search")" value="@_search" placeholder="@Placeholder" autocomplete="off"
+                   @oninput="e => _search = e.Value?.ToString() ?? string.Empty" />
+        </label>
+    }
+    <label class="field">
+        <span>@Label</span>
+        <select id="@Id" value="@Value" required="@Required" @onchange="e => ValueChanged.InvokeAsync(e.Value?.ToString() ?? string.Empty)">
+            <option value="">@None</option>
+            @foreach (var group in Shown.GroupBy(o => o.Group))
+            {
+                @if (group.Key is null)
+                {
+                    @foreach (var option in group)
+                    {
+                        <option @key="option.Value" value="@option.Value">@option.Text</option>
+                    }
+                }
+                else
+                {
+                    <optgroup @key="group.Key" label="@group.Key">
+                        @foreach (var option in group)
+                        {
+                            <option @key="option.Value" value="@option.Value">@option.Text</option>
+                        }
+                    </optgroup>
+                }
+            }
+        </select>
+    </label>
+    @if (_search.Trim().Length > 0)
+    {
+        var matches = Options.Count(Matches);
+        <p class="small muted" role="status">@(matches == 0 ? "Nothing matches." : $"{matches} of {Options.Count} match. Open the list to choose.")</p>
+    }
+</div>
+
+@code {
+    /// <summary>One thing that can be chosen. <paramref name="Also"/> is searched as well as the text shown.</summary>
+    public sealed record Option(string Value, string Text, string? Also = null, string? Group = null);
+
+    private const int SearchFrom = 8;
+
+    [Parameter, EditorRequired] public string Id { get; set; } = "";
+    [Parameter, EditorRequired] public string Label { get; set; } = "";
+    [Parameter, EditorRequired] public IReadOnlyList<Option> Options { get; set; } = [];
+    [Parameter] public string Value { get; set; } = "";
+    [Parameter] public EventCallback<string> ValueChanged { get; set; }
+    /// <summary>The words of the empty choice.</summary>
+    [Parameter] public string None { get; set; } = "Choose…";
+    [Parameter] public string Placeholder { get; set; } = "Name, family or location";
+    [Parameter] public bool Required { get; set; }
+
+    private string _search = "";
+
+    private bool Matches(Option option) =>
+        _search.Split(' ', StringSplitOptions.RemoveEmptyEntries).All(word =>
+            $"{option.Text} {option.Also} {option.Group}".Contains(word, StringComparison.OrdinalIgnoreCase));
+
+    private IEnumerable<Option> Shown => Options.Where(o => o.Value == Value || Matches(o));
+}
