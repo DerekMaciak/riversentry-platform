@@ -214,9 +214,13 @@
 :root[data-look] .tower-cluster .chip-word.chip-unknown { background: #fff; color: #1f2328; border: 2px dashed #1f2328; box-shadow: none; }
 :root[data-look] .tower-cluster.cluster-sim :is(.bubble, .chip-word) { background: #6639ba; color: #fff; border-style: dashed; }
 :root[data-look] .device-marker.marker-sim .shape { background: #6639ba; color: #fff; border: 3px dashed #fff; }
-:root[data-look] .device-marker.marker-unmonitored .shape { background: #d0d7de; color: #1f2328; border: 3px solid #57606a; border-radius: 4px; }
-:root[data-look] .cluster-unmonitored :is(.bubble, .chip-word), :root[data-look] .tower-cluster .chip-word.chip-unmonitored { background: #d0d7de; color: #1f2328; border-color: #57606a; }
-:root[data-look] .cluster-unmonitored .bubble { border-radius: 4px; }
+/* "Armed, not monitored": grey, and never the green of a tower that has been heard. */
+:root[data-look] .cluster-unmonitored .bubble { background: #57606a; border-radius: 4px; }
+:root[data-look] .tower-cluster .chip-word.chip-unmonitored { background: #57606a; color: #fff; border-color: #fff; }
+:root[data-look] .badge.unmonitored { color: var(--text2); background: transparent; border-color: var(--text2); }
+:root[data-look] .state-badge.unmonitored { white-space: normal; max-width: 9.5rem; }
+:root[data-look] .legend .state-badge.unmonitored { max-width: none; }
+:root[data-look] .marker-unmonitored .shape { background: #57606a; border-radius: 4px; }
 :root[data-look] .tower-cluster:focus-visible, :root[data-look] .device-marker:focus-visible { outline: 3px solid #0a53be; outline-offset: 1px; border-radius: 8px; box-shadow: 0 0 0 5px #fff; }
 :root[data-look] .map-views { display: flex; flex-wrap: wrap; justify-content: flex-end; gap: var(--space-2); max-width: 270px; font-family: inherit; }
 @media (max-width: 360px) { :root[data-look] .map-views { max-width: 190px; } }

@@ -8,7 +8,7 @@ words: watch subscribe
 ---
 Choose towers, families or areas you want to be told about.
 
-1. Choose **What** and **Which**.
+1. Choose **What** and **Which**. With a long list, type in the search box to narrow **Which**.
 2. Select **Follow**.
 3. On its card, tick what to be told about.
 

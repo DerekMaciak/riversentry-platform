@@ -26,6 +26,9 @@ This is life-safety equipment: never show success, "healthy" or "all clear" that
 - Every website feature is reachable from the platform mobile app. Screens are responsive.
 - A new tower is public only once registered; existing towers stay public. RS-1A has no software, is armed and
   is shown so until replaced by a registered RS-1B; a reporting tower never heard from is Unknown.
+- A tower that does not report is shown as a grey "Armed, not monitored" (owner, 2027-01-01): never green, and
+  never counted as confirmed armed. One rule: `TowerStatus.Unmonitored`. The released store app and
+  `GET /api/devices` are unchanged.
 - Changing a tower key needs a second sign-in step, and administrators are told on screen.
   "Unverified" labels are for staff and owners only. ([tower-identity.md](tower-identity.md))
 - Public content needs no sign-in; other content does. Sign-up, sign-in, forgot and reset password.

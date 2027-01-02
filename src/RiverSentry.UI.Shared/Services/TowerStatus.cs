@@ -55,20 +55,26 @@ public static class TowerStatus
         _ => "unknown"
     };
 
-    /// <summary>
-    /// A model with no software: armed by how it is built, and never heard from. Drawn grey, and not counted with
-    /// the towers that are confirmed armed.
-    /// </summary>
-    public const string UnmonitoredWord = "Armed, not monitored";
-
     public const string DisabledWord = "Disabled: not protecting";
+
+    // A tower with no software is taken to be armed but nothing is ever heard from it: grey, never the green of a
+    // tower that has said it is armed, and never counted as one.
+    public const string UnmonitoredWord = "Armed, not monitored";
+    public const string UnmonitoredCss = "unmonitored";
+    public const string UnmonitoredIcon = "unmonitored";
+
+    /// <summary>The one rule for "Armed, not monitored". An alarm, disabled or disarmed tower is said to be that.</summary>
+    public static bool Unmonitored(DeviceState state, bool disabled, bool disarmed, bool reports) =>
+        !reports && !disabled && !disarmed && state == DeviceState.Armed;
 
     /// <summary>
     /// The word, style and icon for a tower, the same on every screen. An alarm is shown whatever else is true;
     /// otherwise disabled comes before disarmed, and both before the reported state.
     /// </summary>
-    public static (string Word, string CssClass, string IconName) Look(DeviceState state, bool disabled, bool disarmed) =>
-        IsAlarm(state) ? (Word(state), CssClass(state), IconName(state))
+    public static (string Word, string CssClass, string IconName) Look(
+        DeviceState state, bool disabled, bool disarmed, bool reports = true) =>
+        Unmonitored(state, disabled, disarmed, reports) ? (UnmonitoredWord, UnmonitoredCss, UnmonitoredIcon)
+        : IsAlarm(state) ? (Word(state), CssClass(state), IconName(state))
         : disabled ? (DisabledWord, "disabled-tower", "offline")
         : disarmed ? ("Disarmed", "disarmed", "offline")
         : (Word(state), CssClass(state), IconName(state));

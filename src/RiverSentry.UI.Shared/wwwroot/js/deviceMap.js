@@ -62,13 +62,12 @@ export function showMarkers(mapId, markers, fit, padding, refocus) {
 }
 
 function pin(tower, concern) {
-    let kind = concern ? 'concern' : tower.css.split(' ')[0];
-    // A model that does not report is not drawn as confirmed armed (website only).
-    const silent = grouped() && kind === 'armed' && tower.unmonitored;
-    if (silent) kind = 'unmonitored';
+    // Website only: a tower nothing is ever heard from is not drawn as one that says it is armed.
+    const quiet = grouped() && tower.unmonitored && !concern && tower.css.split(' ')[0] === 'armed';
+    const kind = concern ? 'concern' : quiet ? 'unmonitored' : tower.css.split(' ')[0];
     // A made-up alarm is drawn apart from a real one (website only).
     const madeUp = grouped() && kind === 'alarm' && tower.demo;
-    const word = madeUp ? 'SIMULATED ALARM' : silent ? 'Armed, not monitored' : concern ?? tower.stateWord;
+    const word = madeUp ? 'SIMULATED ALARM' : concern ?? (quiet ? 'Armed, not monitored' : tower.stateWord);
     const label = `${tower.name}, ${word}${tower.trigger ? `, ${tower.trigger}` : ''}`;
     const marker = L.marker([tower.lat, tower.lng], {
         icon: L.divIcon({
@@ -108,7 +107,7 @@ function openButton(tower, text) {
 
 const bounds = towers => L.latLngBounds(towers.map(t => [t.lat, t.lng]));
 
-const wordFor = tower => level(tower) === 2 ? tower.concern : tower.stateWord;
+const wordFor = tower => level(tower) === 2 ? tower.concern : tower.unmonitored ? 'Armed, not monitored' : tower.stateWord;
 
 function setUpGroups(instance) {
     const { map } = instance;

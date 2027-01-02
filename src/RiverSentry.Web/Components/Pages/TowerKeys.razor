@@ -14,8 +14,17 @@
         {
             <EmptyState Title="No tower has a key yet.">Everything they report is shown as unverified.</EmptyState>
         }
-        <ul class="rows">
-            @foreach (var tower in list.Towers)
+        else
+        {
+            <SearchBox Placeholder="Name or permanent ID" Value="@_search" ValueChanged="Search" />
+        }
+        @{ var found = Found(list.Towers); }
+        @if (list.Towers.Count > 0 && found.Count == 0)
+        {
+            <p role="status">No registered tower matches that search.</p>
+        }
+        <ul class="rows registered-towers">
+            @foreach (var tower in found.Take(_shown))
             {
                 <li @key="tower.TowerId">
                     <a class="row" href="@Shell.Href($"tower-keys/{tower.TowerId}")">
@@ -28,6 +37,7 @@
                 </li>
             }
         </ul>
+        <ShowMore Shown="_shown" Total="found.Count" OnMore="() => _shown += PageSize" />
     </section>
 
     <section class="card stack">
@@ -37,7 +47,7 @@
             <p class="muted">None.</p>
         }
         <ul class="rows">
-            @foreach (var change in list.Changes)
+            @foreach (var change in list.Changes.Take(_changes))
             {
                 <li class="row">
                     <span class="grow">
@@ -47,11 +57,24 @@
                 </li>
             }
         </ul>
+        <ShowMore Shown="_changes" Total="list.Changes.Count" Of="changes" OnMore="() => _changes += PageSize" />
     </section>
 </PageFrame>
 
 @code {
+    private const int PageSize = 25;
+
     private TowerIdentityListDto? _list;
+    private string _search = "";
+    private int _shown = PageSize;
+    private int _changes = PageSize;
+
+    private void Search(string? text) => (_search, _shown) = (text ?? "", PageSize);
+
+    private List<TowerIdentityRowDto> Found(IReadOnlyList<TowerIdentityRowDto> towers) => towers
+        .Where(t => t.Name.Contains(_search.Trim(), StringComparison.OrdinalIgnoreCase)
+            || t.PermanentId.Contains(_search.Trim(), StringComparison.OrdinalIgnoreCase))
+        .ToList();
 
     protected override string Title => "Tower keys";
     protected override bool RequiresSignIn => true;

@@ -16,13 +16,13 @@
     {
         <StateBadge State="state" />
     }
-    @if (SayUnmonitored && Towers.Any(t => t.Demo && TowerStatus.IsAlarm(t.State)))
+    @if (UnmonitoredKey && Towers.Any(t => t.Demo && TowerStatus.IsAlarm(t.State)))
     {
         <StateBadge State="DeviceState.AlarmWater" Simulated="true" />
     }
-    @if (SayUnmonitored && Towers.Any(t => !t.Reports))
+    @if (UnmonitoredKey && Towers.Any(t => t.Concern is null && TowerStatus.Unmonitored(t.State, false, false, t.Reports)))
     {
-        <StateBadge State="DeviceState.Armed" Unmonitored="true" />
+        <StateBadge State="DeviceState.Armed" Reports="false" />
     }
     @if (Towers.Any(t => t.Concern is not null))
     {
@@ -33,8 +33,8 @@
 @code {
     [Parameter, EditorRequired] public IReadOnlyList<MapTower> Towers { get; set; } = [];
 
-    /// <summary>Show towers that do not report as "Armed, not monitored" in the key. Not in the store app.</summary>
-    [Parameter] public bool SayUnmonitored { get; set; }
+    /// <summary>Puts "Armed, not monitored" (and a made-up alarm) in the key. Off for the released app.</summary>
+    [Parameter] public bool UnmonitoredKey { get; set; }
 
     /// <summary>What deviceMap.js is given for each tower.</summary>
     public static object[] Markers(IReadOnlyList<MapTower> towers) => towers.Select(t => (object)new
@@ -50,7 +50,8 @@
         trigger = t.Trigger ?? "",
         demo = t.Demo,
         concern = t.Concern,
-        unmonitored = !t.Reports
+        // Drawn grey by the website's maps; the released app's map ignores it.
+        unmonitored = TowerStatus.Unmonitored(t.State, false, false, t.Reports)
     }).ToArray();
 
     private static readonly DeviceState[] Legend =

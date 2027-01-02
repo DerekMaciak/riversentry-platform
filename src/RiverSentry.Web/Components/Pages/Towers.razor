@@ -68,36 +68,23 @@
         </div>
     }
 
-    @{
-        var groups = Groups.ToList();
-        var shownGroups = groups.Take(FamilyLimit).ToList();
-        var heldBack = groups.Skip(shownGroups.Count).Sum(g => g.Count(t => t.Urgency == 0 && (Shell.IsReleasedApp || !t.Demo)));
-    }
-
+    @{ var groups = Groups.ToList(); }
+    @{ var shownGroups = Visible(groups); }
     @foreach (var group in shownGroups)
     {
         <section class="card" @key="group.Key">
             <div class="cardhead"><h2>@group.Key</h2><span class="small muted">@(Shell.IsReleasedApp ? Describe(group.ToList()) : Tally(group.ToList()))</span></div>
             <ul class="rows device-grid">
-                @foreach (var tower in group.OrderBy(t => t.Urgency).ThenBy(t => t.Name, TowerView.ByName).Take(Limit(group.Key)))
+                @foreach (var tower in group.OrderBy(t => t.Urgency).ThenBy(t => t.Name, TowerView.ByName).Take(Rows(group)))
                 {
                     <li @key="tower.Id"><TowerRow Tower="tower" Trigger="_triggers?.GetValueOrDefault(tower.Id)" /></li>
                 }
             </ul>
-            <ShowMore Shown="Limit(group.Key)" Total="group.Count()" Of="@($"in {group.Key}")"
-                      OnMore="() => _more[group.Key] = Limit(group.Key) + 60" />
+            <ShowMore Shown="Rows(group)" Total="group.Count()" Of="@($"in {group.Key}")"
+                      OnMore="() => _more[group.Key] = Rows(group) + 60" />
         </section>
     }
-
-    @if (shownGroups.Count < groups.Count)
-    {
-        @* What is not drawn is said, and an alarm among it is said loudest. *@
-        @if (heldBack > 0)
-        {
-            <p class="form-error more-in-alarm" role="status">@Words.Count(heldBack, "tower") in alarm in families not shown yet.</p>
-        }
-        <ShowMore Shown="shownGroups.Count" Total="groups.Count" Of="families" OnMore="() => _families += FamiliesAtATime" />
-    }
+    <ShowMore Shown="shownGroups.Count" Total="groups.Count" Of="families" OnMore="() => _families += FamiliesAtATime" />
 </PageFrame>
 
 @code {
@@ -178,7 +165,7 @@
 
     private bool Matches(TowerView tower, string key) =>
         key.Length == 0 || (Shell.IsReleasedApp
-            ? key == "fault" ? tower.Fault : tower.Css.Split(' ')[0] == key
+            ? key == "fault" ? tower.Fault : tower.Look(true).CssClass.Split(' ')[0] == key
             : Condition.Of(tower) == key);
 
     private List<TowerView> Shown => Scoped.Where(t => Matches(t, State ?? "")).ToList();
@@ -191,15 +178,12 @@
         .ThenBy(g => g.All(t => t.Demo))
         .ThenBy(g => g.Key);
 
-    // Hundreds of towers drawn at once made a page 25,000 px tall and slow to update.
+    // Hundreds of towers drawn at once made a page 25,000 px tall and slow to update, so quiet ones are paged.
+    // A tower that needs attention (alarm, drill, fault, offline, disabled, disarmed or not known) is never paged
+    // away: not its family, and not its row. The released store app is not changed: it gets everything.
     private const int FamiliesAtATime = 6;
     private int _families = FamiliesAtATime;
-    private int FamilyLimit => Shell.IsShell ? int.MaxValue : _families;
-
-    // The most urgent are first, so what is cut off is never what needs attention. A small family is shown whole.
     private readonly Dictionary<string, int> _more = [];
-    // The released store app draws this page too, and it is not changed: it gets whole families.
-    private int Limit(string family) => Shell.IsShell ? int.MaxValue : _more.GetValueOrDefault(family, 8);
 
     // A family's line, counted the way the chips are.
     private static string Tally(IReadOnlyList<TowerView> all)
@@ -214,7 +198,21 @@
         return text;
     }
 
-    private static string Describe(IReadOnlyList<TowerView> towers)
+    private static bool NeedsAttention(TowerView tower) => tower.Urgency <= 3;
+
+    private List<IGrouping<string, TowerView>> Visible(List<IGrouping<string, TowerView>> groups)
+    {
+        if (Shell.IsShell) return groups;
+        var quiet = groups.Where(g => !g.Any(NeedsAttention)).Take(_families).Select(g => g.Key).ToHashSet();
+        return groups.Where(g => quiet.Contains(g.Key) || g.Any(NeedsAttention)).ToList();
+    }
+
+    // The most urgent rows are first, so a family's cut is after all of those.
+    private int Rows(IGrouping<string, TowerView> family) => Shell.IsShell
+        ? int.MaxValue
+        : Math.Max(_more.GetValueOrDefault(family.Key, 8), family.Count(NeedsAttention));
+
+    private string Describe(IReadOnlyList<TowerView> towers)
     {
         var text = Words.Count(towers.Count, "tower");
         var alarm = towers.Count(t => t.Urgency == 0);
@@ -223,6 +221,8 @@
         var unknown = towers.Count(t => t.State == DeviceState.Unknown && !t.Disarmed && !t.Disabled);
         var disarmed = towers.Count(t => t.Disarmed && !t.IsAlarm);
         var faults = towers.Count(t => t.Fault);
+        var quiet = Shell.IsReleasedApp ? 0 : towers.Count(t => t.Look(false).CssClass == TowerStatus.UnmonitoredCss);
+        if (quiet > 0) text += $" · {quiet} armed, not monitored";
         if (alarm > 0) text += $" · {alarm} in alarm";
         if (disabled > 0) text += $" · {disabled} disabled";
         if (offline > 0) text += $" · {offline} offline";

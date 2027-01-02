@@ -42,7 +42,8 @@
                         <h1>@tower.Name</h1>
                     }
                     <div>
-                        <span class="badge status-badge @tower.Css"><Icon Name="@tower.IconName" /><span>@tower.Word</span></span>
+                        @{ var look = tower.Look(Shell.IsReleasedApp); }
+                        <span class="badge status-badge @look.CssClass"><Icon Name="@look.IconName" /><span>@look.Word</span></span>
                         @if (tower.Fault)
                         {
                             <span class="badge fault"><Icon Name="fault" /><span>Fault</span></span>
@@ -70,7 +71,16 @@
                     }
                     @if (!tower.Reports)
                     {
-                        <p class="muted">This model has no software and does not report: it is shown as Armed.</p>
+                        <p class="muted">
+                            @if (Shell.IsReleasedApp)
+                            {
+                                <text>This model has no software and does not report: it is shown as Armed.</text>
+                            }
+                            else
+                            {
+                                <text>This model has no software and does not report. It is taken to be armed, but River Sentry hears nothing from it and cannot tell whether it is working or in alarm.</text>
+                            }
+                        </p>
                     }
                     else if (!TowerStatus.IsFresh(ReportedAt))
                     {
@@ -165,8 +175,12 @@
                 {
                     <h2 class="section-title">Other equipment</h2>
                     <dl class="kv">
-                        <Fact Label="Lights" Css="disabled-value">@Unchecked(_capabilities?.Lights)</Fact>
-                        <Fact Label="Speaker" Css="disabled-value">@Unchecked(_capabilities?.Speaker)</Fact>
+                        @{
+                            var lights = Equipment(_capabilities?.Lights, "redLamp", "whiteLamp");
+                            var speaker = Equipment(_capabilities?.Speaker, "speaker");
+                        }
+                        <Fact Label="Lights" Css="@($"detail-value {lights.Css}")">@lights.Text</Fact>
+                        <Fact Label="Speaker" Css="@($"detail-value {speaker.Css}")">@speaker.Text</Fact>
                         <Fact Label="Wi-Fi" Css="@null">@Wifi</Fact>
                         <Fact Label="Cellular" Css="disabled-value">@Modem(_capabilities?.Cellular)</Fact>
                     </dl>
@@ -281,7 +295,23 @@
 
             <section class="card section" id="events">
                 <h2>Alarms at this tower</h2>
-                @if (_events.Count == 0)
+                @if (_events.Count == 0 && !Shell.IsReleasedApp && Parts.Count > 0)
+                {
+                    @* Towers also tell of alarms as incidents: never say there are none under one that is shown. *@
+                    <ul class="rows">
+                        @foreach (var (incident, part) in Parts.Take(10))
+                        {
+                            <AlertRow Heading="@(incident.Drill ? $"Drill or test: {incident.Title}" : incident.Title)" Active="part.Active">
+                                <span class="small muted">@(part.StartedAt is { } started ? $"Started {Clock.When(started)}" : "Start time not known")@(part.EndedAt is { } ended ? $" · ended {Clock.When(ended)}" : "")</span>
+                            </AlertRow>
+                        }
+                    </ul>
+                }
+                else if (_events.Count == 0 && !Shell.IsReleasedApp && _tower!.IsAlarm)
+                {
+                    <p class="muted">This tower's alarm is shown above. No record of when it started has reached this site.</p>
+                }
+                else if (_events.Count == 0)
                 {
                     <p class="muted">No alarm events have been received by this site for this tower.</p>
                 }
@@ -545,6 +575,24 @@
         false => "Not fitted",
         null => "Unknown"
     };
+
+    // One source for lights and speaker: the same self-test results that are listed below. "OK" only for what a
+    // recent, signed report says passed; anything not measured stays not measured.
+    private (string Text, string Css) Equipment(bool? fitted, params string[] checks)
+    {
+        if (fitted == false || Shell.IsReleasedApp || _live?.Health is not { } health)
+            return (Unchecked(fitted), "disabled-value");
+        var found = health.Checks.Where(c => checks.Contains(c.Name)).Select(c => c.Status).ToList();
+        if (found.Contains("fault")) return ("Fault reported", "fault");
+        if (found.Count == 0) return (Unchecked(fitted), "disabled-value");
+        if (found.Count == checks.Length && found.All(s => s == "notMeasurable")) return ("Cannot be measured", "disabled-value");
+        if (found.Count < checks.Length || found.Any(s => s != "ok")) return ("Not checked", "disabled-value");
+        return health.Fresh && health.Verified != false ? ("OK in self-test", "ok") : ("Unknown", "disabled-value");
+    }
+
+    private List<(IncidentDto Incident, IncidentTowerDto Part)> Parts =>
+        _incidents.SelectMany(i => i.Towers.Where(t => t.TowerId == DeviceId).Select(t => (i, t)))
+            .OrderByDescending(x => x.i.Active).ThenByDescending(x => x.i.StartedAt).ToList();
 
     private static string Unchecked(bool? fitted) => fitted switch
     {

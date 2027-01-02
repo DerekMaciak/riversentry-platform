@@ -39,16 +39,7 @@
     }
     else
     {
-        <label class="field">
-            <span>Tower</span>
-            <select @bind="_filter">
-                <option value="">All my towers</option>
-                @foreach (var tower in _towers)
-                {
-                    <option value="@tower.Id">@tower.Name</option>
-                }
-            </select>
-        </label>
+        <SearchSelect Id="maintenance-filter" Label="Tower" None="All my towers" Options="Options(_towers)" @bind-Value="_filter" />
         <ActionNote Error="@ActionError" Done="@ActionDone" Toast="true" />
         <section class="card">
             @if (Records.Count == 0)
@@ -81,16 +72,7 @@
             <form class="card stack" @onsubmit="AddAsync">
                 <h2>Add record</h2>
                 <div class="form-grid">
-                    <label class="field">
-                        <span>Tower</span>
-                        <select @bind="_tower" required>
-                            <option value="">Choose…</option>
-                            @foreach (var tower in Writable)
-                            {
-                                <option value="@tower.Id">@tower.Name</option>
-                            }
-                        </select>
-                    </label>
+                    <SearchSelect Id="maintenance-tower" Label="Tower worked on" Required="true" Options="Options(Writable)" @bind-Value="_tower" />
                     <label class="field">
                         <span>Work done</span>
                         <select @bind="_service">
@@ -145,6 +127,8 @@
     private List<PublicMaintenanceDto> Shown => _public.Where(r => Device is null || r.DeviceId == Device).ToList();
     private bool Mine => _signedIn && _towers.Count > 0 && !_showPublic;
     private List<TowerView> Writable => _towers.Where(t => t.Role >= AccessRole.Administrator).ToList();
+    private static IReadOnlyList<SearchSelect.Option> Options(IReadOnlyList<TowerView> towers) =>
+        towers.Select(t => new SearchSelect.Option(t.Id.ToString(), t.Name, $"{t.FamilyName} {t.Location}")).ToList();
     private bool CanWrite(Guid device) => Writable.Any(t => t.Id == device);
     private List<MaintenanceRecordDto> Records =>
         _records.Where(r => _filter.Length == 0 || r.DeviceId.ToString() == _filter).ToList();

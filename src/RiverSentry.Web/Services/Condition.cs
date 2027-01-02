@@ -24,7 +24,7 @@ public static class Condition
         new("offline", "Offline", "offline", "offline"),
         new("unknown", "Unknown", "unknown", "unknown"),
         new("armed", "Armed", "ok", "armed"),
-        new("unmonitored", TowerStatus.UnmonitoredWord, "none", "unmonitored")
+        new(TowerStatus.UnmonitoredCss, TowerStatus.UnmonitoredWord, TowerStatus.UnmonitoredIcon, TowerStatus.UnmonitoredCss)
     ];
 
     /// <summary>
@@ -34,7 +34,8 @@ public static class Condition
         state == DeviceState.AlarmDrill ? "drill"
         : TowerStatus.IsAlarm(state) ? "alarm"
         : disabled ? "disabled-tower"
-        : !reports ? "unmonitored"
+        : TowerStatus.Unmonitored(state, disabled, disarmed, reports) ? TowerStatus.UnmonitoredCss
+        : !reports && disarmed ? "disarmed"
         : state == DeviceState.Offline ? "offline"
         : !current ? "unknown"
         : disarmed ? "disarmed"

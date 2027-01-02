@@ -183,7 +183,7 @@
                                 </span>
                                 <span class="row-end">
                                     <StateBadge State="tower.State" Disabled="tower.Disabled" Disarmed="tower.Disarmed"
-                                                Simulated="DemoData.IsDemo(tower.Id)" Unmonitored="!tower.Reports" />
+                                                Simulated="DemoData.IsDemo(tower.Id)" Reports="tower.Reports" />
                                     @if (tower.Disabled && TowerStatus.IsAlarm(tower.State))
                                     {
                                         <span class="badge disabled-tower">DISABLED</span>

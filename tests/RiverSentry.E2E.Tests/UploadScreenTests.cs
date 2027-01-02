@@ -64,7 +64,7 @@ public class UploadScreenTests(SiteFixture site) : IClassFixture<SiteFixture>
         {
             ("/", "Water detected at SIMULATED tower 5"),
             ("/towers", "SIMULATED"),
-            ("/alerts", "Alarms reported by towers"),
+            ("/alerts", "Active alarms and drills"),
             ($"/device/{third}", "LoRa"),
             ($"/device/{SimulatedTowerId(4)}", "not watching for water"),
             ($"/device/{SimulatedTowerId(2)}", "Upload keys"),
@@ -110,7 +110,7 @@ public class UploadScreenTests(SiteFixture site) : IClassFixture<SiteFixture>
 
     private static readonly string[] Names =
     [
-        "Water detected at SIMULATED tower 5", "SIMULATED", "Alarms reported by towers", "LoRa",
+        "Water detected at SIMULATED tower 5", "SIMULATED", "Active alarms and drills", "LoRa",
         "not watching for water", "Upload keys", "Register a tower"
     ];
 

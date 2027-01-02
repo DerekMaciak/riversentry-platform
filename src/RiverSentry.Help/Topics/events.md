@@ -8,7 +8,7 @@ words: log past timeline export csv incidents
 ---
 What happened at towers you can see: alarms, drills, faults, restarts, maintenance and more.
 
-1. Under **Show**, choose everything, an area, a family or a tower.
+1. Under **Show**, choose everything, an area, a family or a tower. With a long list, type in the search box first.
 2. Use the type buttons to narrow the list.
 3. To limit the dates, set **From** and **To** and select **Apply dates**.
 
