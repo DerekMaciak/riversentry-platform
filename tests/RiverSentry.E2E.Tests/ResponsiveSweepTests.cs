@@ -48,17 +48,7 @@ public sealed class ResponsiveSweepTests(ResponsiveSiteFixture site, Xunit.Abstr
     /// Faults in parts that other work is changing at the time of writing; they are printed, not failed.
     /// Take a line out when that work has merged: then the sweep holds it.
     /// </summary>
-    private static readonly (string Pattern, string Owner)[] Elsewhere =
-    [
-        // Each is for large text only: the same fault at the usual size still fails.
-        (@"(alarm line text is taller|cut off at the bottom: div\.header-alarm).*text 200%", "header (claude/rail-label): the alarm line is 48px high whatever the text size"),
-        (@"controls overlap: .*button\.rail-toggle.*text 200%", "header and rail (claude/rail-label): --head does not grow with the text"),
-        (@"^/monitor: off the screen: span ""Armed"".*text 200%", "Monitor (claude/overview-redesign)"),
-        // Found when claude/rail-label and claude/help merged: a fault on a small phone at the usual text size.
-        (@"^notification panel: cannot be reached: button ""Close"".*\[320x568\]", "header and help buttons: the header takes two rows and hides the panel's Close"),
-        (@"^/towers: text spills out of its box: h1 ""Towers"".*text 200%", "header: no room for the page title beside Help and Ask"),
-        (@"^/(monitor)?: (off the screen: span ""(Unknown|Not known)""|page scrolls sideways).*1440x900 text 200%", "Overview and Monitor (claude/overview-redesign)")
-    ];
+    private static readonly (string Pattern, string Owner)[] Elsewhere = [];
 
     private const string Verdana =
         "*:not(.leaflet-container *):not(code):not(.values):not(textarea.hex) { font-family: Verdana, 'DejaVu Sans', sans-serif !important; }";
@@ -481,6 +471,11 @@ public sealed class ResponsiveSweepTests(ResponsiveSiteFixture site, Xunit.Abstr
                 const narrow = [...table.querySelectorAll('td')].find(td => shown(td) && td.innerText.trim().length > 8 && td.getBoundingClientRect().width < 48);
                 if (narrow) found.push(`table column too narrow to read: ${name(narrow)}`);
             }
+
+            // The top bar is one row, the alarm line and a success message apart.
+            const bar = document.querySelector('.app-header');
+            if (bar && !bar.querySelector('.toast') && bar.offsetHeight - (bar.querySelector('.header-alarm')?.offsetHeight ?? 0) > 80)
+                found.push(`top bar takes more than one row: ${[...bar.children].filter(shown).map(c => `${c.className.toString().split(' ')[0]} ${Math.round(c.getBoundingClientRect().width)}`).join(', ')}`);
 
             // The alarm line is on screen, whole, at the top and after scrolling.
             const alarm = document.querySelector('.header-alarm');

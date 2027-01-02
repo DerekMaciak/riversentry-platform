@@ -77,9 +77,9 @@ Sign-in and sign-up pages are Microsoft's (Entra): **not testable here**.
 8. Second pass after the other branches merge: MainLayout, NavItems, NotificationBell, Notifications,
    Following, admin grids.
 
-9. **Text at 200%** (`ResponsiveSweepTests`, sample of pages): on a phone the header alarm line is 48px high
-   whatever the text size and shows only the start of its words (1.4.4). At 1440 wide the header lies over the
-   rail's top button, and one word of the Monitor's counts leaves the screen. Not fixed.
+9. **Text at 200%** (`ResponsiveSweepTests`, a sample of pages at 390 and 1440 wide, browser font size set to
+   32px): the faults the sweep found (alarm line cut off, header over the rail, words off screen) are fixed and the
+   sweep holds them. Admin tables still break words in narrow columns. Not checked on a real phone.
 
 Not tested at all: NVDA, VoiceOver, TalkBack; hand keyboard walk-through; text spacing (1.4.12);
 non-text contrast (1.4.11) of map pins and card edges.

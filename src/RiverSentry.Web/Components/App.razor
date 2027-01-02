@@ -122,6 +122,27 @@
     </script>
 
     <script>
+        // The website's look only: --head-now is the height the sticky top bar really has (app.css).
+        (function () {
+            var root = document.documentElement, header = null;
+            if (!root.dataset.look) return;
+            function set() {
+                if (header) root.style.setProperty('--head-now', header.offsetHeight + 'px');
+                else root.style.removeProperty('--head-now');
+            }
+            var sizes = new ResizeObserver(set);
+            new MutationObserver(function () {
+                var found = document.querySelector('.app-header');
+                if (found !== header) {
+                    sizes.disconnect();
+                    header = found;
+                    if (header) sizes.observe(header, { box: 'border-box' });
+                    set();
+                }
+                // Blazor can redraw <html> and drop the value.
+                else if (header && !root.style.getPropertyValue('--head-now')) set();
+            }).observe(document.body, { childList: true, subtree: true });
+        })();
         window.rsTimeZone = function () { return Intl.DateTimeFormat().resolvedOptions().timeZone; };
         window.rsSignOut = function () { document.getElementById('rs-sign-out').requestSubmit(); };
         // Website menus: the module fly-outs, the phone drawer, the account menu and the module search.
