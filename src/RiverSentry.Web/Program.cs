@@ -62,7 +62,10 @@ builder.Services.AddScoped<HelpPanelState>();
 // The assistant is a separate service. Without Assistant:Url the site says it is not available.
 builder.Services.AddHttpClient(AssistantClient.ClientName, client =>
 {
-    if (Uri.TryCreate(builder.Configuration["Assistant:Url"]?.TrimEnd('/') + "/", UriKind.Absolute, out var url))
+    // Only a web address counts. On Linux "/" alone, which is what a blank setting becomes, is an absolute file
+    // address, and calling it throws where an unreachable service would not.
+    if (Uri.TryCreate(builder.Configuration["Assistant:Url"]?.TrimEnd('/') + "/", UriKind.Absolute, out var url)
+        && (url.Scheme == Uri.UriSchemeHttp || url.Scheme == Uri.UriSchemeHttps))
         client.BaseAddress = url;
     client.Timeout = TimeSpan.FromSeconds(100);
 });

@@ -271,6 +271,7 @@ public class NavScreenTests(SiteFixture site)
     // A success message: in the top bar, over no control or alarm line, held while pointed at, and closable.
     [Theory]
     [InlineData("desktop")]
+    [InlineData("tablet")]
     [InlineData("phone")]
     public async Task A_success_message_covers_nothing_waits_while_held_and_closes(string size)
     {
@@ -283,10 +284,13 @@ public class NavScreenTests(SiteFixture site)
         await export.ClickAsync();
         await Expect(toast).ToHaveTextAsync("Export ready.");
         await Expect(page.Locator(".toasts")).ToHaveAttributeAsync("aria-live", "polite");
+        // In sight and whole, however full the bar is.
+        var shown = (await toast.BoundingBoxAsync())!;
+        Assert.True(shown.Width >= 100 && shown.X >= 0 && shown.X + shown.Width <= Viewport.Named(size).Width, $"The message has no room: {shown.Width}px");
         Assert.Empty(await page.EvaluateAsync<string[]>("""
             () => {
                 const t = document.querySelector('.toast').getBoundingClientRect();
-                return [...document.querySelectorAll('.app-header > :not(.toasts), .app-header a, main button, main a')]
+                return [...document.querySelectorAll('.app-header > :not(.toasts), .app-header a, .app-header button:not(.toast button), .nav-rail a, .nav-rail button, main button, main a')]
                     .filter(e => { const r = e.getBoundingClientRect(); return r.width && r.left < t.right - 1 && r.right > t.left + 1 && r.top < t.bottom - 1 && r.bottom > t.top + 1; })
                     .map(e => e.outerHTML.slice(0, 80));
             }

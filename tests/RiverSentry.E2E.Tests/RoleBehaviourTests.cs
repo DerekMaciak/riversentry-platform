@@ -152,7 +152,8 @@ public class RoleBehaviourTests(SiteFixture site)
         await dialog.GetByRole(AriaRole.Textbox).FillAsync("DELETE");
         await confirm.ClickAsync();
 
-        await Expect(page.GetByText("You are signed out.")).ToBeVisibleAsync();
+        // Exactly this sentence: the dialog's own warning also has "you are signed out" in it.
+        await Expect(page.GetByText("You are signed out.", new() { Exact = true })).ToBeVisibleAsync();
         // The page offers it; so does the header.
         await Expect(page.GetByRole(AriaRole.Main).GetByRole(AriaRole.Link, new() { Name = "Sign in" })).ToBeVisibleAsync();
         Assert.False(await site.DbAsync(db => db.Users.AnyAsync(u => u.Email == person.Email)));
