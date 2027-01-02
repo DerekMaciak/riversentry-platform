@@ -65,7 +65,9 @@ public class PageSmokeTests(SiteFixture site)
         var page = browser.Page;
 
         await page.GotoAsync(Url(path));
-        await Expect(page.Locator(Ready(path)).First).ToBeVisibleAsync();
+        // The website's map opens on every tower, so near ones are drawn as a group.
+        var ready = path == "/map" ? ".map-canvas :is(.device-marker, .tower-cluster)" : Ready(path);
+        await Expect(page.Locator(ready).First).ToBeVisibleAsync();
 
         await Expect(page.Locator(".mobile-shell-container")).ToHaveCountAsync(0);
         await Expect(page.Locator(".app-header")).ToBeVisibleAsync();

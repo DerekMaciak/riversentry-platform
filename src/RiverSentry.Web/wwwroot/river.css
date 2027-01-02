@@ -240,3 +240,15 @@
     /* With a real alarm above it, a simulation is its head, what it is and its button: the map stays in sight. */
     .rv-alarms:has(.rv-alarm.real) .rv-alarm.sim .rv-body > .small { display: none; }
 }
+
+.monitor-row.sim { box-shadow: inset 4px 0 var(--drill); padding-left: 10px; }
+/* The filters open and shut: drawn as the button that does it, not as a heading with nothing under it. */
+.rv-scroll .monitor-filters > summary { display: flex; align-items: center; justify-content: space-between; min-height: 44px; padding: 0 12px; margin-bottom: 8px; border: 1px solid var(--control); border-radius: 10px; cursor: pointer; list-style: none; }
+.rv-scroll .monitor-filters > summary::-webkit-details-marker { display: none; }
+.rv-scroll .monitor-filters > summary::after { content: "" / ""; width: 8px; height: 8px; border: solid currentColor; border-width: 0 2px 2px 0; transform: rotate(45deg); }
+.rv-scroll .monitor-filters[open] > summary::after { transform: rotate(-135deg); }
+
+@media (max-width: 999px) {
+    /* Ten counts while a simulation runs: two rows of five. */
+    .rv-counts .counts:has([data-tile=sim]) button.count.unmonitored { grid-column: auto; }
+}

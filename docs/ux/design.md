@@ -179,6 +179,9 @@ details, or private residential devices (RG-1A).
   its own counting.
 - **Armed, not monitored.** A model that does not report is grey with that wording (`TowerStatus`,
   `StateBadge`), has its own count and map marker, and is never counted or coloured as confirmed Armed.
+- **Made-up alarms are counted apart** (`Condition` "sim"): the red Alarm count, chip and map label hold real
+  alarms only.
+- **Opening view.** All towers; with a real alarm, the alarming towers and their families.
 - **Flood playback.** Under the map during an alarm and for past ones still stored: families light up in
   the order warned. Looking back is framed and labelled "REPLAY ... Not the current state", with "Back
   to live". A new real alarm ends a replay, and while a real alarm is on only real events can be

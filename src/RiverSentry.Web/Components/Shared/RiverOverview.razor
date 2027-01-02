@@ -35,10 +35,11 @@
                         @foreach (var tile in Condition.All)
                         {
                             var number = counted.Count(t => Category(t) == tile.Key);
-                            <button type="button" class="count @(tile.Key == "alarm" && AllMadeUp ? "sim" : tile.Css) @(number > 0 ? "some" : "")" data-tile="@tile.Key"
+                            @if (tile.Key == "sim" && number == 0 && _show != "sim") { continue; }
+                            <button type="button" class="count @tile.Css @(number > 0 ? "some" : "")" data-tile="@tile.Key"
                                     aria-pressed="@(_show == tile.Key ? "true" : "false")" @onclick="() => Toggle(tile.Key)">
                                 <b>@number</b>
-                                <span><Icon Name="@tile.Icon" /><em>@(tile.Key == "alarm" && AllMadeUp ? "Simulated" : tile.Word)</em></span>
+                                <span><Icon Name="@tile.Icon" /><em>@tile.Word</em></span>
                             </button>
                         }
                     </div>
@@ -469,23 +470,16 @@
     private List<MonitorTowerDto> Counted =>
         _type == TowerView.RiverGuard ? Filtered : Filtered.Where(t => t.TypeCode != TowerView.RiverGuard).ToList();
 
-    private bool AllMadeUp => Counted.Where(t => Category(t) == "alarm").ToList() is { Count: > 0 } found
-        && found.All(t => DemoData.IsDemo(t.Id));
-
     private string GuardText
     {
         get
         {
-            // The alarm count holds made-up towers too; with a real alarm on, how many is said.
-            var demoText = "";
-            var alarming = Counted.Where(t => Category(t) == "alarm").ToList();
-            if (alarming.Count(t => DemoData.IsDemo(t.Id)) is > 0 and var made && made < alarming.Count)
-                demoText = $". {made} of the {alarming.Count} in alarm are demo towers";
-
             var guards = Filtered.Where(t => t.TypeCode == TowerView.RiverGuard).ToList();
-            if (guards.Count == 0 || _type == TowerView.RiverGuard) return demoText;
+            if (guards.Count == 0 || _type == TowerView.RiverGuard) return "";
             var sounding = guards.Count(t => Category(t) == "alarm");
-            return $"{demoText}. River Guards counted separately: {guards.Count}" + (sounding > 0 ? $", {sounding} in alarm" : "");
+            var made = guards.Count(t => Category(t) == "sim");
+            return $". River Guards counted separately: {guards.Count}" + (sounding > 0 ? $", {sounding} in alarm" : "")
+                + (made > 0 ? $", {made} in simulated alarm" : "");
         }
     }
 

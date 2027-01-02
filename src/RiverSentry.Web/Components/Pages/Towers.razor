@@ -48,6 +48,7 @@
     <div class="chips" role="group" aria-label="Filter by state">
         @foreach (var (key, word) in Chips)
         {
+            if (key == "sim" && State != "sim" && !Scoped.Any(t => Matches(t, key))) continue;
             <button type="button" class="chip" aria-pressed="@((State ?? "") == key ? "true" : "false")" @onclick="() => Filter(key)">
                 @word (@Scoped.Count(t => (Shell.IsReleasedApp || t.TypeCode != TowerView.RiverGuard) && Matches(t, key)))
             </button>
@@ -70,7 +71,7 @@
     @{
         var groups = Groups.ToList();
         var shownGroups = groups.Take(FamilyLimit).ToList();
-        var heldBack = groups.Skip(shownGroups.Count).Sum(g => g.Count(t => t.Urgency == 0));
+        var heldBack = groups.Skip(shownGroups.Count).Sum(g => g.Count(t => t.Urgency == 0 && (Shell.IsReleasedApp || !t.Demo)));
     }
 
     @foreach (var group in shownGroups)
@@ -208,7 +209,7 @@
         foreach (var kind in Condition.All.Where(c => c.Key != "armed"))
         {
             var n = towers.Count(t => Condition.Of(t) == kind.Key);
-            if (n > 0) text += $" · {n} {(kind.Key == "alarm" ? "in alarm" : kind.Key == "fault" ? "with a fault" : kind.Word.ToLowerInvariant())}";
+            if (n > 0) text += $" · {n} {(kind.Key == "alarm" ? "in alarm" : kind.Key == "sim" ? "in simulated alarm" : kind.Key == "fault" ? "with a fault" : kind.Word.ToLowerInvariant())}";
         }
         return text;
     }

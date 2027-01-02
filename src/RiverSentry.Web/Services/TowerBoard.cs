@@ -53,7 +53,7 @@ public sealed class Board
 
     /// <summary>The one state a tower is counted in. An alarm is an alarm however it was reported.</summary>
     public string ConditionOf(MonitorTowerDto t) =>
-        Alarms.TryGetValue(t.Id, out var alarm) ? alarm.Drill ? "drill" : "alarm"
+        Alarms.TryGetValue(t.Id, out var alarm) ? alarm.Drill ? "drill" : alarm.Demo ? "sim" : "alarm"
         : Condition.Of(t.State, t.Disabled, t.Reports, t.Current, t.Disarmed,
             t.Health is "fault" or "warning" || t.WaterSensorFault);
 

@@ -208,13 +208,16 @@ public sealed class MapGroupingTests(MapSiteFixture site) : IClassFixture<MapSit
                     problems,
                     most: ids([...far, ...river]),
                     demoAlarm: ids([...river, at('f', 33, -96, 'alarm', true)]),
-                    realAlarm: ids([at('g', 30, -99, 'alarm', true), at('h', 29, -95, 'alarm'), ...river])
+                    realAlarm: ids([at('g', 30, -99, 'alarm', true), at('h', 29, -95, 'alarm'), ...river]),
+                    family: ids([{ ...at('i', 29, -95, 'alarm'), familyName: 'F' }, { ...at('j', 31, -98), familyName: 'F' }, ...river])
                 };
             }
             """);
         Assert.Empty(found.GetProperty("problems").EnumerateArray().Select(p => p.GetString()));
-        Assert.Equal("a,b,c", found.GetProperty("most").GetString());
-        Assert.Equal("f", found.GetProperty("demoAlarm").GetString());
+        // Everything; only a real alarm narrows the view, to itself and its family.
+        Assert.Equal("a,b,c,d,e", found.GetProperty("most").GetString());
+        Assert.Equal("a,b,c,f", found.GetProperty("demoAlarm").GetString());
         Assert.Equal("h", found.GetProperty("realAlarm").GetString());
+        Assert.Equal("i,j", found.GetProperty("family").GetString());
     }
 }

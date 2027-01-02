@@ -41,6 +41,11 @@ public sealed class RiverScreenTests(DemoSiteFixture site) : IClassFixture<DemoS
         await Expect(page.Locator(".simulation-banner")).ToBeHiddenAsync();
         await Expect(page.Locator(".rv-replay")).ToHaveCountAsync(0);
 
+        // The made-up alarms have a count of their own; the red one holds only the real alarm.
+        var red = int.Parse(await page.Locator("[data-tile=alarm] b").InnerTextAsync());
+        var made = int.Parse(await page.Locator("[data-tile=sim] b").InnerTextAsync());
+        Assert.Equal(0, red); // no real alarm yet: only the simulation runs
+        Assert.True(made > 100, $"simulated count {made}");
         // It says since when and where, and its towers are never dressed as really alarming.
         await Expect(sim).ToContainTextAsync("since");
         await Expect(sim).ToContainTextAsync("Where: first warned at Demo ");
@@ -71,11 +76,11 @@ public sealed class RiverScreenTests(DemoSiteFixture site) : IClassFixture<DemoS
         {
             await other.Page.GotoAsync("/towers");
             await RoleScreenTests.Settled(other.Page);
-            await Expect(other.Page.Locator(".header-alarm")).ToContainTextAsync($"{counts["alarm"]} towers and ");
-            foreach (var (word, key) in new[] { ("Alarm", "alarm"), ("Armed", "armed"), ("Fault", "fault"), ("Unknown", "unknown") })
+            await Expect(other.Page.Locator(".header-alarm")).ToContainTextAsync($"{counts["sim"]} towers and ");
+            foreach (var (word, key) in new[] { ("Alarm", "alarm"), ("Simulated", "sim"), ("Armed", "armed"), ("Fault", "fault"), ("Unknown", "unknown") })
                 await Expect(other.Page.Locator(".chip", new() { HasTextRegex = new Regex($@"^\s*{word} \(") })).ToHaveTextAsync($"{word} ({counts[key]})");
         }
-        await Expect(sim).ToContainTextAsync($"{counts["alarm"]} demo towers and ");
+        await Expect(sim).ToContainTextAsync($"{counts["sim"]} demo towers and ");
 
         var slider = page.GetByRole(AriaRole.Slider, new() { Name = "Time in the alarm" });
         await slider.FocusAsync();

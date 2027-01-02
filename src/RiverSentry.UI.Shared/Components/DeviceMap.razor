@@ -16,6 +16,10 @@
     {
         <StateBadge State="state" />
     }
+    @if (SayUnmonitored && Towers.Any(t => t.Demo && TowerStatus.IsAlarm(t.State)))
+    {
+        <StateBadge State="DeviceState.AlarmWater" Simulated="true" />
+    }
     @if (SayUnmonitored && Towers.Any(t => !t.Reports))
     {
         <StateBadge State="DeviceState.Armed" Unmonitored="true" />

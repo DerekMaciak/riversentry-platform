@@ -27,13 +27,15 @@ function clearOf(mapId) {
     const element = document.getElementById(mapId);
     const over = element?.closest('.rv-main')?.querySelector('.rv-over');
     const box = element?.getBoundingClientRect();
-    let top = 48;
+    // Room for the view buttons, which lie over the top of the map.
+    let top = 120, left = 48;
     if (box && over && getComputedStyle(over).position === 'absolute') {
-        for (const part of over.querySelectorAll('.rv-counts, .rv-alarms')) {
-            top = Math.max(top, part.getBoundingClientRect().bottom - box.top + 24);
-        }
+        const counts = over.querySelector('.rv-counts')?.getBoundingClientRect();
+        if (counts) top = Math.max(top, counts.bottom - box.top + 24);
+        const alarms = over.querySelector('.rv-alarms')?.getBoundingClientRect();
+        if (alarms?.height) left = Math.max(left, alarms.right - box.left + 80);
     }
-    return { tl: [48, Math.min(top, (box?.height ?? 600) * 0.6)], br: [48, 40] };
+    return { tl: [Math.min(left, (box?.width ?? 900) * 0.5), Math.min(top, (box?.height ?? 600) * 0.4)], br: [Math.min(80, (box?.width ?? 900) * 0.12), 56] };
 }
 
 // replay: null for the live map, else the towers as they had been warned by a moment of the past.

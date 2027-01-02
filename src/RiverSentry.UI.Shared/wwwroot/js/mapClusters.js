@@ -66,47 +66,32 @@ export function tally(members) {
 export function describe(members) {
     const counts = tally(members);
     const demo = members.filter(t => t.demo).length;
-    const parts = levels.map((l, i) => counts[i] ? `${counts[i]} ${l.said}` : null).filter(Boolean);
+    const made = members.filter(t => level(t) === 0 && t.demo).length;
+    const parts = levels.map((l, i) => {
+        if (i !== 0) return counts[i] ? `${counts[i]} ${l.said}` : null;
+        return [counts[0] - made ? `${counts[0] - made} ${l.said}` : '', made ? `${made} in simulated flood alarm` : '']
+            .filter(Boolean).join(', ') || null;
+    }).filter(Boolean);
     return `${members.length} towers: ${parts.join(', ')}`
         + (demo === 0 ? '' : demo === members.length ? '. Demo towers' : `. ${demo} of them demo towers`);
 }
 
 /**
- * The towers the map should open on: those in a real alarm; else in a demo alarm; else in a drill; else the
- * largest group of towers that lie within about 30 km of one another.
+ * The towers the map should open on: all of them, or with a real alarm those alarming and the rest of their
+ * families. A made-up alarm or a drill does not narrow the view.
  */
 export function opening(towers) {
+    const real = towers.filter(t => level(t) === 0 && !t.demo);
+    if (!real.length) return towers;
+    const families = new Set(real.map(t => t.familyName).filter(Boolean));
+    return towers.filter(t => real.includes(t) || families.has(t.familyName));
+}
+
+/** The towers to zoom to when alarms are asked for: the real ones; else the made-up ones; else those in a drill. */
+export function alarmed(towers) {
     for (const wanted of [t => level(t) === 0 && !t.demo, t => level(t) === 0, t => level(t) === 1]) {
         const found = towers.filter(wanted);
         if (found.length) return found;
     }
-
-    const size = 0.3;
-    const cells = new Map();
-    for (const tower of towers) {
-        const key = `${Math.floor(tower.lat / size)},${Math.floor(tower.lng / size)}`;
-        if (!cells.has(key)) cells.set(key, []);
-        cells.get(key).push(tower);
-    }
-    const seen = new Set();
-    let largest = [];
-    for (const start of cells.keys()) {
-        if (seen.has(start)) continue;
-        seen.add(start);
-        const queue = [start];
-        const found = [];
-        while (queue.length) {
-            const key = queue.pop();
-            found.push(...cells.get(key));
-            const [x, y] = key.split(',').map(Number);
-            for (let i = x - 1; i <= x + 1; i++) {
-                for (let j = y - 1; j <= y + 1; j++) {
-                    const next = `${i},${j}`;
-                    if (cells.has(next) && !seen.has(next)) { seen.add(next); queue.push(next); }
-                }
-            }
-        }
-        if (found.length > largest.length) largest = found;
-    }
-    return largest;
+    return towers;
 }

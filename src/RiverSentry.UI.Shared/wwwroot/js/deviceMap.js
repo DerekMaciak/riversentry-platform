@@ -1,7 +1,7 @@
 // Leaflet map of towers. Each state has its own shape, symbol and border, not only a colour.
 // On the website nearby pins are grouped and the map opens on the alarms (mapClusters.js). The released store app,
 // which has no data-look on <html>, gets every pin and the whole map, as it always has.
-import { levels, level, rank, cluster, tally, describe, opening } from './mapClusters.js';
+import { levels, level, rank, cluster, tally, describe, opening, alarmed } from './mapClusters.js';
 
 const maps = {};
 
@@ -34,6 +34,8 @@ export function showMarkers(mapId, markers, fit, padding, refocus) {
         if (grouped() && window.matchMedia('(prefers-reduced-motion: reduce)').matches) {
             Object.assign(options, { zoomAnimation: false, fadeAnimation: false, markerZoomAnimation: false });
         }
+        // Part steps of zoom, so that "all towers" fills the window and not a quarter of it.
+        if (grouped()) Object.assign(options, { zoomSnap: 0.25 });
         const map = L.map(element, options);
         L.tileLayer('https://{s}.tile.openstreetmap.org/{z}/{x}/{y}.png', {
             attribution: '&copy; <a href="https://www.openstreetmap.org/copyright">OpenStreetMap</a>',
@@ -122,7 +124,7 @@ function setUpGroups(instance) {
             b.addEventListener('click', () => { instance.moved = true; action(); });
             return b;
         };
-        instance.alarmsButton = button('Zoom to alarms', () => fitTo(instance, opening(instance.towers)));
+        instance.alarmsButton = button('Zoom to alarms', () => fitTo(instance, alarmed(instance.towers)));
         button('Zoom to all', () => fitTo(instance, instance.towers));
         instance.outside = L.DomUtil.create('p', 'map-outside', box);
         instance.outside.setAttribute('role', 'status');
@@ -162,10 +164,11 @@ function sayOutside(instance) {
     if (!instance.towers || !instance.map._loaded) return;
     const view = instance.map.getBounds();
     const away = instance.towers.filter(t => !view.contains([t.lat, t.lng]));
-    const alarms = away.filter(t => level(t) === 0).length;
+    const alarms = away.filter(t => level(t) === 0 && !t.demo).length;
+    const made = away.filter(t => level(t) === 0 && t.demo).length;
     const text = away.length === 0 ? ''
         : `${away.length} ${away.length === 1 ? 'tower' : 'towers'} outside this view`
-            + (alarms ? `, ${alarms} in alarm` : '');
+            + (alarms ? `, ${alarms} in alarm` : '') + (made ? `, ${made} in simulated alarm` : '');
     if (instance.outside.textContent !== text) instance.outside.textContent = text;
     instance.outside.classList.toggle('alarm', alarms > 0);
 }
@@ -176,7 +179,7 @@ function draw(instance) {
     if (!instance.towers || !map._loaded) return;
 
     const zoom = map.getZoom();
-    const groups = cluster(instance.towers, t => map.project([t.lat, t.lng], zoom), zoom >= 17 ? 36 : 72);
+    const groups = cluster(instance.towers, t => map.project([t.lat, t.lng], zoom), zoom >= 17 ? 36 : 96);
     const focused = [...shown.values()].find(x => x.marker.getElement() === document.activeElement);
 
     const wanted = new Map(groups.map(g => [g.members.length === 1
@@ -219,7 +222,10 @@ function groupMarker(instance, group) {
     const real = members.some(t => level(t) === worst && !t.demo);
     const named = urgent ? [worst] : counts.map((n, i) => n && levels[i].chip ? i : -1).filter(i => i >= 0);
     const madeUp = levels[worst].key === 'alarm' && !real;
-    const chips = named.map(i => `${counts[i]} ${madeUp ? 'SIM ' : ''}${levels[i].chip}`);
+    // Real and made-up alarms are never added together.
+    const made = members.filter(t => level(t) === 0 && t.demo).length;
+    const chips = named.map(i => i !== 0 ? `${counts[i]} ${levels[i].chip}`
+        : [counts[0] - made ? `${counts[0] - made} ALARM` : '', made ? `${made} SIM ALARM` : ''].filter(Boolean).join(', '));
     // The name begins with the words on the marker, so that saying what is seen finds it.
     const label = `${chips.map(c => `${c}, `).join('')}${describe(members)}. Show these towers.`;
     const marker = L.marker([lead.lat, lead.lng], {
