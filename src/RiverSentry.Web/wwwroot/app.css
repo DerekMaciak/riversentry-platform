@@ -167,6 +167,16 @@ body:has(.app) #rs-starting { display: none; }
 /* Tower key changes an administrator has not yet acknowledged. */
 .admin-notices { margin-bottom: 1rem; }
 .admin-notice { border: 2px solid var(--alarm); overflow-wrap: anywhere; }
+.admin-issues { padding: 0 12px; margin: 0; }
+.admin-issues > summary { display: flex; align-items: center; gap: 8px; min-height: 44px; cursor: pointer; list-style: none; }
+.admin-issues > summary::-webkit-details-marker { display: none; }
+.admin-issues > summary .ic { width: 20px; height: 20px; flex: none; }
+.admin-issues > summary strong { flex: 1; min-width: 0; }
+.admin-issues-more { text-decoration: underline; }
+.admin-issues[open] .admin-issues-more { visibility: hidden; }
+.admin-issues ul { list-style: none; margin: 0; padding: 0; max-height: 45dvh; overflow: auto; }
+.admin-issues li { display: flex; flex-wrap: wrap; align-items: center; gap: 8px; padding: 8px 0; border-top: 1px solid var(--line); }
+.admin-issues li > .grow { flex: 1 1 14rem; min-width: 0; }
 
 /* Notification bell, follow buttons. */
 .bell { position: relative; text-decoration: none; }

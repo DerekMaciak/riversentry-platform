@@ -10,20 +10,8 @@
 @if (_notices.Count > 0)
 {
     <section class="stack admin-notices" role="alert" aria-label="Notices for administrators">
-        @foreach (var notice in _notices)
+        @foreach (var notice in _notices.Where(n => !IsIssue(n)))
         {
-            @if (notice.Kind.StartsWith("issue", StringComparison.Ordinal))
-            {
-                <div class="card stack admin-notice" @key="notice.Id">
-                    <strong>@(notice.Reason) software issue@(notice.Kind == "issueReopened" ? " happened again" : "")</strong>
-                    <span class="small">@Clock.When(notice.At) · @notice.TowerName</span>
-                    <div class="actions">
-                        <a class="btn" href="@Shell.Href($"issues/{notice.TowerId}")">Open the issue</a>
-                        <button type="button" class="btn" @onclick="() => AcknowledgeAsync(notice.Id)">I have seen this</button>
-                    </div>
-                </div>
-                continue;
-            }
             @if (notice.Kind.StartsWith("remote", StringComparison.Ordinal))
             {
                 <div class="card stack admin-notice" @key="notice.Id">
@@ -50,6 +38,30 @@
                 </div>
             </div>
         }
+        @* Software issues are one line until opened, so that they never push the page out of sight. *@
+        @if (Issues.Count > 0)
+        {
+            <details class="card admin-notice admin-issues">
+                <summary><Icon Name="fault" /><strong>@IssueLine</strong><span class="admin-issues-more">Show</span></summary>
+                <ul>
+                    @foreach (var notice in Issues)
+                    {
+                        <li @key="notice.Id">
+                            <span class="small grow">
+                                <b>@notice.Reason@(notice.Kind == "issueReopened" ? ", happened again" : "")</b>
+                                · @Clock.When(notice.At) · @notice.TowerName
+                                @if (_failed == notice.Id)
+                                {
+                                    <span>Could not be saved. Try again.</span>
+                                }
+                            </span>
+                            <a class="btn" href="@Shell.Href($"issues/{notice.TowerId}")">Open the issue</a>
+                            <button type="button" class="btn" @onclick="() => AcknowledgeAsync(notice.Id)">I have seen this</button>
+                        </li>
+                    }
+                </ul>
+            </details>
+        }
     </section>
 }
 
@@ -57,6 +69,21 @@
     private IReadOnlyList<AdminNoticeDto> _notices = [];
     private Guid? _failed;
     private readonly CancellationTokenSource _closed = new();
+
+    private static bool IsIssue(AdminNoticeDto notice) => notice.Kind.StartsWith("issue", StringComparison.Ordinal);
+
+    private List<AdminNoticeDto> Issues => _notices.Where(IsIssue).ToList();
+
+    private string IssueLine
+    {
+        get
+        {
+            var issues = Issues;
+            var critical = issues.Count(n => string.Equals(n.Reason, "Critical", StringComparison.OrdinalIgnoreCase));
+            var line = issues.Count == 1 ? "1 software issue" : $"{issues.Count} software issues";
+            return critical == 0 ? line : $"{line}, {critical} critical";
+        }
+    }
 
     protected override async Task OnInitializedAsync()
     {

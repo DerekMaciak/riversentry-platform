@@ -178,4 +178,43 @@ public class IdentityScreenTests(SiteFixture site) : IClassFixture<SiteFixture>
 
         Assert.True(problems.Count == 0, string.Join("\n", problems.Distinct()));
     }
+
+    [Fact]
+    public async Task Software_issues_take_one_line_until_opened()
+    {
+        var ids = Enumerable.Range(0, 5).Select(_ => Guid.NewGuid()).ToList();
+        await site.DbAsync(db =>
+        {
+            db.AdminNotices.AddRange(ids.Select((id, i) => new RiverSentry.Domain.Entities.AdminNotice
+            {
+                Id = id, At = DateTime.UtcNow, Kind = "issue", DeviceId = Guid.NewGuid(),
+                TowerName = $"web: a made-up fault {i}", Reason = "Critical"
+            }));
+            return db.SaveChangesAsync();
+        });
+        try
+        {
+            await using var admin = await site.OpenPageAsync(Small, Role.Admin);
+            var page = admin.Page;
+            await page.GotoAsync("/");
+            await RoleScreenTests.Settled(page);
+
+            var issues = page.Locator(".admin-issues");
+            await Expect(issues.Locator("summary")).ToContainTextAsync(new System.Text.RegularExpressions.Regex(@"\d+ software issues, \d+ critical"));
+            await Expect(issues.GetByText("web: a made-up fault 0")).ToBeHiddenAsync();
+            var box = await issues.BoundingBoxAsync();
+            Assert.True(box!.Height <= 80, $"The closed line is {box.Height} px high.");
+
+            await issues.Locator("summary").ClickAsync();
+            await Expect(issues.GetByText("web: a made-up fault 0")).ToBeVisibleAsync();
+        }
+        finally
+        {
+            await site.DbAsync(db =>
+            {
+                db.AdminNotices.RemoveRange(db.AdminNotices.Where(n => ids.Contains(n.Id)));
+                return db.SaveChangesAsync();
+            });
+        }
+    }
 }
