@@ -24,7 +24,7 @@ public sealed class AssistantClient(IHttpClientFactory clients, PlatformApi api)
         if (client.BaseAddress is null) return null;
         try
         {
-            using var wait = new CancellationTokenSource(TimeSpan.FromSeconds(5));
+            using var wait = new CancellationTokenSource(TimeSpan.FromSeconds(20));
             return await client.GetFromJsonAsync<AssistantStatusDto>("v1/status", wait.Token);
         }
         catch (Exception ex) when (ex is HttpRequestException or OperationCanceledException or JsonException)

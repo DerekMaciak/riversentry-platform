@@ -373,6 +373,7 @@ body.notify-open .top { z-index: 960; }
 .chat-turn.mine .chat-bubble { background: var(--accent); color: var(--on-accent, #fff); border-radius: 18px 18px 5px 18px; }
 .chat-sources { margin: 0; padding-left: 13px; list-style: none; }
 .chat-sources li > span { margin-left: .35em; }
+.ask-retry { align-self: flex-start; min-height: 48px; }
 .chat-action { align-self: stretch; }
 .chat-bubble.typing { display: flex; gap: 5px; padding: 14px; }
 .chat-bubble.typing i { width: 7px; height: 7px; border-radius: 50%; background: var(--text2); animation: ask-dot 1.2s ease-in-out infinite; }

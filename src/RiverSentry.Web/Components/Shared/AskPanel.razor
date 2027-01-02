@@ -12,6 +12,7 @@
 else if (_status is not { Available: true })
 {
     <p class="ask-state" role="status">@AssistantClient.Unavailable</p>
+    <button type="button" class="btn ask-retry" @onclick="CheckAsync">Try again</button>
 }
 else
 {
@@ -169,6 +170,14 @@ else
     protected override async Task OnInitializedAsync()
     {
         await Clock.LearnAsync(JS);
+        await CheckAsync();
+    }
+
+    /// <summary>The service can be slow to wake: one missed answer must not close the chat until a reload.</summary>
+    private async Task CheckAsync()
+    {
+        _checked = false;
+        StateHasChanged();
         _status = await Assistant.StatusAsync();
         _checked = true;
     }
