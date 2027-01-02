@@ -25,6 +25,8 @@
         </p>
         <a href="account"><Icon Name="user" /><span>Account</span></a>
         <a href="notifications"><Icon Name="bell" /><span>Notifications</span></a>
+        <a href="@ReportLinks.For(Nav.ToBaseRelativePath(Nav.Uri), null)"><Icon Name="fault" /><span>Report a problem</span></a>
+        <a href="@ReportLinks.For(Nav.ToBaseRelativePath(Nav.Uri), null, suggestion: true)"><Icon Name="plus" /><span>Suggest an improvement</span></a>
         <button type="submit" form="rs-sign-out">Sign out</button>
     </div>
 }

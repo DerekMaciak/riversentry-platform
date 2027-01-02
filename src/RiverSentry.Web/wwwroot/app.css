@@ -363,3 +363,5 @@ body.notify-open .top { z-index: 960; }
     .app:has(> .help-panel:not([hidden])) > main { padding-bottom: 72dvh; }
 }
 .field-hint { margin: -4px 0 0; flex-basis: 100%; }
+/* What a person wrote: its line breaks are kept and long words wrap. */
+.prose { display: block; white-space: pre-wrap; overflow-wrap: anywhere; }

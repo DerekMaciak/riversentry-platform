@@ -42,7 +42,8 @@ public class HelpTests
         "notifications-limits", "signing-in"
     ];
 
-    private static readonly string[] SignedIn = ["roles", "events", "following", "notifications", "triggers", "trigger-towers"];
+    private static readonly string[] SignedIn =
+        ["roles", "events", "following", "notifications", "triggers", "trigger-towers", "report"];
 
     public static TheoryData<string, string[]> WhoSees => new()
     {

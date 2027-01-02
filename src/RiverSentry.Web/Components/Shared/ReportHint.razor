@@ -1,0 +1,19 @@
+@inject ShellState Shell
+@inject NavigationManager Nav
+
+@* Under an error: its reference, and the way to report it. Not in the released store app. *@
+@if (!Shell.IsReleasedApp && Reference is not null)
+{
+    <p class="small">
+        @if (ShowReference)
+        {
+            <span>Reference @Reference. </span>
+        }
+        <a href="@Shell.Href(ReportLinks.For(Nav.ToBaseRelativePath(Nav.Uri), Reference))">Report a problem</a>
+    </p>
+}
+
+@code {
+    [Parameter] public string? Reference { get; set; }
+    [Parameter] public bool ShowReference { get; set; } = true;
+}
